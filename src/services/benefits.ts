@@ -1,63 +1,95 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-export type Benefit = {
-  id: string;
-  title: string;
-  description: string;
-  used?: boolean;
+export type BenefitEnterprise = {
+  id: number;
+  code: string;
+  display_name: string;
+  icon_url: string | null;
+  status: string;
 };
 
-export type BenefitManager = {
+export type BenefitCard = {
+  available_balance_id: number | null;
+  service_code: string;
+  service_version_id: number;
+  icon_key: string;
   name: string;
-  role: string;
-  description: string;
+  summary: string;
+  description_ref: string | null;
+  terms_ref: string | null;
+  fulfillment_mode: string;
+  online_handler: string | null;
+  online_duration_minutes: number | null;
+  offline_duration_minutes: number | null;
+  appointment_handler: string | null;
+  valid_from: string | null;
+  valid_until: string | null;
+  display_timezone: string | null;
+  granted_count: number;
+  reserved_count: number;
+  used_count: number;
+  remaining_count: number;
+  status: string;
+  sort_order: number;
+};
+
+export type BenefitContact = {
+  id: number;
+  work_display_name: string;
+  work_title: string;
+  work_phone: string;
 };
 
 export type BenefitPlan = {
-  id: string;
-  institution: string;
-  title: string;
-  benefits: Benefit[];
-  managers: BenefitManager[];
+  enterprise: BenefitEnterprise;
+  package_id: number;
+  plan_name: string;
+  icon_url: string | null;
+  grant_ids: number[];
+  cards: BenefitCard[];
+  contacts: BenefitContact[];
 };
 
-export const demoBenefitPlans: readonly BenefitPlan[] = [
-  {
-    id: 'taikang', institution: '泰康之家', title: '康养尊享计划',
-    benefits: [
-      { id: 'memoir-1', title: '回忆录整理', description: '整理过往美好回忆 · 智能语音采写' },
-      { id: 'memoir-2', title: '回忆录整理', description: '人生故事撰编与排版精修', used: true },
-    ],
-    managers: [
-      { name: '顾清池', role: '客户总监', description: '5 年企业康养规划经验' },
-      { name: '苏曼琳', role: '家庭顾问', description: '4 年长者身心陪护服务' },
-    ],
-  },
-  {
-    id: 'citic', institution: '中信信托', title: '家庭传承计划',
-    benefits: [
-      { id: 'family-story', title: '家庭故事采集', description: '用语音记录家人的故事' },
-    ],
-    managers: [],
-  },
-  {
-    id: 'crland', institution: '华润置地', title: '生活留声计划',
-    benefits: [
-      { id: 'community-story', title: '社区故事采集', description: '记录邻里故事与日常片段' },
-      { id: 'life-story', title: '生活回忆整理', description: '用声音留住印象深刻的时刻' },
-    ],
-    managers: [],
-  },
-];
+export type BenefitPlansResponse = {
+  items: BenefitPlan[];
+  page: number;
+  page_size: number;
+  total: number;
+};
 
 export const demoServiceCode = 'MEIKE-DEMO';
 export const demoCodePlan: BenefitPlan = {
-  id: 'meike-demo', institution: '美刻体验', title: '声音记录体验计划',
-  benefits: [
-    { id: 'voice-demo', title: '声音记录体验', description: '录下一个想留住的故事' },
-  ],
-  managers: [],
+  enterprise: { id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
+  package_id: 0,
+  plan_name: '声音记录体验计划',
+  icon_url: null,
+  grant_ids: [],
+  cards: [{
+    available_balance_id: null,
+    service_code: 'voice-demo',
+    service_version_id: 0,
+    icon_key: 'mic',
+    name: '声音记录体验',
+    summary: '录下一个想留住的故事',
+    description_ref: null,
+    terms_ref: null,
+    fulfillment_mode: 'online',
+    online_handler: null,
+    online_duration_minutes: null,
+    offline_duration_minutes: null,
+    appointment_handler: null,
+    valid_from: null,
+    valid_until: null,
+    display_timezone: null,
+    granted_count: 1,
+    reserved_count: 0,
+    used_count: 0,
+    remaining_count: 1,
+    status: 'available',
+    sort_order: 0,
+  }],
+  contacts: [],
 };
 
 function bindingKey(accountId: string) {
