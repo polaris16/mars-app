@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,22 +11,33 @@ import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { Typography } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
-import { demoBenefitPlans, demoCodePlan, demoServiceCode, loadDemoBinding, saveDemoBinding, type BenefitPlan } from '@/services/benefits';
+import { demoCodePlan, demoServiceCode, loadDemoBinding, saveDemoBinding, type BenefitPlan, type BenefitPlansResponse } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
+import { get } from '@/utils';
 
 export default function BenefitsScreen() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const accountId = user ? `user-${user.id}` : 'guest';
-  return <BenefitsPage key={accountId} accountId={accountId} />;
+  return <BenefitsPage key={accountId} accountId={accountId} authenticated={Boolean(token)} />;
 }
 
-function BenefitsPage({ accountId }: { accountId: string }) {
+function BenefitsPage({ accountId, authenticated }: { accountId: string; authenticated: boolean }) {
   const router = useRouter();
-  const [selectedId, setSelectedId] = useState(demoBenefitPlans[0].id);
+  const [plans, setPlans] = useState<BenefitPlan[]>([]);
+  const [selectedId, setSelectedId] = useState<number | string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [hasBinding, setHasBinding] = useState(false);
   const [bindingLoaded, setBindingLoaded] = useState(false);
   const [showBinding, setShowBinding] = useState(false);
   const [notice, setNotice] = useState('');
+  const filterScrollRef = useRef<ScrollView>(null);
+
+  const filterPositions = useRef<
+    Record<string, { x: number; width: number }>
+  >({});
+
+  const filterContainerWidth = useRef(0);
+  const filterContentWidth = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -37,12 +48,67 @@ function BenefitsPage({ accountId }: { accountId: string }) {
     return () => { active = false; };
   }, [accountId]);
 
-  const plans = hasBinding ? [...demoBenefitPlans, demoCodePlan] : demoBenefitPlans;
-  const selected = plans.find(plan => plan.id === selectedId) ?? plans[0];
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    if (!authenticated) {
+      setPlans([]);
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void get<BenefitPlansResponse>('/api/users/me/benefit-plans?paginate=true&sort=default&page=1&page_size=20')
+      .then(response => {
+        if (!active) return;
+        setPlans(response.items);
+        setSelectedId(current => response.items.some(plan => plan.package_id === current) ? current : response.items[0]?.package_id ?? null);
+      })
+      .catch(error => { if (active) setNotice(error instanceof Error ? error.message : '权益加载失败，请稍后重试。'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [authenticated]);
+
+  const visiblePlans = hasBinding ? [...plans, demoCodePlan] : plans;
+  const selected = visiblePlans.find(plan => plan.package_id === selectedId) ?? visiblePlans[0];
 
   const closeBinding = () => {
     Keyboard.dismiss();
     setShowBinding(false);
+  };
+
+  const scrollToSelectedPlan = (planId: string, index: number) => {
+    requestAnimationFrame(() => {
+      const position = filterPositions.current[planId];
+      const containerWidth = filterContainerWidth.current;
+      const contentWidth = filterContentWidth.current;
+
+      if (!position || !containerWidth) return;
+
+      let targetX: number;
+
+      if (index === 0) {
+        // 第一项：滚动到最左侧
+        targetX = 0;
+      } else if (index === plans.length - 1) {
+        // 最后一项：滚动到最右侧
+        targetX = contentWidth - containerWidth;
+      } else {
+        // 中间项：滚动到屏幕中央
+        targetX =
+          position.x +
+          position.width / 2 -
+          containerWidth / 2;
+      }
+
+      targetX = Math.max(
+        0,
+        Math.min(targetX, contentWidth - containerWidth),
+      );
+
+      filterScrollRef.current?.scrollTo({
+        x: targetX,
+        animated: true,
+      });
+    });
   };
 
   const bindServiceCode = (code: string) => {
@@ -74,28 +140,66 @@ function BenefitsPage({ accountId }: { accountId: string }) {
           </View>
 
           <ScrollView style={styles.fill} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-              {plans.map(plan => {
-                const active = plan.id === selected.id;
-                return (
-                  <Pressable
-                    key={plan.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`${plan.institution}，${plan.benefits.length} 项权益`}
-                    onPress={() => { setSelectedId(plan.id); setNotice(''); }}
-                    style={({ pressed }) => [styles.filter, active && styles.filterActive, pressed && styles.pressed]}
+            <ScrollView
+            ref={filterScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+            onLayout={event => {
+              filterContainerWidth.current = event.nativeEvent.layout.width;
+            }}
+            onContentSizeChange={width => {
+              filterContentWidth.current = width;
+            }}
+          >
+            {visiblePlans.map((plan, index) => {
+              const active = plan.package_id === selected?.package_id;
+
+              return (
+                <Pressable
+                  key={`${plan.enterprise.code}-${plan.package_id}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${plan.enterprise.display_name}，${plan.cards.length} 项权益`}
+                  onLayout={event => {
+                    const { x, width } = event.nativeEvent.layout;
+
+                    filterPositions.current[String(plan.package_id)] = { x, width };
+                  }}
+                  onPress={() => {
+                    setSelectedId(plan.package_id);
+                    setNotice('');
+                    scrollToSelectedPlan(String(plan.package_id), index);
+                  }}
+                  style={({ pressed }) => [
+                    styles.filter,
+                    active && styles.filterActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    dynamicTypeRamp="subheadline"
+                    style={[styles.actionLabel, active && styles.inverse]}
                   >
-                    <Text dynamicTypeRamp="subheadline" style={[styles.actionLabel, active && styles.inverse]}>{plan.institution}</Text>
-                    <Text dynamicTypeRamp="footnote" style={[styles.secondary, active && styles.inverse]}>{plan.benefits.length} 项</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                    {plan.enterprise.display_name}
+                  </Text>
+
+                  <Text
+                    dynamicTypeRamp="footnote"
+                    style={[styles.secondary, active && styles.inverse]}
+                  >
+                    {plan.cards.length} 项
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
             {notice ? <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{notice}</Text> : null}
 
-            <PlanCard plan={selected} onUseBenefit={() => router.push('/companions')} />
+            {loading ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>正在加载权益…</Text> : null}
+            {!loading && !selected ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{notice || (authenticated ? '暂无权益计划' : '登录后查看您的权益计划')}</Text> : null}
+            {selected ? <PlanCard plan={selected} onUseBenefit={() => router.push('/companions')} /> : null}
           </ScrollView>
         </View>
       </SafeAreaView>
@@ -117,8 +221,8 @@ function BenefitsPage({ accountId }: { accountId: string }) {
 
 function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () => void }) {
   const { accentBlue, accentBlueSubtle } = useTheme();
-  const usedCount = plan.benefits.filter(benefit => benefit.used).length;
-  const year = new Date().getFullYear();
+  const usedCount = plan.cards.reduce((total, card) => total + card.used_count, 0);
+  const remainingCount = plan.cards.reduce((total, card) => total + card.remaining_count, 0);
 
   return (
     <ContentSurface style={styles.plan}>
@@ -127,32 +231,32 @@ function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () 
           <Ionicons name="shield-checkmark-outline" size={25} color={accentBlue} accessible={false} />
         </View>
         <View style={styles.textColumn}>
-          <Text dynamicTypeRamp="footnote" style={styles.secondary}>{plan.institution}</Text>
-          <Text accessibilityRole="header" dynamicTypeRamp="title2" style={[styles.title, Typography.title2]}>{plan.title}</Text>
+          <Text dynamicTypeRamp="footnote" style={styles.secondary}>{plan.enterprise.display_name}</Text>
+          <Text accessibilityRole="header" dynamicTypeRamp="title2" style={[styles.title, Typography.title2]}>{plan.plan_name}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
-          <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.itemTitle}>专属权益（{plan.benefits.length} 项）</Text>
-          <Text dynamicTypeRamp="footnote" style={styles.secondary}>已使用 {usedCount} 项 · 剩余 {plan.benefits.length - usedCount} 项</Text>
+          <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.itemTitle}>专属权益（{plan.cards.length} 项）</Text>
+          <Text dynamicTypeRamp="footnote" style={styles.secondary}>已使用 {usedCount} 次 · 剩余 {remainingCount} 次</Text>
         </View>
 
-        {plan.benefits.map(benefit => (
-          <View key={benefit.id} style={styles.item}>
+        {plan.cards.map(benefit => (
+          <View key={`${benefit.service_version_id}-${benefit.sort_order}`} style={styles.item}>
             <View style={styles.itemHeading}>
               <View style={styles.smallIcon}><Ionicons name="mic-outline" size={20} color="#404040" accessible={false} /></View>
               <View style={styles.textColumn}>
-                <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{benefit.title}</Text>
+                <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{benefit.name}</Text>
               </View>
             </View>
-            <Text dynamicTypeRamp="subheadline" style={styles.description}>{benefit.description}</Text>
+            <Text dynamicTypeRamp="subheadline" style={styles.description}>{benefit.summary}</Text>
             <View style={styles.itemFooter}>
-              <Text dynamicTypeRamp="footnote" style={styles.validity}>有效期 {year}.01.01 至 {year}.12.31</Text>
+              <Text dynamicTypeRamp="footnote" style={styles.validity}>{formatValidity(benefit)}</Text>
               <DarkButton
-                label={benefit.used ? '已使用' : '去使用'}
-                accessibilityLabel={`${benefit.title}，${benefit.used ? '已使用' : '去使用'}`}
-                disabled={benefit.used}
+                label={benefit.status === 'exhausted' || benefit.remaining_count <= 0 ? '已用完' : benefit.status === 'available' ? '去使用' : benefit.status}
+                accessibilityLabel={`${benefit.name}，${benefit.status === 'available' && benefit.remaining_count > 0 ? '去使用' : '暂不可使用'}`}
+                disabled={benefit.status !== 'available' || benefit.remaining_count <= 0}
                 onPress={onUseBenefit}
               />
             </View>
@@ -162,25 +266,31 @@ function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () 
 
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
-          <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.itemTitle}>客户经理{plan.managers.length > 0 ? `（${plan.managers.length} 人）` : ''}</Text>
-          {plan.managers.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.secondary}>一对一支持</Text>}
+          <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.itemTitle}>客户经理{plan.contacts.length > 0 ? `（${plan.contacts.length} 人）` : ''}</Text>
+          {plan.contacts.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.secondary}>一对一支持</Text>}
         </View>
-        {plan.managers.length === 0 && <Text dynamicTypeRamp="subheadline" style={styles.secondary}>暂未分配客户经理</Text>}
-        {plan.managers.map(manager => (
-          <View key={manager.name} style={[styles.item, styles.manager]}>
+        {plan.contacts.length === 0 && <Text dynamicTypeRamp="subheadline" style={styles.secondary}>暂未分配客户经理</Text>}
+        {plan.contacts.map(manager => (
+          <View key={manager.id} style={[styles.item, styles.manager]}>
             <View style={[styles.smallIcon, { backgroundColor: accentBlueSubtle }]}>
               <Ionicons name="person-outline" size={18} color={accentBlue} accessible={false} />
             </View>
             <View style={styles.textColumn}>
-              <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{manager.name}</Text>
-              <Text dynamicTypeRamp="footnote" style={styles.secondary}>{manager.role} · {manager.description}</Text>
+              <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{manager.work_display_name}</Text>
+              <Text dynamicTypeRamp="footnote" style={styles.secondary}>{manager.work_title} · {manager.work_phone}</Text>
             </View>
-            <DarkButton label="联系" accessibilityLabel={`联系${manager.name}`} />
+            <DarkButton label="联系" accessibilityLabel={`联系${manager.work_display_name}`} onPress={() => { void import('expo-linking').then(({ openURL }) => openURL(`tel:${manager.work_phone}`)); }} />
           </View>
         ))}
       </View>
     </ContentSurface>
   );
+}
+
+function formatValidity(card: BenefitPlan['cards'][number]) {
+  if (!card.valid_from && !card.valid_until) return '有效期以服务说明为准';
+  const format = (value: string | null) => value ? new Intl.DateTimeFormat('zh-CN', { timeZone: card.display_timezone ?? undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)) : '不限';
+  return `有效期 ${format(card.valid_from)} 至 ${format(card.valid_until)}`;
 }
 
 function BindingForm({ onBind }: { onBind: (code: string) => string }) {
