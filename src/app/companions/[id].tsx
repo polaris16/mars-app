@@ -9,6 +9,7 @@ import { BottomSheet, BottomSheetScrollView } from '@/components/bottom-sheet';
 import { ContentPressable, ContentSurface } from '@/components/content-surface';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { RATING_STAR_COLOR } from '@/constants/colors';
 import { companions, type Companion, type CompanionFeedback } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
 import { formatBookingTime } from '@/services/companion-booking';
@@ -173,7 +174,7 @@ function Stat({ label, value, icon }: { label: string; value: string; icon?: 'st
     <ContentSurface style={styles.stat}>
       <Text dynamicTypeRamp="footnote" style={styles.caption}>{label}</Text>
       <View style={styles.inline}>
-        {icon && <Ionicons name={icon} size={16} color="#171717" accessible={false} />}
+        {icon && <Ionicons name={icon} size={16} color={RATING_STAR_COLOR} accessible={false} />}
         <Text dynamicTypeRamp="title3" style={styles.statValue}>{value}</Text>
       </View>
     </ContentSurface>

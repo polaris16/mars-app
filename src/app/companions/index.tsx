@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ContentPressable, ContentSurface } from '@/components/content-surface';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { RATING_STAR_COLOR } from '@/constants/colors';
 import { companions, type Companion } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
 import { useInputHeight } from '@/hooks/use-input-height';
@@ -232,7 +233,7 @@ function CompanionCard({ companion, width, booked, onOpen }: { companion: Compan
 
       <View style={styles.cardFooter}>
         <View style={styles.rating}>
-          <Ionicons name="star" size={14} color="#9A5B00" accessible={false} />
+          <Ionicons name="star" size={14} color={RATING_STAR_COLOR} accessible={false} />
           <Text dynamicTypeRamp="footnote" style={styles.ratingLabel}>{rating.toFixed(1)}</Text>
           <Text dynamicTypeRamp="caption1" style={styles.caption}>({reviews})</Text>
         </View>

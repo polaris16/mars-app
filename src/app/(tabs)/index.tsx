@@ -7,6 +7,8 @@ import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleShe
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { ContentPressable, ContentSurface } from '@/components/content-surface';
+import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
+import { familyPrompts, type FamilyPrompt } from '@/constants/home-family-prompts';
 import { useTheme } from '@/hooks/use-theme';
 
 import { getRecommendedTopics } from '@/services/topicService';
@@ -15,53 +17,21 @@ import type { TopicItem } from '@/types/topic';
 
 export type { TopicItem };
 
-const TOPIC_ICON_MAP: Record<string, string> = {
-  headphones: '♫',
-  sun: '☀',
-  cpu: '⌘',
-  briefcase: '▣',
-  smile: '☻',
-  'book-open': '▤',
-  // 标题兜底映射
-  单曲循环: '♫',
-  生活碎片: '☀',
-  科技发现: '⌘',
-  工作回忆: '▣',
-  解压吐槽: '☻',
-  深度阅读: '▤',
-};
-
-const DEFAULT_ICON_SET = ['⌘', '☻', '▤', '☀', '♫', '▣'];
 const PAGE_SIZE = 10;
+const recommendationFilters = [
+  { id: 'all', label: '全部' },
+  { id: 'family', label: '家人点题' },
+  { id: 'idea', label: '灵感话题' },
+] as const;
 
-function getTopicIcon(topic: TopicItem, index: number): string {
-  if (topic.icon_key && TOPIC_ICON_MAP[topic.icon_key]) {
-    return TOPIC_ICON_MAP[topic.icon_key];
-  }
-  if (topic.title && TOPIC_ICON_MAP[topic.title]) {
-    return TOPIC_ICON_MAP[topic.title];
-  }
-  return DEFAULT_ICON_SET[index % DEFAULT_ICON_SET.length];
-}
-
-function formatParticipantCount(count: number): string {
-  if (typeof count !== 'number' || isNaN(count)) return '0人聊';
-  if (count >= 10000) {
-    const w = (count / 10000).toFixed(1).replace(/\.0$/, '');
-    return `${w}w人聊`;
-  }
-  if (count >= 1000) {
-    const k = (count / 1000).toFixed(1).replace(/\.0$/, '');
-    return `${k}k人聊`;
-  }
-  return `${count}人聊`;
-}
+type RecommendationFilter = (typeof recommendationFilters)[number]['id'];
+type Recommendation = FamilyPrompt | { kind: 'idea'; topic: TopicItem };
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { accentBlue, accentBlueMuted } = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const largeText = fontScale >= 1.5;
+  const { width, fontScale } = useWindowDimensions();
+  const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
   const openRecorder = async (topic: string, topicId?: number) => {
     if (!topicId) {
       router.push({ pathname: '/recorder', params: { topic } });
@@ -79,6 +49,7 @@ export default function HomeScreen() {
       Alert.alert('无法开始录音', error instanceof Error ? error.message : '创建录音会话失败，请稍后重试。');
     }
   };
+  const [filter, setFilter] = useState<RecommendationFilter>('all');
   const [topics, setTopics] = useState<TopicItem[]>([]);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +59,16 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const onEndReachedCalledDuringMomentum = useRef(true);
+
+  const ideas = topics.map(topic => ({ kind: 'idea' as const, topic }));
+  const allRecommendations = [
+    ...familyPrompts.flatMap((prompt, index): Recommendation[] => {
+      const idea = ideas[index];
+      return idea ? [prompt, idea] : [prompt];
+    }),
+    ...ideas.slice(familyPrompts.length),
+  ];
+  const recommendations = { all: allRecommendations, family: familyPrompts, idea: ideas };
 
   const fetchTopics = useCallback(
     (targetPage: number) => getRecommendedTopics(targetPage, PAGE_SIZE)
@@ -161,6 +142,7 @@ export default function HomeScreen() {
       return;
     }
     if (
+      filter === 'family' ||
       isLoading ||
       isLoadingMore ||
       isRefreshing ||
@@ -172,6 +154,7 @@ export default function HomeScreen() {
     onEndReachedCalledDuringMomentum.current = true;
     loadTopics(page + 1);
   }, [
+    filter,
     isLoading,
     isLoadingMore,
     isRefreshing,
@@ -181,49 +164,12 @@ export default function HomeScreen() {
     loadTopics,
   ]);
 
-  const renderFooter = () => {
-    if (isLoadingMore) {
-      return (
-        <View className="flex-row items-center justify-center gap-2 py-5">
-          <ActivityIndicator size="small" color="#616161" />
-          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="text-[#616161]">正在加载更多话题...</Text>
-        </View>
-      );
-    }
-
-    if (loadMoreError) {
-      return (
-        <Pressable
-          onPress={() => {
-            onEndReachedCalledDuringMomentum.current = false;
-            handleLoadMore();
-          }}
-          className="items-center justify-center py-5"
-        >
-          <Text dynamicTypeRamp="footnote" style={Typography.footnote} className="text-[#B42318]">
-            {loadMoreError}，点击重试
-          </Text>
-        </Pressable>
-      );
-    }
-
-    if (!hasMore && topics.length > 0) {
-      return (
-        <View className="items-center justify-center py-6">
-          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="text-[#6B6B6B]">— 没有更多数据了 —</Text>
-        </View>
-      );
-    }
-
-    return null;
-  };
-
   const renderEmpty = () => {
     if (isLoading) {
       return (
         <View className="items-center justify-center py-20">
           <ActivityIndicator size="large" color="#171717" />
-          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-3 text-[#616161]">正在获取推荐话题...</Text>
+          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-3 text-[#616161]">正在获取灵感话题...</Text>
         </View>
       );
     }
@@ -246,7 +192,7 @@ export default function HomeScreen() {
 
     return (
       <View className="items-center justify-center gap-2 py-16">
-        <Text dynamicTypeRamp="body" style={Typography.body} className="text-[#616161]">暂无推荐话题</Text>
+        <Text dynamicTypeRamp="body" style={Typography.body} className="text-[#616161]">暂无灵感话题</Text>
         <Pressable onPress={() => loadTopics(1)} className="mt-2 min-h-11 justify-center" accessibilityRole="button">
           <Text dynamicTypeRamp="body" style={[Typography.body, { color: accentBlue }]}>刷新试试</Text>
         </Pressable>
@@ -254,28 +200,55 @@ export default function HomeScreen() {
     );
   };
 
-  const renderItem = ({ item, index }: { item: TopicItem; index: number }) => (
-    <ContentPressable
-      accessibilityLabel={`选择话题：${item.title}`}
-      onPress={() => void openRecorder(item.title, item.id)}
-      surfaceStyle={[styles.topic, largeText && { flexDirection: 'column', alignItems: 'stretch' }]}
-    >
-      <View accessible={false} style={[styles.topicIcon, { width: 44 * Math.max(1, fontScale), minHeight: 48 * Math.max(1, fontScale) }]}><Text dynamicTypeRamp="title2" style={styles.topicSymbol}>{getTopicIcon(item, index)}</Text></View>
-      <View style={styles.topicContent}>
-        <View style={styles.topicHeading}><Text dynamicTypeRamp="headline" style={styles.topicTitle}>{item.title}</Text><Text dynamicTypeRamp="caption1" style={styles.topicCount}>{formatParticipantCount(item.participant_count)}</Text></View>
-        <Text dynamicTypeRamp="subheadline" style={styles.topicDescription}>{item.summary || item.prompt}</Text>
-      </View>
-      <Ionicons accessible={false} name="arrow-forward" size={18 * Math.max(1, fontScale)} color="#616161" />
-    </ContentPressable>
-  );
+  const renderFooter = () => {
+    if (filter === 'family') return null;
+    if (filter === 'all' && topics.length === 0) return renderEmpty();
+
+    if (isLoadingMore) {
+      return (
+        <View className="flex-row items-center justify-center gap-2 py-5">
+          <ActivityIndicator size="small" color="#616161" />
+          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="text-[#616161]">正在加载更多话题...</Text>
+        </View>
+      );
+    }
+
+    if (loadMoreError) {
+      return (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            onEndReachedCalledDuringMomentum.current = false;
+            handleLoadMore();
+          }}
+          className="items-center justify-center py-5"
+        >
+          <Text dynamicTypeRamp="footnote" style={Typography.footnote} className="text-[#B42318]">
+            {loadMoreError}，点击重试
+          </Text>
+        </Pressable>
+      );
+    }
+
+    return null;
+  };
+
+  const renderItem = ({ item }: { item: Recommendation }) => {
+    if (item.kind === 'family') {
+      return <FamilyTopicCard prompt={item} stacked={stackTopics} onRecord={() => void openRecorder(item.title)} />;
+    }
+
+    const { topic } = item;
+    return <InspirationTopicCard topic={topic} stacked={stackTopics} onRecord={() => void openRecorder(topic.title, topic.id)} />;
+  };
 
   return (
     <GlassScreen>
       <StatusBar style="dark" />
       <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
-        <FlatList
-          data={topics}
-          keyExtractor={item => String(item.id)}
+        <FlatList<Recommendation>
+          data={recommendations[filter]}
+          keyExtractor={item => item.kind === 'family' ? `family-${item.id}` : `idea-${item.topic.id}`}
           renderItem={renderItem}
           ItemSeparatorComponent={TopicSeparator}
           ListFooterComponent={renderFooter}
@@ -314,8 +287,24 @@ export default function HomeScreen() {
           </ContentSurface>
 
           <View style={styles.sectionHeader}>
-            <View style={styles.sectionHeading}><Text dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text><Text dynamicTypeRamp="subheadline" style={styles.sectionDescription}>选一个话题，留住此刻的灵感</Text></View>
-            <ContentSurface tone="muted" style={styles.featured}><Text dynamicTypeRamp="caption1" style={styles.badgeText}>今日精选</Text></ContentSurface>
+            <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>为你推荐</Text>
+            <View style={styles.filters}>
+              {recommendationFilters.map(({ id, label }) => {
+                const selected = filter === id;
+                return (
+                  <ContentPressable
+                    key={id}
+                    accessibilityState={{ selected }}
+                    onPress={() => setFilter(id)}
+                    surfaceStyle={[styles.filter, selected && styles.selectedFilter]}
+                  >
+                    <Text dynamicTypeRamp="footnote" style={[styles.filterLabel, selected && styles.selectedFilterLabel]}>
+                      {`${label} (${recommendations[id].length})`}
+                    </Text>
+                  </ContentPressable>
+                );
+              })}
+            </View>
           </View>
           </>}
         />
@@ -337,25 +326,18 @@ const styles = StyleSheet.create({
   brandName: { ...Typography.largeTitle, color: '#0A0A0A' },
   caption: { ...Typography.subhead, marginTop: 6, color: '#616161' },
   hero: { padding: 22, borderRadius: 28, marginBottom: 30 },
-  badgeText: { ...Typography.caption1, color: '#616161' },
   heroTitle: { ...Typography.title1, color: '#0A0A0A' },
   heroDescription: { ...Typography.subhead, color: '#616161', marginTop: 9 },
   wave: { flexDirection: 'row', height: 76, alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 4 },
   waveBar: { width: 4, borderRadius: 3 },
-  sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
-  sectionHeading: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
+  sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   sectionTitle: { ...Typography.title2, color: '#0A0A0A' },
-  sectionDescription: { ...Typography.subhead, color: '#616161', marginTop: 6 },
-  featured: { borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', gap: 8 },
+  filter: { minHeight: 44, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
+  selectedFilter: { backgroundColor: '#E6F1FF' },
+  filterLabel: { ...Typography.footnoteEmphasized, color: '#404040', textAlign: 'center' },
+  selectedFilterLabel: { color: '#005CB8' },
   topicSeparator: { height: 12 },
-  topic: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 22 },
-  topicIcon: { width: 44, minHeight: 48, backgroundColor: '#F5F5F5', borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  topicSymbol: { ...Typography.title2, color: '#171717' },
-  topicContent: { flex: 1, gap: 6 },
-  topicHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  topicTitle: { ...Typography.headline, flexShrink: 1, color: '#0A0A0A' },
-  topicCount: { ...Typography.caption1, color: '#616161' },
-  topicDescription: { ...Typography.subhead, color: '#616161' },
   recordAction: { width: '100%', marginTop: 8 },
   recordButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 18 },
   recordLabel: { ...Typography.headline, color: '#FFFFFF' },
