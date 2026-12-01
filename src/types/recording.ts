@@ -53,6 +53,22 @@ export interface AttachmentUploadAuthorizationItem {
   sha256: string;
 }
 
+export interface AttachmentUploadAuthorizationResult {
+  client_file_id: string;
+  status: 'upload_required' | 'reused' | string;
+  asset_id: number;
+  provider?: string;
+  region?: string;
+  bucket?: string;
+  object_key?: string;
+  expires_at?: string | null;
+  authorization?: RecordingSTSAuthorization;
+}
+
+export interface AttachmentUploadAuthorizationResponse {
+  items: AttachmentUploadAuthorizationResult[];
+}
+
 export interface RecordingFragment {
   id: number;
   session_id: number;
@@ -99,10 +115,6 @@ export interface RecordingSourceUploadAuthorization {
   object_key: string;
   expires_at: string;
   authorization: RecordingSTSAuthorization;
-}
-
-export interface AttachmentUploadAuthorizationResponse {
-  items: RecordingSourceUploadAuthorization[];
 }
 
 export interface CompleteRecordingSourceUploadRequest {

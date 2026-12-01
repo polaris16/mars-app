@@ -233,13 +233,20 @@ export default function AudioPublishPage() {
         const completedItems: { client_file_id: string; asset_id: number }[] = [];
         for (const localFile of localFiles) {
           const authorization = authorizationById.get(localFile.item.localId);
-          if (!authorization || authorization.authorization?.type !== 'sts' || !authorization.asset_id) {
-            throw new Error(`服务器未返回 ${localFile.filename} 的有效 OSS 上传授权。`);
+          if (!authorization || !authorization.asset_id) {
+            throw new Error(`服务器未返回 ${localFile.filename} 的有效附件授权结果。`);
           }
-          try {
-            await uploadFileToOss(localFile.file, authorization, localFile.contentType, localFile.filename);
-          } catch (error) {
-            throw new Error(`${localFile.filename} 上传 OSS 失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
+          if (authorization.status === 'upload_required') {
+            if (authorization.authorization?.type !== 'sts') {
+              throw new Error(`服务器未返回 ${localFile.filename} 的有效 OSS 上传凭据。`);
+            }
+            try {
+              await uploadFileToOss(localFile.file, authorization, localFile.contentType, localFile.filename);
+            } catch (error) {
+              throw new Error(`${localFile.filename} 上传 OSS 失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
+            }
+          } else if (authorization.status !== 'reused') {
+            throw new Error(`服务器返回了无法处理的授权状态：${authorization.status}`);
           }
           completedItems.push({ client_file_id: localFile.item.localId, asset_id: authorization.asset_id });
         }

@@ -106,9 +106,10 @@ async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
   if (!file.exists) throw new Error('找不到本地录音文件。');
   if (file.size <= 0) throw new Error('录音文件为空。');
   const contentType = 'audio/m4a';
+  const filename = file.name || filenameFromUri(uri, 'm4a');
 
   return {
-    filename: file.name || filenameFromUri(uri, 'm4a'),
+    filename,
     contentType,
     sizeBytes: file.size,
     sha256: await sha256File(file),
