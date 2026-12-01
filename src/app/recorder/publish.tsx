@@ -7,7 +7,6 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import Constants from 'expo-constants';
 import { useEffect, useMemo, useState } from 'react';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import {
@@ -30,6 +29,7 @@ import {
   requestAttachmentUploadAuthorizations,
 } from '@/services/recordingService';
 import type { AttachmentUploadAuthorizationItem, RecordingAttachment } from '@/types/recording';
+import { sha256File, uploadFileToOss } from '@/services/oss-utils';
 
 type MediaItem = ImagePicker.ImagePickerAsset & { localId: string; contentType: string; mediaType: 'image' | 'video' | 'audio' };
 
@@ -82,22 +82,6 @@ function UploadedAttachmentTile({
       {mediaType === 'video' && downloadUrl && <VideoView player={player} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />}
     </View>
   );
-}
-
-function resolveUploadUrl(uploadUrl: string): string {
-  const apiBaseUrl = Constants.expoConfig?.extra?.apiBaseUrl;
-  if (typeof apiBaseUrl !== 'string' || !apiBaseUrl) return uploadUrl;
-  try {
-    const signedUrl = new URL(uploadUrl);
-    const apiUrl = new URL(apiBaseUrl);
-    if (['127.0.0.1', 'localhost', '0.0.0.0'].includes(signedUrl.hostname)) {
-      signedUrl.protocol = apiUrl.protocol;
-      signedUrl.host = apiUrl.host;
-    }
-    return signedUrl.toString();
-  } catch {
-    return uploadUrl;
-  }
 }
 
 function mediaTypeFor(contentType: string, filename: string): 'image' | 'video' | 'audio' {
@@ -234,37 +218,51 @@ export default function AudioPublishPage() {
           if (!file.exists || file.size <= 0) throw new Error(`无法读取文件：${item.fileName ?? '未命名附件'}`);
           const filename = item.fileName || file.name || `attachment-${Date.now()}`;
           const contentType = contentTypeFor(item.contentType || item.mimeType, filename);
-          return { item, file, filename, contentType, sizeBytes: item.fileSize || file.size };
+          return { item, file, filename, contentType };
         });
-        const requestItems: AttachmentUploadAuthorizationItem[] = localFiles.map(({ item, filename, contentType, file }) => ({
+        const requestItems: AttachmentUploadAuthorizationItem[] = await Promise.all(localFiles.map(async ({ item, filename, contentType, file }) => ({
           client_file_id: item.localId,
           filename,
           media_type: mediaTypeFor(contentType, filename),
           content_type: contentType,
           size_bytes: file.size,
-        }));
+          sha256: await sha256File(file),
+        })));
         const authorizationResponse = await requestAttachmentUploadAuthorizations(sessionId, requestItems);
         const authorizationById = new Map(authorizationResponse.items.map(item => [item.client_file_id, item]));
         const completedItems: { client_file_id: string; asset_id: number }[] = [];
         for (const localFile of localFiles) {
           const authorization = authorizationById.get(localFile.item.localId);
-          if (!authorization || !authorization.upload_url) throw new Error(`服务器未返回 ${localFile.filename} 的上传地址。`);
-          const response = await localFile.file.upload(resolveUploadUrl(authorization.upload_url), {
-            httpMethod: authorization.upload_method,
-            mimeType: localFile.contentType,
-            headers: authorization.required_headers,
-          });
-          if (response.status < 200 || response.status >= 300) {
-            const detail = response.body?.trim();
-            throw new Error(`${localFile.filename} 上传失败 (${response.status})${detail ? `：${detail.slice(0, 240)}` : ''}`);
+          if (!authorization || authorization.authorization?.type !== 'sts' || !authorization.asset_id) {
+            throw new Error(`服务器未返回 ${localFile.filename} 的有效 OSS 上传授权。`);
+          }
+          try {
+            await uploadFileToOss(localFile.file, authorization, localFile.contentType, localFile.filename);
+          } catch (error) {
+            throw new Error(`${localFile.filename} 上传 OSS 失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
           }
           completedItems.push({ client_file_id: localFile.item.localId, asset_id: authorization.asset_id });
         }
-        await completeAndAttachRecordingAssets(sessionId, completedItems);
+        try {
+          await completeAndAttachRecordingAssets(sessionId, completedItems);
+        } catch (error) {
+          throw new Error(`文件已上传到 OSS，但绑定录音会话失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
+        }
       }
 
-      for (const attachmentId of removedAttachmentIds) await deleteRecordingAttachment(sessionId, attachmentId);
-      const latest = await getRecordingAttachments(sessionId);
+      for (const attachmentId of removedAttachmentIds) {
+        try {
+          await deleteRecordingAttachment(sessionId, attachmentId);
+        } catch (error) {
+          throw new Error(`删除附件 ${attachmentId} 失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
+        }
+      }
+      let latest: RecordingAttachment[];
+      try {
+        latest = await getRecordingAttachments(sessionId);
+      } catch (error) {
+        throw new Error(`附件已保存，但刷新附件列表失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
+      }
       setAttachments(latest);
       setRemovedAttachmentIds([]);
       setMedia([]);

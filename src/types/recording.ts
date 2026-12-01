@@ -34,22 +34,23 @@ export interface RecordingAttachment {
   [key: string]: unknown;
 }
 
+export interface RecordingSTSAuthorization {
+  type: 'sts';
+  endpoint: string;
+  AccessKeyId: string;
+  AccessKeySecret: string;
+  SecurityToken: string;
+  Expiration: string;
+  required_headers: Record<string, string>;
+}
+
 export interface AttachmentUploadAuthorizationItem {
   client_file_id: string;
   filename: string;
   media_type: 'image' | 'video' | 'audio';
   content_type: string;
   size_bytes: number;
-}
-
-export interface AttachmentUploadAuthorization {
-  client_file_id: string;
-  status: string;
-  asset_id: number;
-  upload_url: string | null;
-  upload_method: 'PUT';
-  required_headers: Record<string, string>;
-  expires_at: string | null;
+  sha256: string;
 }
 
 export interface RecordingFragment {
@@ -88,16 +89,6 @@ export interface RecordingSourceUploadRequest {
   preferred_region?: string;
 }
 
-export interface RecordingSTSAuthorization {
-  type: 'sts';
-  endpoint: string;
-  AccessKeyId: string;
-  AccessKeySecret: string;
-  SecurityToken: string;
-  Expiration: string;
-  required_headers: Record<string, string>;
-}
-
 export interface RecordingSourceUploadAuthorization {
   status: 'upload_required' | string;
   client_file_id: string;
@@ -108,6 +99,10 @@ export interface RecordingSourceUploadAuthorization {
   object_key: string;
   expires_at: string;
   authorization: RecordingSTSAuthorization;
+}
+
+export interface AttachmentUploadAuthorizationResponse {
+  items: RecordingSourceUploadAuthorization[];
 }
 
 export interface CompleteRecordingSourceUploadRequest {
