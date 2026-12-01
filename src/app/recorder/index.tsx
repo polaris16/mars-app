@@ -7,6 +7,13 @@ import { SCREEN_BACKGROUND } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
 import { getRecordingSessionDetail, uploadRecordingToSession } from '@/services/recordingService';
+import {
+  loadPendingRecordings,
+  removePendingRecording,
+  savePendingRecording,
+  getPendingRecordingPlaybackUri,
+  type PendingRecordingEntry,
+} from '@/services/pending-recordings';
 
 import type { RecordingSessionDetail } from '@/types/recording';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,6 +50,7 @@ interface RecordingItem {
   quality: string;
   uri: string;
   waveform: number[];
+  uploadStatus?: 'uploading' | 'failed';
 }
 
 type SessionLoadState =
@@ -82,21 +90,47 @@ const formatRecordedAt = (value: string | null) => {
 
 function mapSessionToRecordings(session: RecordingSessionDetail): RecordingItem[] {
   const fragments = Array.isArray(session.fragments) ? session.fragments : [];
-  return fragments.map(fragment => {
-    const asset = fragment.source_asset;
-    const durationMillis = asset?.duration_ms ?? 0;
-    return {
-      id: String(fragment.id),
-      title: asset?.filename || session.title || session.topic_title || '录音',
-      time: formatRecordedAt(fragment.recorded_at ?? asset?.created_at ?? null),
-      recordedAt: fragment.recorded_at ?? asset?.created_at ?? new Date().toISOString(),
-      duration: formatDuration(durationMillis),
-      durationMillis,
-      quality: asset?.sample_rate_hz ? `${(asset.sample_rate_hz / 1000).toFixed(1)} kHz` : '音频',
-      uri: asset?.download_url ?? '',
-      waveform: CARD_WAVE,
-    };
-  });
+  return fragments.map(fragment => mapFragmentToRecording(
+    fragment,
+    session.title || session.topic_title || '录音'
+  ));
+}
+
+function mapFragmentToRecording(fragment: RecordingSessionDetail['fragments'][number], fallbackTitle: string): RecordingItem {
+  const asset = fragment.source_asset;
+  const durationMillis = asset?.duration_ms ?? 0;
+  return {
+    id: String(fragment.id),
+    title: asset?.filename || fallbackTitle,
+    time: formatRecordedAt(fragment.recorded_at ?? asset?.created_at ?? null),
+    recordedAt: fragment.recorded_at ?? asset?.created_at ?? new Date().toISOString(),
+    duration: formatDuration(durationMillis),
+    durationMillis,
+    quality: asset?.sample_rate_hz ? `${(asset.sample_rate_hz / 1000).toFixed(1)} kHz` : '音频',
+    uri: asset?.download_url ?? '',
+    waveform: CARD_WAVE,
+  };
+}
+
+function mapPendingEntry(entry: PendingRecordingEntry): RecordingItem {
+  return {
+    id: entry.id,
+    title: entry.title,
+    time: formatRecordedAt(entry.recordedAt),
+    recordedAt: entry.recordedAt,
+    duration: formatDuration(entry.durationMillis),
+    durationMillis: entry.durationMillis,
+    quality: '44.1 kHz',
+    uri: entry.uri,
+    waveform: CARD_WAVE,
+    uploadStatus: 'failed',
+  };
+}
+
+function mergeServerAndPendingRecordings(serverItems: RecordingItem[], currentItems: RecordingItem[]) {
+  const pendingItems = currentItems.filter(item => item.uploadStatus);
+  const serverIds = new Set(serverItems.map(item => item.id));
+  return [...pendingItems.filter(item => !serverIds.has(item.id)), ...serverItems];
 }
 
 // =====================================================
@@ -138,12 +172,14 @@ function RecordingCard({
   onPlay,
   onShare,
   onMore,
+  onRetryUpload,
   playing,
 }: {
   item: RecordingItem;
   onPlay: () => void;
   onShare: () => void;
   onMore: () => void;
+  onRetryUpload: () => void;
   playing: boolean;
 }) {
   return (
@@ -159,14 +195,24 @@ function RecordingCard({
               {item.title}
             </Text>
 
-            <View
-              className="shrink-0 rounded-md border px-1.5 py-0.5"
-              style={{ backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' }}
-            >
-              <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#4B5563' }}>
-                已转文字
-              </Text>
-            </View>
+            {item.uploadStatus ? (
+              <Pressable
+                accessibilityRole={item.uploadStatus === 'failed' ? 'button' : 'text'}
+                accessibilityLabel={item.uploadStatus === 'failed' ? '录音未上传，点击重试' : '录音正在上传'}
+                disabled={item.uploadStatus === 'uploading'}
+                onPress={onRetryUpload}
+                className="shrink-0 rounded-md border px-1.5 py-0.5"
+                style={{ backgroundColor: item.uploadStatus === 'failed' ? '#FEF3F2' : '#F3F4F6', borderColor: item.uploadStatus === 'failed' ? '#FECDCA' : '#E5E7EB' }}
+              >
+                <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: item.uploadStatus === 'failed' ? '#B42318' : '#4B5563' }}>
+                  {item.uploadStatus === 'failed' ? '未上传 · 点击重试' : '上传中…'}
+                </Text>
+              </Pressable>
+            ) : (
+              <View className="shrink-0 rounded-md border px-1.5 py-0.5" style={{ backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' }}>
+                <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#4B5563' }}>已转文字</Text>
+              </View>
+            )}
           </View>
 
           <View className="flex-row flex-wrap items-center gap-2">
@@ -317,7 +363,7 @@ function RecordingSheet({
       >
         <View className="h-3.5 w-3.5 shrink-0 rounded-sm bg-white" />
         <Text dynamicTypeRamp="headline" style={Typography.headline} className="shrink text-center text-white">
-          {isStopping ? '正在上传并保存…' : '停止并保存'}
+          {isStopping ? '正在保存到本机…' : '停止并保存'}
         </Text>
       </Pressable>
     </BottomSheet>
@@ -373,6 +419,7 @@ export default function RecordingPage() {
 
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
   const stopInProgressRef = useRef(false);
+  const uploadsInFlightRef = useRef(new Set<string>());
 
   usePreventRemove(recordingInProgress);
 
@@ -400,17 +447,31 @@ export default function RecordingPage() {
     };
   }, []);
 
-  useEffect(() => {
+  const refreshSessionRecordings = useCallback(async () => {
     if (!recordingId) return;
+    const session = await getRecordingSessionDetail(recordingId);
+    if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
+    const serverItems = mapSessionToRecordings(session);
+    setRecordings(current => mergeServerAndPendingRecordings(serverItems, current));
+    setSessionLoadState({ sessionId: recordingId, status: 'loaded' });
+  }, [recordingId]);
+
+  useEffect(() => {
+    if (!recordingSessionId || !recordingId) return;
     let active = true;
-    getRecordingSessionDetail(recordingId)
-      .then(session => {
+    void Promise.all([
+      getRecordingSessionDetail(recordingId),
+      loadPendingRecordings(recordingSessionId),
+    ])
+      .then(([session, pendingEntries]) => {
         if (!active) return;
-        if (!Array.isArray(session.fragments)) {
-          throw new Error('录音详情未返回片段数据。');
-        }
-        const sessionRecordings = mapSessionToRecordings(session);
-        setRecordings(sessionRecordings);
+        if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
+        const serverItems = mapSessionToRecordings(session);
+        const pendingItems = pendingEntries.map(mapPendingEntry);
+        setRecordings(current => mergeServerAndPendingRecordings(
+          serverItems,
+          [...current.filter(item => item.uploadStatus), ...pendingItems]
+        ));
         setSessionLoadState({ sessionId: recordingId, status: 'loaded' });
       })
       .catch(error => {
@@ -421,11 +482,17 @@ export default function RecordingPage() {
           status: 'error',
           message: error instanceof Error ? error.message : '无法加载录音详情，请稍后重试。',
         });
+        void loadPendingRecordings(recordingSessionId).then(entries => {
+          if (active) setRecordings(current => mergeServerAndPendingRecordings([], [
+            ...current.filter(item => item.uploadStatus),
+            ...entries.map(mapPendingEntry),
+          ]));
+        }).catch(storageError => console.error('读取本地待上传录音失败：', storageError));
       });
     return () => {
       active = false;
     };
-  }, [recordingId, sessionRetry]);
+  }, [recordingId, recordingSessionId, sessionRetry]);
 
   // 开始录音
   const startRecording = async () => {
@@ -477,32 +544,18 @@ export default function RecordingPage() {
     }
   };
 
-  const retryRecordingUpload = useCallback(async (item: RecordingItem) => {
-    if (!recordingSessionId) return;
-    try {
-      const result = await uploadRecordingToSession({
-        sessionId: recordingSessionId,
-        fileUri: item.uri,
-        durationMs: item.durationMillis,
-        sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
-        recordedAt: item.recordedAt,
-      });
-      const fragmentId = result.fragment?.id;
-      if (fragmentId) {
-        setRecordings(previous => previous.map(recording => recording.id === item.id
-          ? { ...item, id: String(fragmentId) }
-          : recording));
-      }
-    } catch (error) {
-      Alert.alert('上传失败', error instanceof Error ? error.message : '请稍后重试。');
-    }
-  }, [recordingSessionId]);
-
   const uploadRecording = useCallback(async (item: RecordingItem) => {
     if (!recordingSessionId) {
-      Alert.alert('录音未关联会话', '录音已保存在本机。请从具体话题进入录音页后，才能上传到服务器。');
+      setRecordings(current => current.map(recording => recording.id === item.id
+        ? { ...recording, uploadStatus: 'failed' }
+        : recording));
       return;
     }
+    if (uploadsInFlightRef.current.has(item.id)) return;
+    uploadsInFlightRef.current.add(item.id);
+    setRecordings(current => current.map(recording => recording.id === item.id
+      ? { ...recording, uploadStatus: 'uploading' }
+      : recording));
 
     try {
       const result = await uploadRecordingToSession({
@@ -512,20 +565,28 @@ export default function RecordingPage() {
         sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
         recordedAt: item.recordedAt,
       });
-      const fragmentId = result.fragment?.id;
-      if (fragmentId) {
-        setRecordings(previous => previous.map(recording => recording.id === item.id
-          ? { ...item, id: String(fragmentId) }
-          : recording));
+      if (!result.fragment) throw new Error('录音已上传，但服务器未返回录音片段。');
+      await removePendingRecording(item.id, item.uri);
+      const serverItem = mapFragmentToRecording(result.fragment, topic);
+      setRecordings(current => {
+        const remainingServerItems = current.filter(recording => !recording.uploadStatus && recording.id !== serverItem.id);
+        const remainingPendingItems = current.filter(recording => recording.uploadStatus && recording.id !== item.id);
+        return [...remainingPendingItems, serverItem, ...remainingServerItems];
+      });
+      try {
+        await refreshSessionRecordings();
+      } catch (refreshError) {
+        console.error('录音上传成功后刷新会话详情失败：', refreshError);
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : '上传录音失败，请稍后重试。';
-      Alert.alert('上传失败', `录音已保存在本机。${message}`, [
-        { text: '稍后重试', style: 'cancel' },
-        { text: '立即重试', onPress: () => void retryRecordingUpload(item) },
-      ]);
+      console.error('录音后台上传失败：', error);
+      setRecordings(current => current.map(recording => recording.id === item.id
+        ? { ...recording, uploadStatus: 'failed' }
+        : recording));
+    } finally {
+      uploadsInFlightRef.current.delete(item.id);
     }
-  }, [recordingSessionId, retryRecordingUpload]);
+  }, [recordingSessionId, refreshSessionRecordings, topic]);
 
   // 停止并保存
   const stopRecording = useCallback(async () => {
@@ -541,8 +602,10 @@ export default function RecordingPage() {
 
       if (uri) {
         const recordedAt = new Date().toISOString();
+        const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        let persisted = false;
         const newRecording: RecordingItem = {
-          id: `${Date.now()}`,
+          id: localId,
           title: topic,
           time: formatRecordedAt(recordedAt),
           recordedAt,
@@ -551,25 +614,47 @@ export default function RecordingPage() {
           quality: '48 kHz',
           uri,
           waveform: CARD_WAVE,
+          uploadStatus: 'failed',
         };
 
+        if (recordingSessionId) {
+          try {
+            await savePendingRecording({
+              id: localId,
+              sessionId: recordingSessionId,
+              title: topic,
+              recordedAt,
+              durationMillis,
+              uri,
+            }, uri);
+            persisted = true;
+          } catch (storageError) {
+            console.error('保存待上传录音队列失败：', storageError);
+            Alert.alert('本地队列保存失败', '录音文件仍保存在本机，但应用重启后可能无法恢复此条录音。');
+          }
+        }
         setRecordings(previous => [
           newRecording,
           ...previous,
         ]);
-        await uploadRecording(newRecording);
+        setRecordingPhase('idle');
+        setWaveHeights(REST_WAVE);
+        stopInProgressRef.current = false;
+        if (recordingSessionId && persisted) {
+          void uploadRecording({ ...newRecording, uploadStatus: 'uploading' });
+        }
+      } else {
+        setRecordingPhase('idle');
+        setWaveHeights(REST_WAVE);
+        stopInProgressRef.current = false;
       }
-
-      setRecordingPhase('idle');
-      setWaveHeights(REST_WAVE);
-      stopInProgressRef.current = false;
     } catch (error) {
       setRecordingPhase(recorder.uri ? 'idle' : 'active');
       stopInProgressRef.current = false;
       console.error('保存录音失败：', error);
       Alert.alert('保存失败', error instanceof Error ? error.message : '音频文件未能成功保存。');
     }
-  }, [recordingPhase, recorder, recorderState.durationMillis, topic, uploadRecording]);
+  }, [recordingPhase, recorder, recorderState.durationMillis, recordingSessionId, topic, uploadRecording]);
 
   useEffect(() => {
     if (recordingPhase === 'active' && recorderState.durationMillis >= MAX_RECORDING_DURATION_MS) {
@@ -580,7 +665,7 @@ export default function RecordingPage() {
   }, [recordingPhase, recorderState.durationMillis, stopRecording]);
 
   // 播放与暂停
-  const playRecording = (item: RecordingItem) => {
+  const playRecording = async (item: RecordingItem) => {
     try {
       if (playingId === item.id && playerRef.current) {
         playerRef.current.pause();
@@ -590,7 +675,12 @@ export default function RecordingPage() {
 
       playerRef.current?.remove();
 
-      const player = createAudioPlayer(item.uri);
+      const pendingId = item.uri.startsWith('pending-recording://')
+        ? item.uri.slice('pending-recording://'.length)
+        : null;
+      const playbackUri = pendingId ? await getPendingRecordingPlaybackUri(pendingId) : item.uri;
+      if (!playbackUri) throw new Error('找不到本地录音文件。');
+      const player = createAudioPlayer(playbackUri);
       playerRef.current = player;
 
       player.addListener('playbackStatusUpdate', status => {
@@ -628,6 +718,7 @@ export default function RecordingPage() {
   };
 
   const removeRecording = (item: RecordingItem) => {
+    if (item.uploadStatus === 'uploading') return;
     if (playingId === item.id) {
       playerRef.current?.remove();
       playerRef.current = null;
@@ -635,6 +726,9 @@ export default function RecordingPage() {
     }
 
     setRecordings(previous => previous.filter(record => record.id !== item.id));
+    if (item.uploadStatus === 'failed') {
+      void removePendingRecording(item.id, item.uri).catch(error => console.error('删除本地待上传录音失败：', error));
+    }
   };
 
   // 更多操作
@@ -775,6 +869,7 @@ export default function RecordingPage() {
                       onPlay={() => playRecording(item)}
                       onShare={() => shareRecording(item)}
                       onMore={() => showMoreActions(item)}
+                      onRetryUpload={() => void uploadRecording(item)}
                     />
                   ))}
                 </View>

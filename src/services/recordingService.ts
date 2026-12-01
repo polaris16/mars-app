@@ -17,6 +17,7 @@ import { delete as deleteRequest, get, post } from '@/utils';
 import * as Crypto from 'expo-crypto';
 import { File, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
+import { getPendingRecordingBlob } from '@/services/pending-recordings';
 
 interface LocalRecordingFile {
   filename: string;
@@ -61,6 +62,12 @@ function utf8Bytes(value: string): Uint8Array {
   return Uint8Array.from(bytes);
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.length);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 function base64Encode(bytes: Uint8Array): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   let encoded = '';
@@ -80,7 +87,7 @@ async function hmacSha1Base64(secret: string, value: string): Promise<string> {
   const blockSize = 64;
   let key = utf8Bytes(secret);
   if (key.length > blockSize) {
-    key = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA1, key));
+    key = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA1, toArrayBuffer(key)));
   }
   const paddedKey = new Uint8Array(blockSize);
   paddedKey.set(key);
@@ -88,11 +95,11 @@ async function hmacSha1Base64(secret: string, value: string): Promise<string> {
   const outerPad = paddedKey.map(byte => byte ^ 0x5c);
   const innerHash = new Uint8Array(await Crypto.digest(
     Crypto.CryptoDigestAlgorithm.SHA1,
-    new Uint8Array([...innerPad, ...utf8Bytes(value)])
+    toArrayBuffer(new Uint8Array([...innerPad, ...utf8Bytes(value)]))
   ));
   const signature = new Uint8Array(await Crypto.digest(
     Crypto.CryptoDigestAlgorithm.SHA1,
-    new Uint8Array([...outerPad, ...innerHash])
+    toArrayBuffer(new Uint8Array([...outerPad, ...innerHash]))
   ));
   return base64Encode(signature);
 }
@@ -139,9 +146,17 @@ function buildOssPostRequest(
 
 async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
   if (Platform.OS === 'web') {
-    const fileResponse = await fetch(uri);
-    if (!fileResponse.ok) throw new Error(`读取本地录音失败 (${fileResponse.status})`);
-    const blob = await fileResponse.blob();
+    const pendingId = uri.startsWith('pending-recording://') ? uri.slice('pending-recording://'.length) : null;
+    let blob: Blob;
+    if (pendingId) {
+      const storedBlob = await getPendingRecordingBlob(pendingId);
+      if (!storedBlob) throw new Error('找不到已保存的本地录音文件。');
+      blob = storedBlob;
+    } else {
+      const fileResponse = await fetch(uri);
+      if (!fileResponse.ok) throw new Error(`读取本地录音失败 (${fileResponse.status})`);
+      blob = await fileResponse.blob();
+    }
     if (blob.size <= 0) throw new Error('录音文件为空。');
     if (!globalThis.crypto?.subtle) throw new Error('当前浏览器环境不支持计算录音文件校验值。');
     const sha256 = formatSha256(await globalThis.crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
@@ -151,7 +166,6 @@ async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
     const filename = /\.[a-z0-9]{2,5}$/i.test(uriFilename)
       ? uriFilename
       : `recording-${Date.now()}.${extension}`;
-    console.log(filename);
     return {
       filename,
       contentType,
@@ -244,7 +258,7 @@ async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
         headers: response.headers,
       });
       if (response.status < 200 || response.status >= 300) {
-        const responseBody = await response.text();
+        const responseBody = response.body;
         console.error('[recording-upload] OSS native multipart POST error body', responseBody);
         throw new Error(`上传录音失败 (${response.status}): ${responseBody || 'OSS 未返回错误详情'}`);
       }
