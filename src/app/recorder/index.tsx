@@ -37,6 +37,7 @@ interface RecordingItem {
   id: string;
   title: string;
   time: string;
+  recordedAt: string;
   duration: string;
   durationMillis: number;
   quality: string;
@@ -72,14 +73,6 @@ const formatDuration = (milliseconds: number) => {
   return formatTime(Math.floor(milliseconds / 1000));
 };
 
-const getCurrentTime = () => {
-  const now = new Date();
-
-  return `${String(now.getHours()).padStart(2, '0')}:${String(
-    now.getMinutes()
-  ).padStart(2, '0')}`;
-};
-
 const formatRecordedAt = (value: string | null) => {
   if (!value) return '录音时间未知';
   const date = new Date(value);
@@ -96,6 +89,7 @@ function mapSessionToRecordings(session: RecordingSessionDetail): RecordingItem[
       id: String(fragment.id),
       title: asset?.filename || session.title || session.topic_title || '录音',
       time: formatRecordedAt(fragment.recorded_at ?? asset?.created_at ?? null),
+      recordedAt: fragment.recorded_at ?? asset?.created_at ?? new Date().toISOString(),
       duration: formatDuration(durationMillis),
       durationMillis,
       quality: asset?.sample_rate_hz ? `${(asset.sample_rate_hz / 1000).toFixed(1)} kHz` : '音频',
@@ -486,15 +480,19 @@ export default function RecordingPage() {
   const retryRecordingUpload = useCallback(async (item: RecordingItem) => {
     if (!recordingSessionId) return;
     try {
-      const fragment = await uploadRecordingToSession({
+      const result = await uploadRecordingToSession({
         sessionId: recordingSessionId,
         fileUri: item.uri,
         durationMs: item.durationMillis,
         sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
+        recordedAt: item.recordedAt,
       });
-      setRecordings(previous => previous.map(recording => recording.id === item.id
-        ? { ...item, id: String(fragment.id) }
-        : recording));
+      const fragmentId = result.fragment?.id;
+      if (fragmentId) {
+        setRecordings(previous => previous.map(recording => recording.id === item.id
+          ? { ...item, id: String(fragmentId) }
+          : recording));
+      }
     } catch (error) {
       Alert.alert('上传失败', error instanceof Error ? error.message : '请稍后重试。');
     }
@@ -507,16 +505,19 @@ export default function RecordingPage() {
     }
 
     try {
-      const fragment = await uploadRecordingToSession({
+      const result = await uploadRecordingToSession({
         sessionId: recordingSessionId,
         fileUri: item.uri,
         durationMs: item.durationMillis,
         sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
-        recordedAt: new Date().toISOString(),
+        recordedAt: item.recordedAt,
       });
-      setRecordings(previous => previous.map(recording => recording.id === item.id
-        ? { ...item, id: String(fragment.id) }
-        : recording));
+      const fragmentId = result.fragment?.id;
+      if (fragmentId) {
+        setRecordings(previous => previous.map(recording => recording.id === item.id
+          ? { ...item, id: String(fragmentId) }
+          : recording));
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : '上传录音失败，请稍后重试。';
       Alert.alert('上传失败', `录音已保存在本机。${message}`, [
@@ -539,10 +540,12 @@ export default function RecordingPage() {
       const uri = recorder.uri;
 
       if (uri) {
+        const recordedAt = new Date().toISOString();
         const newRecording: RecordingItem = {
           id: `${Date.now()}`,
           title: topic,
-          time: `今天 ${getCurrentTime()}`,
+          time: formatRecordedAt(recordedAt),
+          recordedAt,
           duration: formatDuration(durationMillis),
           durationMillis,
           quality: '48 kHz',

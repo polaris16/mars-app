@@ -77,34 +77,60 @@ export interface CreateRecordingSessionRequest {
   visibility: string;
 }
 
-export interface RecordingUploadAuthorizationRequest {
+export interface RecordingSourceUploadRequest {
+  client_file_id: string;
   purpose: 'recording';
-  media_type: 'audio';
   filename: string;
+  media_type: 'audio';
   content_type: string;
   size_bytes: number;
   sha256: string;
-  session_id: number;
+  preferred_region?: string;
 }
 
-export interface RecordingUploadAuthorizationResponse {
-  reused: boolean;
-  asset_id: number;
-  upload_method: 'PUT';
-  upload_url: string | null;
+export interface RecordingSTSAuthorization {
+  type: 'sts';
+  endpoint: string;
+  AccessKeyId: string;
+  AccessKeySecret: string;
+  SecurityToken: string;
+  Expiration: string;
   required_headers: Record<string, string>;
-  expires_at: string | null;
 }
 
-export interface CompleteRecordingAssetRequest {
+export interface RecordingSourceUploadAuthorization {
+  status: 'upload_required' | string;
+  client_file_id: string;
+  asset_id: number;
+  provider: string;
+  region: string;
+  bucket: string;
+  object_key: string;
+  expires_at: string;
+  authorization: RecordingSTSAuthorization;
+}
+
+export interface CompleteRecordingSourceUploadRequest {
+  upload_url: string;
+  etag: string;
+  version_id: string;
   duration_ms: number;
   sample_rate_hz: number;
+  client_file_id: string;
 }
 
 export interface CreateRecordingFragmentRequest {
   source_type: 'audio';
   source_asset_id: number;
   recorded_at: string;
+}
+
+export interface RecordingSourceUploadCompleteResponse {
+  status?: string;
+  asset_id?: number;
+  client_file_id?: string;
+  fragment?: RecordingFragment;
+  [key: string]: unknown;
 }
 
 export interface RecordingSessionsResponse {

@@ -1,28 +1,35 @@
 import type {
-  CompleteRecordingAssetRequest,
-  CreateRecordingSessionRequest,
+  AttachmentUploadAuthorization,
+  AttachmentUploadAuthorizationItem,
+  CompleteRecordingSourceUploadRequest,
   CreateRecordingFragmentRequest,
+  CreateRecordingSessionRequest,
+  RecordingAttachment,
+  RecordingFragment,
   RecordingSession,
   RecordingSessionDetail,
   RecordingSessionsResponse,
-  RecordingUploadAuthorizationRequest,
-  RecordingUploadAuthorizationResponse,
-  RecordingFragment,
-  RecordingAttachment,
-  AttachmentUploadAuthorization,
-  AttachmentUploadAuthorizationItem,
+  RecordingSourceUploadAuthorization,
+  RecordingSourceUploadCompleteResponse,
+  RecordingSourceUploadRequest,
 } from '@/types/recording';
-import Constants from 'expo-constants';
-import { File } from 'expo-file-system';
-import { Platform } from 'react-native';
 import { delete as deleteRequest, get, post } from '@/utils';
+import * as Crypto from 'expo-crypto';
+import { File, UploadType } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 interface LocalRecordingFile {
   filename: string;
   contentType: string;
   sizeBytes: number;
   sha256: string;
-  upload: (authorization: RecordingUploadAuthorizationResponse) => Promise<void>;
+  upload: (authorization: RecordingSourceUploadAuthorization) => Promise<UploadReceipt>;
+}
+
+interface UploadReceipt {
+  uploadUrl: string;
+  etag: string;
+  versionId: string;
 }
 
 function filenameFromUri(uri: string, fallbackExtension: string): string {
@@ -39,21 +46,95 @@ function formatSha256(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function resolveUploadUrl(uploadUrl: string): string {
-  const apiBaseUrl = Constants.expoConfig?.extra?.apiBaseUrl;
-  if (typeof apiBaseUrl !== 'string' || !apiBaseUrl) return uploadUrl;
-  try {
-    const signedUrl = new URL(uploadUrl);
-    const apiUrl = new URL(apiBaseUrl);
-    if (signedUrl.hostname === '127.0.0.1' || signedUrl.hostname === 'localhost' || signedUrl.hostname === '0.0.0.0') {
-      signedUrl.protocol = apiUrl.protocol;
-      signedUrl.host = apiUrl.host;
-      return signedUrl.toString();
+function utf8Bytes(value: string): Uint8Array {
+  const encoded = encodeURIComponent(value);
+  const bytes: number[] = [];
+  for (let index = 0; index < encoded.length;) {
+    if (encoded[index] === '%') {
+      bytes.push(Number.parseInt(encoded.slice(index + 1, index + 3), 16));
+      index += 3;
+    } else {
+      bytes.push(encoded.charCodeAt(index));
+      index += 1;
     }
-  } catch {
-    return uploadUrl;
   }
-  return uploadUrl;
+  return Uint8Array.from(bytes);
+}
+
+function base64Encode(bytes: Uint8Array): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let encoded = '';
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index];
+    const second = bytes[index + 1];
+    const third = bytes[index + 2];
+    encoded += alphabet[first >> 2];
+    encoded += alphabet[((first & 0x03) << 4) | ((second ?? 0) >> 4)];
+    encoded += second === undefined ? '=' : alphabet[((second & 0x0f) << 2) | ((third ?? 0) >> 6)];
+    encoded += third === undefined ? '=' : alphabet[third & 0x3f];
+  }
+  return encoded;
+}
+
+async function hmacSha1Base64(secret: string, value: string): Promise<string> {
+  const blockSize = 64;
+  let key = utf8Bytes(secret);
+  if (key.length > blockSize) {
+    key = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA1, key));
+  }
+  const paddedKey = new Uint8Array(blockSize);
+  paddedKey.set(key);
+  const innerPad = paddedKey.map(byte => byte ^ 0x36);
+  const outerPad = paddedKey.map(byte => byte ^ 0x5c);
+  const innerHash = new Uint8Array(await Crypto.digest(
+    Crypto.CryptoDigestAlgorithm.SHA1,
+    new Uint8Array([...innerPad, ...utf8Bytes(value)])
+  ));
+  const signature = new Uint8Array(await Crypto.digest(
+    Crypto.CryptoDigestAlgorithm.SHA1,
+    new Uint8Array([...outerPad, ...innerHash])
+  ));
+  return base64Encode(signature);
+}
+
+function getHeader(headers: Record<string, string>, name: string): string | undefined {
+  const target = name.toLowerCase();
+  return Object.entries(headers).find(([key]) => key.toLowerCase() === target)?.[1];
+}
+
+function buildOssPostRequest(
+  authorization: RecordingSourceUploadAuthorization,
+  contentType: string,
+  sizeBytes: number
+) {
+  const endpoint = new URL(authorization.authorization.endpoint);
+  endpoint.hostname = `${authorization.bucket}.${endpoint.hostname}`;
+  endpoint.pathname = '/';
+  endpoint.search = '';
+  endpoint.hash = '';
+  const uploadUrl = endpoint.toString();
+  const objectKey = authorization.object_key.startsWith(`${authorization.bucket}/`)
+    ? authorization.object_key.slice(authorization.bucket.length + 1)
+    : authorization.object_key;
+  const policy = base64Encode(utf8Bytes(JSON.stringify({
+    expiration: authorization.authorization.Expiration,
+    conditions: [
+      { bucket: authorization.bucket },
+      { key: objectKey },
+      { 'Content-Type': getHeader(authorization.authorization.required_headers, 'Content-Type') ?? contentType },
+      { 'x-oss-security-token': authorization.authorization.SecurityToken },
+      ['content-length-range', 0, sizeBytes],
+    ],
+  })));
+  return hmacSha1Base64(authorization.authorization.AccessKeySecret, policy).then(signature => ({
+    uploadUrl,
+    objectKey,
+    policy,
+    signature,
+    accessKeyId: authorization.authorization.AccessKeyId,
+    securityToken: authorization.authorization.SecurityToken,
+    contentType: getHeader(authorization.authorization.required_headers, 'Content-Type') ?? contentType,
+  }));
 }
 
 async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
@@ -70,20 +151,52 @@ async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
     const filename = /\.[a-z0-9]{2,5}$/i.test(uriFilename)
       ? uriFilename
       : `recording-${Date.now()}.${extension}`;
-
+    console.log(filename);
     return {
       filename,
       contentType,
       sizeBytes: blob.size,
       sha256,
       upload: async authorization => {
-        if (!authorization.upload_url) throw new Error('服务器没有返回录音上传地址。');
-        const response = await fetch(resolveUploadUrl(authorization.upload_url), {
-          method: authorization.upload_method,
-          headers: authorization.required_headers,
-          body: blob,
+        const request = await buildOssPostRequest(authorization, contentType, blob.size);
+        const formData = new FormData();
+        formData.append('key', request.objectKey);
+        formData.append('policy', request.policy);
+        formData.append('OSSAccessKeyId', request.accessKeyId);
+        formData.append('signature', request.signature);
+        formData.append('x-oss-security-token', request.securityToken);
+        formData.append('success_action_status', '200');
+        formData.append('Content-Type', request.contentType);
+        formData.append('file', blob, filename);
+        console.log('[recording-upload] OSS web multipart POST starting', {
+          url: request.uploadUrl,
+          sizeBytes: blob.size,
+          contentType,
         });
-        if (!response.ok) throw new Error(`上传录音失败 (${response.status})`);
+        let response: Response;
+        try {
+          response = await fetch(request.uploadUrl, {
+            method: 'POST',
+            body: formData,
+          });
+        } catch (error) {
+          console.error('[recording-upload] OSS web multipart POST network error', error);
+          throw error;
+        }
+        const responseBody = response.ok ? '' : await response.text();
+        console.log('[recording-upload] OSS web multipart POST response', {
+          status: response.status,
+          ok: response.ok,
+          headers: Object.fromEntries(response.headers.entries()),
+          body: responseBody,
+        });
+        if (!response.ok) throw new Error(`上传录音失败 (${response.status}): ${responseBody || 'OSS 未返回错误详情'}`);
+        const etag = response.headers.get('etag');
+        return {
+          uploadUrl: `${request.uploadUrl}${request.objectKey.split('/').map(encodeURIComponent).join('/')}`,
+          etag: etag ?? '',
+          versionId: response.headers.get('x-oss-version-id') ?? 'v1',
+        };
       },
     };
   }
@@ -99,15 +212,48 @@ async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
     sizeBytes: file.size,
     sha256: await file.digest('SHA-256'),
     upload: async authorization => {
-      if (!authorization.upload_url) throw new Error('服务器没有返回录音上传地址。');
-      const response = await file.upload(resolveUploadUrl(authorization.upload_url), {
-        httpMethod: authorization.upload_method,
-        mimeType: contentType,
-        headers: authorization.required_headers,
+      const request = await buildOssPostRequest(authorization, contentType, file.size);
+      console.log('[recording-upload] OSS native multipart POST starting', {
+        url: request.uploadUrl,
+        sizeBytes: file.size,
+        contentType,
+      });
+      let response: Awaited<ReturnType<typeof file.upload>>;
+      try {
+        response = await file.upload(request.uploadUrl, {
+          httpMethod: 'POST',
+          uploadType: UploadType.MULTIPART,
+          mimeType: contentType,
+          fieldName: 'file',
+          parameters: {
+            key: request.objectKey,
+            policy: request.policy,
+            OSSAccessKeyId: request.accessKeyId,
+            signature: request.signature,
+            'x-oss-security-token': request.securityToken,
+            success_action_status: '200',
+            'Content-Type': request.contentType,
+          },
+        });
+      } catch (error) {
+        console.error('[recording-upload] OSS native multipart POST error', error);
+        throw error;
+      }
+      console.log('[recording-upload] OSS native multipart POST response', {
+        status: response.status,
+        headers: response.headers,
       });
       if (response.status < 200 || response.status >= 300) {
-        throw new Error(`上传录音失败 (${response.status})`);
+        const responseBody = await response.text();
+        console.error('[recording-upload] OSS native multipart POST error body', responseBody);
+        throw new Error(`上传录音失败 (${response.status}): ${responseBody || 'OSS 未返回错误详情'}`);
       }
+      const etag = getHeader(response.headers, 'etag');
+      return {
+        uploadUrl: `${request.uploadUrl}${request.objectKey.split('/').map(encodeURIComponent).join('/')}`,
+        etag: etag ?? '',
+        versionId: getHeader(response.headers, 'x-oss-version-id') ?? 'v1',
+      };
     },
   };
 }
@@ -118,39 +264,49 @@ export async function uploadRecordingToSession(input: {
   durationMs: number;
   sampleRateHz: number;
   recordedAt?: string;
-}): Promise<RecordingFragment> {
+}): Promise<RecordingSourceUploadCompleteResponse> {
   const localFile = await inspectRecordingFile(input.fileUri);
-  const authorizationRequest: RecordingUploadAuthorizationRequest = {
+  const clientFileId = Crypto.randomUUID();
+  const authorizationRequest: RecordingSourceUploadRequest = {
+    client_file_id: clientFileId,
     purpose: 'recording',
-    media_type: 'audio',
     filename: localFile.filename,
+    media_type: 'audio',
     content_type: localFile.contentType,
     size_bytes: localFile.sizeBytes,
     sha256: localFile.sha256,
-    session_id: input.sessionId,
   };
-  const authorization = await post<RecordingUploadAuthorizationResponse>(
-    '/api/media-assets/upload-authorizations',
+  const authorization = await post<RecordingSourceUploadAuthorization>(
+    `/api/v2/recording-sessions/${input.sessionId}/source-uploads`,
     authorizationRequest
   );
+  if (!authorization.authorization || authorization.authorization.type !== 'sts' || !authorization.asset_id) {
+    throw new Error('服务器返回的录音上传授权信息无效。');
+  }
 
-  if (!authorization.reused) await localFile.upload(authorization);
-
-  const completeRequest: CompleteRecordingAssetRequest = {
+  const uploadReceipt = await localFile.upload(authorization);
+  const completeRequest: CompleteRecordingSourceUploadRequest = {
+    upload_url: uploadReceipt.uploadUrl,
+    etag: uploadReceipt.etag,
+    version_id: uploadReceipt.versionId,
     duration_ms: Math.max(0, Math.round(input.durationMs)),
     sample_rate_hz: input.sampleRateHz,
+    client_file_id: clientFileId,
   };
-  await post(`/api/media-assets/${authorization.asset_id}/complete`, completeRequest);
-
+  const completion = await post<RecordingSourceUploadCompleteResponse>(
+    `/api/v2/recording-sessions/${input.sessionId}/source-uploads/${authorization.asset_id}/complete`,
+    completeRequest
+  );
   const fragmentRequest: CreateRecordingFragmentRequest = {
     source_type: 'audio',
     source_asset_id: authorization.asset_id,
     recorded_at: input.recordedAt ?? new Date().toISOString(),
   };
-  return post<RecordingFragment>(
+  const fragment = await post<RecordingFragment>(
     `/api/recording-sessions/${input.sessionId}/fragments`,
     fragmentRequest
   );
+  return { ...completion, fragment };
 }
 
 export function getRecordingSessionDetail(sessionId: number | string): Promise<RecordingSessionDetail> {
