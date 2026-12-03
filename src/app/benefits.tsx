@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet, BottomSheetForm } from '@/components/bottom-sheet';
@@ -11,7 +11,7 @@ import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { Typography } from '@/constants/typography';
 import { useTheme } from '@/hooks/use-theme';
-import { demoCodePlan, demoServiceCode, loadDemoBinding, saveDemoBinding, type BenefitPlan, type BenefitPlansResponse } from '@/services/benefits';
+import { demoCodePlan, demoServiceCode, loadDemoBinding, saveDemoBinding, type BenefitPackage, type BenefitPlan, type BenefitPlansResponse } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
 import { get } from '@/utils';
 
@@ -24,8 +24,8 @@ export default function BenefitsScreen() {
 function BenefitsPage({ accountId, authenticated }: { accountId: string; authenticated: boolean }) {
   const router = useRouter();
   const [plans, setPlans] = useState<BenefitPlan[]>([]);
-  const [selectedId, setSelectedId] = useState<number | string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [selectedEnterpriseCode, setSelectedEnterpriseCode] = useState<string | null>(null);
+  const [requestState, setRequestState] = useState<{ loading: boolean; authenticated: boolean }>({ loading: false, authenticated: false });
   const [hasBinding, setHasBinding] = useState(false);
   const [bindingLoaded, setBindingLoaded] = useState(false);
   const [showBinding, setShowBinding] = useState(false);
@@ -50,25 +50,28 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     if (!authenticated) {
-      setPlans([]);
-      setLoading(false);
       return () => { active = false; };
     }
-    void get<BenefitPlansResponse>('/api/users/me/benefit-plans?paginate=true&sort=default&page=1&page_size=20')
+    void get<BenefitPlansResponse>('/api/users/me/benefit-plans?paginate=true&sort=default&group_by=enterprise&page=1&page_size=20')
       .then(response => {
         if (!active) return;
         setPlans(response.items);
-        setSelectedId(current => response.items.some(plan => plan.package_id === current) ? current : response.items[0]?.package_id ?? null);
+        setSelectedEnterpriseCode(current => response.items.some(plan => plan.enterprise.code === current) ? current : response.items[0]?.enterprise.code ?? null);
       })
       .catch(error => { if (active) setNotice(error instanceof Error ? error.message : '权益加载失败，请稍后重试。'); })
-      .finally(() => { if (active) setLoading(false); });
+      .finally(() => { if (active) setRequestState({ loading: false, authenticated }); });
     return () => { active = false; };
   }, [authenticated]);
 
-  const visiblePlans = hasBinding ? [...plans, demoCodePlan] : plans;
-  const selected = visiblePlans.find(plan => plan.package_id === selectedId) ?? visiblePlans[0];
+  const loading = authenticated && (requestState.authenticated !== authenticated || requestState.loading);
+
+  const visiblePlans = hasBinding ? [...plans, {
+    enterprise: { id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
+    card_count: demoCodePlan.cards.length,
+    packages: [demoCodePlan],
+  }] : plans;
+  const selected = visiblePlans.find(plan => plan.enterprise.code === selectedEnterpriseCode) ?? visiblePlans[0];
 
   const closeBinding = () => {
     Keyboard.dismiss();
@@ -85,10 +88,10 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
 
       let targetX: number;
 
-      if (index === 0) {
+    if (index === 0) {
         // 第一项：滚动到最左侧
         targetX = 0;
-      } else if (index === plans.length - 1) {
+      } else if (index === visiblePlans.length - 1) {
         // 最后一项：滚动到最右侧
         targetX = contentWidth - containerWidth;
       } else {
@@ -122,7 +125,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
     }
 
     setHasBinding(true);
-    setSelectedId(demoCodePlan.id);
+    setSelectedEnterpriseCode('meike-demo');
     setNotice('已绑定美刻体验计划。');
     closeBinding();
     return '';
@@ -153,23 +156,23 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
             }}
           >
             {visiblePlans.map((plan, index) => {
-              const active = plan.package_id === selected?.package_id;
+              const active = plan.enterprise.code === selected?.enterprise.code;
 
               return (
                 <Pressable
-                  key={`${plan.enterprise.code}-${plan.package_id}`}
+                  key={plan.enterprise.code}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${plan.enterprise.display_name}，${plan.cards.length} 项权益`}
+                  accessibilityLabel={`${plan.enterprise.display_name}，${plan.card_count} 项权益`}
                   onLayout={event => {
                     const { x, width } = event.nativeEvent.layout;
 
-                    filterPositions.current[String(plan.package_id)] = { x, width };
+                    filterPositions.current[plan.enterprise.code] = { x, width };
                   }}
                   onPress={() => {
-                    setSelectedId(plan.package_id);
+                    setSelectedEnterpriseCode(plan.enterprise.code);
                     setNotice('');
-                    scrollToSelectedPlan(String(plan.package_id), index);
+                    scrollToSelectedPlan(plan.enterprise.code, index);
                   }}
                   style={({ pressed }) => [
                     styles.filter,
@@ -188,7 +191,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
                     dynamicTypeRamp="footnote"
                     style={[styles.secondary, active && styles.inverse]}
                   >
-                    {plan.cards.length} 项
+                    {plan.card_count} 项
                   </Text>
                 </Pressable>
               );
@@ -199,7 +202,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
 
             {loading ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>正在加载权益…</Text> : null}
             {!loading && !selected ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{notice || (authenticated ? '暂无权益计划' : '登录后查看您的权益计划')}</Text> : null}
-            {selected ? <PlanCard plan={selected} onUseBenefit={() => router.push('/companions')} /> : null}
+            {selected?.packages.map(plan => <PlanCard key={plan.package_id} plan={plan} enterprise={selected.enterprise} onUseBenefit={() => router.push('/companions')} />)}
           </ScrollView>
         </View>
       </SafeAreaView>
@@ -219,10 +222,43 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
   );
 }
 
-function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () => void }) {
+function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; enterprise: BenefitPlan['enterprise']; onUseBenefit: () => void }) {
   const { accentBlue, accentBlueSubtle } = useTheme();
   const usedCount = plan.cards.reduce((total, card) => total + card.used_count, 0);
   const remainingCount = plan.cards.reduce((total, card) => total + card.remaining_count, 0);
+
+  async function handleCall(phone?: string | null) {
+    const phoneNumber = phone?.trim();
+
+    if (!phoneNumber) {
+      Alert.alert('提示', '暂无联系电话');
+      return;
+    }
+
+    // 仅保留电话号码中常见的拨号字符
+    const normalizedPhone = phoneNumber.replace(/[^\d+*#,;]/g, '');
+
+    if (!normalizedPhone) {
+      Alert.alert('提示', '电话号码格式不正确');
+      return;
+    }
+
+    const url = `tel:${normalizedPhone}`;
+
+    try {
+      const supported = await Linking.canOpenURL(url);
+
+      if (!supported) {
+        Alert.alert('提示', '当前设备不支持拨打电话');
+        return;
+      }
+
+      await Linking.openURL(url);
+    } catch (error) {
+      console.error('拨打电话失败:', error);
+      Alert.alert('提示', '无法打开电话应用，请稍后重试');
+    }
+  }
 
   return (
     <ContentSurface style={styles.plan}>
@@ -231,7 +267,7 @@ function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () 
           <Ionicons name="shield-checkmark-outline" size={25} color={accentBlue} accessible={false} />
         </View>
         <View style={styles.textColumn}>
-          <Text dynamicTypeRamp="footnote" style={styles.secondary}>{plan.enterprise.display_name}</Text>
+          <Text dynamicTypeRamp="footnote" style={styles.secondary}>{enterprise.display_name}</Text>
           <Text accessibilityRole="header" dynamicTypeRamp="title2" style={[styles.title, Typography.title2]}>{plan.plan_name}</Text>
         </View>
       </View>
@@ -279,7 +315,11 @@ function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () 
               <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{manager.work_display_name}</Text>
               <Text dynamicTypeRamp="footnote" style={styles.secondary}>{manager.work_title} · {manager.work_phone}</Text>
             </View>
-            <DarkButton label="联系" accessibilityLabel={`联系${manager.work_display_name}`} onPress={() => { void import('expo-linking').then(({ openURL }) => openURL(`tel:${manager.work_phone}`)); }} />
+            <DarkButton
+            label="联系"
+            accessibilityLabel={`拨打${manager.work_display_name}的电话`}
+            onPress={() => handleCall(manager.work_phone)}
+          />
           </View>
         ))}
       </View>
@@ -287,7 +327,7 @@ function PlanCard({ plan, onUseBenefit }: { plan: BenefitPlan; onUseBenefit: () 
   );
 }
 
-function formatValidity(card: BenefitPlan['cards'][number]) {
+function formatValidity(card: BenefitPackage['cards'][number]) {
   if (!card.valid_from && !card.valid_until) return '有效期以服务说明为准';
   const format = (value: string | null) => value ? new Intl.DateTimeFormat('zh-CN', { timeZone: card.display_timezone ?? undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)) : '不限';
   return `有效期 ${format(card.valid_from)} 至 ${format(card.valid_until)}`;
@@ -299,6 +339,7 @@ function BindingForm({ onBind }: { onBind: (code: string) => string }) {
   const submit = () => {
     if (code.trim()) setError(onBind(code));
   };
+
 
   return (
     <BottomSheetForm submitLabel="绑定" submitDisabled={!code.trim()} onSubmit={submit}>

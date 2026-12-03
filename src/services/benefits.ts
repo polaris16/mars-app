@@ -41,14 +41,19 @@ export type BenefitContact = {
   work_phone: string;
 };
 
-export type BenefitPlan = {
-  enterprise: BenefitEnterprise;
+export type BenefitPackage = {
   package_id: number;
   plan_name: string;
   icon_url: string | null;
   grant_ids: number[];
   cards: BenefitCard[];
   contacts: BenefitContact[];
+};
+
+export type BenefitPlan = {
+  enterprise: BenefitEnterprise;
+  card_count: number;
+  packages: BenefitPackage[];
 };
 
 export type BenefitPlansResponse = {
@@ -59,8 +64,7 @@ export type BenefitPlansResponse = {
 };
 
 export const demoServiceCode = 'MEIKE-DEMO';
-export const demoCodePlan: BenefitPlan = {
-  enterprise: { id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
+export const demoCodePlan: BenefitPackage = {
   package_id: 0,
   plan_name: '声音记录体验计划',
   icon_url: null,
