@@ -48,10 +48,10 @@ export default function ProfileScreen() {
             <Ionicons name="calendar-outline" size={22} color={Palette.accent} accessible={false} />
           </View>
           <View style={styles.rowContent}>
-            <Text dynamicTypeRamp="headline" style={styles.rowTitle}>我的预约</Text>
+            <Text dynamicTypeRamp="headline" style={styles.rowTitle}>预约</Text>
           </View>
         </ContentSurface>
-        <ContentPressable accessibilityLabel="我的录音" onPress={() => router.push('/recorder/list')} surfaceStyle={styles.row} style={styles.nextRow}>
+        <ContentPressable accessibilityLabel="记录" onPress={() => router.push('/recorder/list')} surfaceStyle={styles.row} style={styles.nextRow}>
           <View style={styles.icon}><Ionicons name="mic-outline" size={22} color={Palette.accent} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>我的录音</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>查看和管理已完成的录音</Text></View>
           <Ionicons name="chevron-forward" size={17} color={Palette.mutedForeground} />

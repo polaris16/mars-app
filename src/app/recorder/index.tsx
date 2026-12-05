@@ -49,7 +49,6 @@ interface RecordingItem {
   recordedAt: string;
   duration: string;
   durationMillis: number;
-  quality: string;
   uri: string;
   waveform: number[];
   uploadStatus?: 'uploading';
@@ -108,14 +107,12 @@ function mapFragmentToRecording(fragment: RecordingSessionDetail['fragments'][nu
     recordedAt: fragment.recorded_at ?? asset?.created_at ?? new Date().toISOString(),
     duration: formatDuration(durationMillis),
     durationMillis,
-    quality: asset?.sample_rate_hz ? `${(asset.sample_rate_hz / 1000).toFixed(1)} kHz` : '音频',
     uri: asset?.download_url ?? '',
     waveform: CARD_WAVE,
   };
 }
 
 function mapPendingEntry(entry: PendingRecordingEntry): RecordingItem {
-  const sampleRateHz = entry.sampleRateHz || RECORDING_SAMPLE_RATE_HZ;
   return {
     id: entry.id,
     title: entry.title,
@@ -123,7 +120,6 @@ function mapPendingEntry(entry: PendingRecordingEntry): RecordingItem {
     recordedAt: entry.recordedAt,
     duration: formatDuration(entry.durationMillis),
     durationMillis: entry.durationMillis,
-    quality: `${(sampleRateHz / 1000).toFixed(1)} kHz`,
     uri: entry.uri,
     waveform: CARD_WAVE,
     uploadStatus: 'uploading',
@@ -140,23 +136,22 @@ function mergeServerAndPendingRecordings(serverItems: RecordingItem[], currentIt
 // 波形组件
 // =====================================================
 
-function Waveform({
-  data,
-  color = Palette.placeholder,
-  barWidth = 2,
-}: {
-  data: number[];
-  color?: string;
-  barWidth?: number;
-}) {
+/** Same two blues as the home hero waveform: the middle third is emphasized. */
+function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number }) {
   return (
     <View style={styles.waveform}>
-      {data.map((height, index) => (
-        <View
-          key={index}
-          style={[styles.waveformBar, { width: barWidth, height, backgroundColor: color }]}
-        />
-      ))}
+      {data.map((height, index) => {
+        const emphasized = index >= data.length / 3 && index < (data.length * 2) / 3;
+        return (
+          <View
+            key={index}
+            style={[
+              styles.waveformBar,
+              { width: barWidth, height, backgroundColor: emphasized ? Palette.accent : Palette.accentMuted },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -168,13 +163,11 @@ function Waveform({
 function RecordingCard({
   item,
   onPlay,
-  onShare,
   onMore,
   playing,
 }: {
   item: RecordingItem;
   onPlay: () => void;
-  onShare: () => void;
   onMore: () => void;
   playing: boolean;
 }) {
@@ -188,13 +181,9 @@ function RecordingCard({
               {item.title}
             </Text>
 
-            {item.uploadStatus ? (
+            {item.uploadStatus && (
               <View style={styles.statusBadge}>
-                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>上传中…</Text>
-              </View>
-            ) : (
-              <View style={styles.statusBadge}>
-                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>已转文字</Text>
+                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>同步中</Text>
               </View>
             )}
           </View>
@@ -208,12 +197,6 @@ function RecordingCard({
 
             <Text dynamicTypeRamp="footnote" style={styles.metaDuration}>
               {item.duration}
-            </Text>
-
-            <Text dynamicTypeRamp="footnote" style={styles.metaText}>•</Text>
-
-            <Text dynamicTypeRamp="footnote" style={styles.metaText}>
-              {item.quality}
             </Text>
           </View>
         </View>
@@ -251,19 +234,6 @@ function RecordingCard({
         <View style={styles.cardWaveform}>
           <Waveform data={item.waveform} />
         </View>
-
-        <Pressable
-          onPress={onShare}
-          accessibilityRole="button"
-          accessibilityLabel="分享录音"
-          style={({ pressed }) => [styles.shareButton, pressed && styles.pressedFade]}
-        >
-          <Ionicons
-            name="share-outline"
-            size={17}
-            color={Palette.placeholder}
-          />
-        </Pressable>
       </View>
     </View>
   );
@@ -576,7 +546,6 @@ export default function RecordingPage() {
           recordedAt,
           duration: formatDuration(durationMillis),
           durationMillis,
-          quality: '48 kHz',
           uri,
           waveform: CARD_WAVE,
           uploadStatus: recordingSessionId ? 'uploading' : undefined,
@@ -828,7 +797,6 @@ export default function RecordingPage() {
                       item={item}
                       playing={playingId === item.id}
                       onPlay={() => playRecording(item)}
-                      onShare={() => shareRecording(item)}
                       onMore={() => showMoreActions(item)}
                     />
                   ))}
@@ -921,8 +889,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   playButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, backgroundColor: Palette.muted },
-  cardWaveform: { flex: 1, overflow: 'hidden', opacity: 0.7 },
-  shareButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center' },
+  cardWaveform: { flex: 1, overflow: 'hidden' },
   pressedFade: { opacity: DIMMED_OPACITY },
 
   sheetContent: { gap: 12, paddingTop: 12, paddingBottom: 4 },
