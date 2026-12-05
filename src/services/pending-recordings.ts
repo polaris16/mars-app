@@ -7,7 +7,19 @@ export interface PendingRecordingEntry {
   title: string;
   recordedAt: string;
   durationMillis: number;
+  sampleRateHz: number;
   uri: string;
+  clientFileId?: string;
+  stage?: 'authorize' | 'upload' | 'complete' | 'fragment';
+  assetId?: number;
+  uploadRetryCount?: number;
+  authorizationExpiresAt?: string;
+  nextAttemptAt?: number;
+  uploadReceipt?: {
+    uploadUrl: string;
+    etag: string;
+    versionId: string;
+  };
 }
 
 const STORAGE_KEY = 'mars-pending-recordings-v1';
@@ -85,6 +97,22 @@ export async function savePendingRecording(entry: PendingRecordingEntry, sourceU
 
     const entries = await readNativeEntries();
     await writeNativeEntries([entry, ...entries.filter(current => current.id !== entry.id)]);
+  });
+}
+
+export async function updatePendingRecording(entry: PendingRecordingEntry) {
+  await withSerializedUpdate(async () => {
+    if (Platform.OS === 'web') {
+      const current = await webTransaction<(PendingRecordingEntry & { blob: Blob }) | undefined>(
+        'readonly',
+        store => store.get(entry.id)
+      );
+      if (current) await webTransaction('readwrite', store => store.put({ ...current, ...entry }));
+      return;
+    }
+
+    const entries = await readNativeEntries();
+    await writeNativeEntries(entries.map(current => current.id === entry.id ? { ...current, ...entry } : current));
   });
 }
 

@@ -1,5 +1,13 @@
 import { sha256File, uploadFileToOss } from '@/services/oss-utils';
-import { getPendingRecordingBlob } from '@/services/pending-recordings';
+import {
+  getPendingRecordingBlob,
+  updatePendingRecording,
+  type PendingRecordingEntry,
+} from '@/services/pending-recordings';
+import {
+  RECORDING_STS_TOKEN_VALIDITY_MS,
+  RECORDING_UPLOAD_RETRY_INTERVAL_MS,
+} from '@/services/recording-upload-config';
 import type {
   AttachmentUploadAuthorizationItem,
   AttachmentUploadAuthorizationResponse,
@@ -46,6 +54,26 @@ function filenameFromUri(uri: string, fallbackExtension: string): string {
 
 function formatSha256(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const AUTHORIZATION_RETRY_INTERVAL_MS = 60_000;
+const MAX_UPLOAD_RETRIES_PER_AUTHORIZATION = 5;
+const TOKEN_EXPIRY_SAFETY_MS = 15_000;
+const DEFAULT_RECORDING_SAMPLE_RATE_HZ = 44_100;
+
+function wait(milliseconds: number) {
+  return new Promise<void>(resolve => setTimeout(resolve, milliseconds));
+}
+
+async function waitForPendingRetry(entry: PendingRecordingEntry, intervalMs: number) {
+  const nextAttemptAt = Date.now() + intervalMs;
+  let updatedEntry: PendingRecordingEntry = { ...entry, nextAttemptAt };
+  await updatePendingRecording(updatedEntry);
+  await wait(intervalMs);
+  const { nextAttemptAt: _nextAttemptAt, ...entryWithoutNextAttempt } = updatedEntry;
+  updatedEntry = entryWithoutNextAttempt;
+  await updatePendingRecording(updatedEntry);
+  return updatedEntry;
 }
 
 async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
@@ -134,55 +162,195 @@ async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
   };
 }
 
-export async function uploadRecordingToSession(input: {
-  sessionId: number;
-  fileUri: string;
-  durationMs: number;
-  sampleRateHz: number;
-  recordedAt?: string;
-}): Promise<RecordingSourceUploadCompleteResponse> {
-  const localFile = await inspectRecordingFile(input.fileUri);
-  const clientFileId = Crypto.randomUUID();
-  const authorizationRequest: RecordingSourceUploadRequest = {
-    client_file_id: clientFileId,
-    purpose: 'recording',
-    filename: localFile.filename,
-    media_type: 'audio',
-    content_type: localFile.contentType,
-    size_bytes: localFile.sizeBytes,
-    sha256: localFile.sha256,
+async function runPendingRecordingUpload(
+  originalEntry: PendingRecordingEntry
+): Promise<RecordingSourceUploadCompleteResponse> {
+  const localFile = await inspectRecordingFile(originalEntry.uri);
+  let entry: PendingRecordingEntry = {
+    ...originalEntry,
+    sampleRateHz: originalEntry.sampleRateHz || DEFAULT_RECORDING_SAMPLE_RATE_HZ,
+    clientFileId: originalEntry.clientFileId ?? Crypto.randomUUID(),
+    stage: originalEntry.stage ?? 'authorize',
+    uploadRetryCount: originalEntry.uploadRetryCount ?? 0,
   };
-  const authorization = await post<RecordingSourceUploadAuthorization>(
-    `/api/v2/recording-sessions/${input.sessionId}/source-uploads`,
-    authorizationRequest
-  );
-  if (!authorization.authorization || authorization.authorization.type !== 'sts' || !authorization.asset_id) {
-    throw new Error('服务器返回的录音上传授权信息无效。');
+  let authorization: RecordingSourceUploadAuthorization | null = null;
+
+  if (entry.nextAttemptAt && entry.nextAttemptAt > Date.now()) {
+    await wait(entry.nextAttemptAt - Date.now());
+    entry = { ...entry, nextAttemptAt: undefined };
   }
 
-  const uploadReceipt = await localFile.upload(authorization);
-  const completeRequest: CompleteRecordingSourceUploadRequest = {
-    upload_url: uploadReceipt.uploadUrl,
-    etag: uploadReceipt.etag,
-    version_id: uploadReceipt.versionId,
-    duration_ms: Math.max(0, Math.round(input.durationMs)),
-    sample_rate_hz: input.sampleRateHz,
-    client_file_id: clientFileId,
-  };
-  const completion = await post<RecordingSourceUploadCompleteResponse>(
-    `/api/v2/recording-sessions/${input.sessionId}/source-uploads/${authorization.asset_id}/complete`,
-    completeRequest
-  );
-  const fragmentRequest: CreateRecordingFragmentRequest = {
-    source_type: 'audio',
-    source_asset_id: authorization.asset_id,
-    recorded_at: input.recordedAt ?? new Date().toISOString(),
-  };
-  const fragment = await post<RecordingFragment>(
-    `/api/recording-sessions/${input.sessionId}/fragments`,
-    fragmentRequest
-  );
-  return { ...completion, fragment };
+  // STS credentials are intentionally not persisted. After an app restart, renew
+  // the grant before resuming a stage that needs an OSS upload.
+  if (entry.stage === 'upload') {
+    entry = {
+      ...entry,
+      stage: 'authorize',
+      assetId: undefined,
+      uploadRetryCount: 0,
+      authorizationExpiresAt: undefined,
+      uploadReceipt: undefined,
+    };
+  }
+  await updatePendingRecording(entry);
+
+  while (true) {
+    if (entry.stage === 'authorize') {
+      const request: RecordingSourceUploadRequest = {
+        client_file_id: entry.clientFileId!,
+        purpose: 'recording',
+        filename: localFile.filename,
+        media_type: 'audio',
+        content_type: localFile.contentType,
+        size_bytes: localFile.sizeBytes,
+        sha256: localFile.sha256,
+      };
+      try {
+        const response = await post<RecordingSourceUploadAuthorization>(
+          `/api/v2/recording-sessions/${entry.sessionId}/source-uploads`,
+          request
+        );
+        if (!response.authorization || response.authorization.type !== 'sts' || !response.asset_id) {
+          throw new Error('服务器返回的录音上传授权信息无效。');
+        }
+        authorization = response;
+        const returnedExpirations = [response.expires_at, response.authorization.Expiration]
+          .map(value => Date.parse(value))
+          .filter(value => Number.isFinite(value));
+        const serverExpiry = returnedExpirations.length ? Math.min(...returnedExpirations) : Number.POSITIVE_INFINITY;
+        const configuredExpiry = Date.now() + RECORDING_STS_TOKEN_VALIDITY_MS;
+        const expiresAt = new Date(Math.min(serverExpiry, configuredExpiry)).toISOString();
+        entry = {
+          ...entry,
+          stage: 'upload',
+          assetId: response.asset_id,
+          uploadRetryCount: 0,
+          authorizationExpiresAt: expiresAt,
+          uploadReceipt: undefined,
+          nextAttemptAt: undefined,
+        };
+        await updatePendingRecording(entry);
+      } catch {
+        // Authorization failures use a shorter fixed cadence and never surface
+        // to the user. Keep the local recording queued until authorization works.
+        entry = await waitForPendingRetry(entry, AUTHORIZATION_RETRY_INTERVAL_MS);
+      }
+      continue;
+    }
+
+    if (entry.stage === 'upload') {
+      const expiration = entry.authorizationExpiresAt ? Date.parse(entry.authorizationExpiresAt) : 0;
+      if (!authorization || !entry.assetId || expiration <= Date.now() + TOKEN_EXPIRY_SAFETY_MS) {
+        entry = {
+          ...entry,
+          stage: 'authorize',
+          assetId: undefined,
+          uploadRetryCount: 0,
+          authorizationExpiresAt: undefined,
+        };
+        await updatePendingRecording(entry);
+        authorization = null;
+        continue;
+      }
+
+      try {
+        const receipt = await localFile.upload(authorization);
+        entry = { ...entry, stage: 'complete', uploadReceipt: receipt };
+        await updatePendingRecording(entry);
+      } catch {
+        const retryCount = entry.uploadRetryCount ?? 0;
+        if (retryCount >= MAX_UPLOAD_RETRIES_PER_AUTHORIZATION) {
+          entry = {
+            ...entry,
+            stage: 'authorize',
+            assetId: undefined,
+            uploadRetryCount: 0,
+            authorizationExpiresAt: undefined,
+            uploadReceipt: undefined,
+          };
+          authorization = null;
+          await updatePendingRecording(entry);
+          continue;
+        }
+        entry = { ...entry, uploadRetryCount: retryCount + 1 };
+        await updatePendingRecording(entry);
+        entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
+      }
+      continue;
+    }
+
+    if (entry.stage === 'complete') {
+      if (!entry.assetId || !entry.uploadReceipt) {
+        entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0 };
+        await updatePendingRecording(entry);
+        authorization = null;
+        continue;
+      }
+      const completeRequest: CompleteRecordingSourceUploadRequest = {
+        upload_url: entry.uploadReceipt.uploadUrl,
+        etag: entry.uploadReceipt.etag,
+        version_id: entry.uploadReceipt.versionId,
+        duration_ms: Math.max(0, Math.round(entry.durationMillis)),
+        sample_rate_hz: entry.sampleRateHz,
+        client_file_id: entry.clientFileId!,
+      };
+      try {
+        await post<RecordingSourceUploadCompleteResponse>(
+          `/api/v2/recording-sessions/${entry.sessionId}/source-uploads/${entry.assetId}/complete`,
+          completeRequest
+        );
+        entry = { ...entry, stage: 'fragment' };
+        await updatePendingRecording(entry);
+      } catch {
+        entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
+      }
+      continue;
+    }
+
+    if (!entry.assetId) {
+      entry = { ...entry, stage: 'authorize', uploadRetryCount: 0 };
+      await updatePendingRecording(entry);
+      authorization = null;
+      continue;
+    }
+
+    try {
+      const session = await getRecordingSessionDetail(entry.sessionId);
+      const existingFragment = session.fragments?.find(fragment => fragment.source_asset?.id === entry.assetId);
+      if (existingFragment) return { fragment: existingFragment };
+    } catch {
+      entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
+      continue;
+    }
+
+    const fragmentRequest: CreateRecordingFragmentRequest = {
+      source_type: 'audio',
+      source_asset_id: entry.assetId,
+      recorded_at: entry.recordedAt,
+    };
+    try {
+      const fragment = await post<RecordingFragment>(
+        `/api/recording-sessions/${entry.sessionId}/fragments`,
+        fragmentRequest
+      );
+      return { fragment };
+    } catch {
+      entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
+    }
+  }
+}
+
+const pendingUploadJobs = new Map<string, Promise<RecordingSourceUploadCompleteResponse>>();
+
+export function processPendingRecordingUpload(
+  entry: PendingRecordingEntry
+): Promise<RecordingSourceUploadCompleteResponse> {
+  const existingJob = pendingUploadJobs.get(entry.id);
+  if (existingJob) return existingJob;
+
+  const job = runPendingRecordingUpload(entry).finally(() => pendingUploadJobs.delete(entry.id));
+  pendingUploadJobs.set(entry.id, job);
+  return job;
 }
 
 export function getRecordingSessionDetail(sessionId: number | string): Promise<RecordingSessionDetail> {
