@@ -4,7 +4,6 @@ import React, {
   useContext,
   useEffect,
   useState,
-  useCallback,
 } from 'react';
 
 import * as SecureStore from 'expo-secure-store';
@@ -91,6 +90,127 @@ interface AuthProviderProps {
   }>;
 }
 
+interface RestoredSession {
+  token: string | null;
+  user: User | null;
+  roles: UserRole[];
+  currentRole: UserRole | null;
+}
+
+const SIGNED_OUT: RestoredSession = {
+  token: null,
+  user: null,
+  roles: [],
+  currentRole: null,
+};
+
+async function persistSession(
+  nextToken: string | null,
+  nextUser: User | null,
+  nextRoles: UserRole[],
+  nextCurrentRoleId?: string | null
+) {
+  if (!nextToken || !nextUser) {
+    return;
+  }
+
+  await SecureStore.setItemAsync(
+    SESSION_KEY,
+    JSON.stringify({
+      token: nextToken,
+      user: nextUser,
+      roles: nextRoles,
+      currentRoleId: nextCurrentRoleId ?? null,
+    })
+  );
+}
+
+async function restoreSession(
+  loadSession: AuthProviderProps['loadSession']
+): Promise<RestoredSession> {
+  try {
+    const savedToken = await SecureStore.getItemAsync(
+      TOKEN_KEY
+    );
+
+    const savedSession = await SecureStore.getItemAsync(
+      SESSION_KEY
+    );
+
+    if (!savedToken && !savedSession) {
+      return SIGNED_OUT;
+    }
+
+    if (savedSession) {
+      const parsedSession = JSON.parse(savedSession) as {
+        token?: string;
+        user?: Partial<User>;
+        roles?: UserRole[];
+        currentRoleId?: string | null;
+      };
+
+      const sessionToken = parsedSession.token ?? savedToken;
+      const sessionUser = normalizeUser(parsedSession.user);
+      const sessionRoles = parsedSession.roles ?? [];
+
+      const restoredRole =
+        sessionRoles.find(
+          role => role.id === parsedSession.currentRoleId
+        ) ??
+        (sessionRoles.length === 1 ? sessionRoles[0] : null);
+
+      if (sessionToken && sessionUser) {
+        await persistSession(
+          sessionToken,
+          sessionUser,
+          sessionRoles,
+          restoredRole?.id ?? null
+        );
+      }
+
+      return {
+        token: sessionToken ?? null,
+        user: sessionUser,
+        roles: sessionRoles,
+        currentRole: restoredRole,
+      };
+    }
+
+    // 有 Token 时恢复用户会话
+    if (loadSession) {
+      const session = await loadSession(savedToken!);
+
+      await SecureStore.setItemAsync(
+        SESSION_KEY,
+        JSON.stringify({
+          token: savedToken,
+          user: session.user,
+          roles: session.roles,
+        })
+      );
+
+      return {
+        token: savedToken,
+        user: normalizeUser(session.user),
+        roles: session.roles,
+        currentRole:
+          session.roles.length === 1 ? session.roles[0] : null,
+      };
+    }
+
+    // 未接入后端时，仅恢复 Token。
+    // 正式项目应通过 loadSession 验证 Token 并获取用户资料。
+    return { ...SIGNED_OUT, token: savedToken };
+  } catch (error) {
+    console.error('初始化用户状态失败:', error);
+
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await SecureStore.deleteItemAsync(SESSION_KEY);
+
+    return SIGNED_OUT;
+  }
+}
+
 export function AuthProvider({
   children,
   loadSession,
@@ -106,127 +226,29 @@ export function AuthProvider({
   const [currentRole, setCurrentRole] =
     useState<UserRole | null>(null);
 
-  const persistSession = useCallback(
-    async (
-      nextToken: string | null,
-      nextUser: User | null,
-      nextRoles: UserRole[],
-      nextCurrentRoleId?: string | null
-    ) => {
-      if (!nextToken || !nextUser) {
-        return;
-      }
-
-      await SecureStore.setItemAsync(
-        SESSION_KEY,
-        JSON.stringify({
-          token: nextToken,
-          user: nextUser,
-          roles: nextRoles,
-          currentRoleId: nextCurrentRoleId ?? null,
-        })
-      );
-    },
-    []
-  );
-
   // ================================
   // 4. 初始化：恢复登录状态
   // ================================
 
-  const initialize = useCallback(async () => {
-    try {
-      const savedToken = await SecureStore.getItemAsync(
-        TOKEN_KEY
-      );
-
-      const savedSession = await SecureStore.getItemAsync(
-        SESSION_KEY
-      );
-
-      if (!savedToken && !savedSession) {
-        return;
-      }
-
-      if (savedSession) {
-        const parsedSession = JSON.parse(savedSession) as {
-          token?: string;
-          user?: Partial<User>;
-          roles?: UserRole[];
-          currentRoleId?: string | null;
-        };
-
-        const sessionToken = parsedSession.token ?? savedToken;
-        const sessionUser = normalizeUser(parsedSession.user);
-        const sessionRoles = parsedSession.roles ?? [];
-
-        setToken(sessionToken ?? null);
-        setUser(sessionUser);
-        setRoles(sessionRoles);
-
-        const restoredRole =
-          sessionRoles.find(
-            role => role.id === parsedSession.currentRoleId
-          ) ??
-          (sessionRoles.length === 1 ? sessionRoles[0] : null);
-
-        setCurrentRole(restoredRole);
-
-        if (sessionToken && sessionUser) {
-          await persistSession(
-            sessionToken,
-            sessionUser,
-            sessionRoles,
-            restoredRole?.id ?? null
-          );
-        }
-
-        return;
-      }
-
-      // 有 Token 时恢复用户会话
-      if (loadSession) {
-        const session = await loadSession(savedToken!);
-
-        setToken(savedToken);
-        setUser(normalizeUser(session.user));
-        setRoles(session.roles);
-
-        await SecureStore.setItemAsync(
-          SESSION_KEY,
-          JSON.stringify({
-            token: savedToken,
-            user: session.user,
-            roles: session.roles,
-          })
-        );
-
-        if (session.roles.length === 1) {
-          setCurrentRole(session.roles[0]);
-        }
-      } else {
-        // 未接入后端时，仅恢复 Token。
-        // 正式项目应通过 loadSession 验证 Token 并获取用户资料。
-        setToken(savedToken);
-      }
-    } catch (error) {
-      console.error('初始化用户状态失败:', error);
-
-      await SecureStore.deleteItemAsync(TOKEN_KEY);
-      await SecureStore.deleteItemAsync(SESSION_KEY);
-
-      setToken(null);
-      setUser(null);
-      setRoles([]);
-      setCurrentRole(null);
-    } finally {
-      setInitialized(true);
-    }
-  }, [loadSession]);
-
   useEffect(() => {
-    initialize();
-  }, [initialize]);
+    let active = true;
+
+    restoreSession(loadSession)
+      .catch(() => SIGNED_OUT)
+      .then(session => {
+        if (!active) return;
+
+        setToken(session.token);
+        setUser(session.user);
+        setRoles(session.roles);
+        setCurrentRole(session.currentRole);
+        setInitialized(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadSession]);
 
   useEffect(() => {
     if (!token || !user) {

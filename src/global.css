@@ -23,9 +23,9 @@
     --destructive: 180 35 24;
     --foreground: 10 10 10;
     --border: 229 229 229;
-    --input: 229 229 229;
+    --input: 142 142 147;
     --ring: 212 212 212;
-    --accent: 247 247 247;
+    --accent: 233 233 238;
     --accent-foreground: 52 52 52;
   }
 
@@ -85,9 +85,9 @@
     --destructive: 180 35 24;
     --foreground: 10 10 10;
     --border: 229 229 229;
-    --input: 229 229 229;
+    --input: 142 142 147;
     --ring: 212 212 212;
-    --accent: 247 247 247;
+    --accent: 233 233 238;
     --accent-foreground: 52 52 52;
   }
 }

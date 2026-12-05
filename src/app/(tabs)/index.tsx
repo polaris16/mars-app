@@ -1,3 +1,5 @@
+import { Palette } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -6,11 +8,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
-import { ContentPressable, ContentSurface } from '@/components/content-surface';
+import { ContentPressable } from '@/components/content-surface';
+import { DarkButton } from '@/components/dark-button';
+import { HomeHeroCard } from '@/components/home-hero-card';
 import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
 import { familyPrompts, type FamilyPrompt } from '@/constants/home-family-prompts';
-import { useTheme } from '@/hooks/use-theme';
-
 import { getRecommendedTopics } from '@/services/topicService';
 import { createRecordingSession } from '@/services/recordingService';
 import type { TopicItem } from '@/types/topic';
@@ -29,7 +31,6 @@ type Recommendation = FamilyPrompt | { kind: 'idea'; topic: TopicItem };
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { accentBlue, accentBlueMuted } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
   const openRecorder = async (topic: string, topicId?: number) => {
@@ -167,34 +168,28 @@ export default function HomeScreen() {
   const renderEmpty = () => {
     if (isLoading) {
       return (
-        <View className="items-center justify-center py-20">
-          <ActivityIndicator size="large" color="#171717" />
-          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-3 text-[#616161]">正在获取灵感话题...</Text>
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="large" color={Palette.primary} />
+          <Text dynamicTypeRamp="caption1" style={styles.statusCaption}>正在获取灵感话题...</Text>
         </View>
       );
     }
 
     if (error) {
       return (
-        <View className="items-center justify-center gap-3 py-16">
-          <Ionicons name="alert-circle-outline" size={40} color="#B42318" />
-          <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-center text-[#616161] px-6">{error}</Text>
-          <Pressable
-            onPress={() => loadTopics(1)}
-            accessibilityRole="button"
-            className="mt-2 min-h-11 items-center justify-center rounded-full bg-[#171717] px-5 py-2.5"
-          >
-            <Text dynamicTypeRamp="headline" style={Typography.headline} className="text-white">点击重试</Text>
-          </Pressable>
+        <View style={styles.errorState}>
+          <Ionicons name="alert-circle-outline" size={40} color={Palette.destructive} />
+          <Text dynamicTypeRamp="subheadline" style={styles.errorMessage}>{error}</Text>
+          <DarkButton label="点击重试" onPress={() => loadTopics(1)} style={styles.retryButton} />
         </View>
       );
     }
 
     return (
-      <View className="items-center justify-center gap-2 py-16">
-        <Text dynamicTypeRamp="body" style={Typography.body} className="text-[#616161]">暂无灵感话题</Text>
-        <Pressable onPress={() => loadTopics(1)} className="mt-2 min-h-11 justify-center" accessibilityRole="button">
-          <Text dynamicTypeRamp="body" style={[Typography.body, { color: accentBlue }]}>刷新试试</Text>
+      <View style={styles.emptyState}>
+        <Text dynamicTypeRamp="body" style={styles.emptyLabel}>暂无灵感话题</Text>
+        <Pressable onPress={() => loadTopics(1)} accessibilityRole="button" style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed]}>
+          <Text dynamicTypeRamp="body" style={styles.refreshLabel}>刷新试试</Text>
         </Pressable>
       </View>
     );
@@ -206,9 +201,9 @@ export default function HomeScreen() {
 
     if (isLoadingMore) {
       return (
-        <View className="flex-row items-center justify-center gap-2 py-5">
-          <ActivityIndicator size="small" color="#616161" />
-          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="text-[#616161]">正在加载更多话题...</Text>
+        <View style={styles.loadingMore}>
+          <ActivityIndicator size="small" color={Palette.mutedForeground} />
+          <Text dynamicTypeRamp="caption1" style={styles.statusCaption}>正在加载更多话题...</Text>
         </View>
       );
     }
@@ -221,9 +216,9 @@ export default function HomeScreen() {
             onEndReachedCalledDuringMomentum.current = false;
             handleLoadMore();
           }}
-          className="items-center justify-center py-5"
+          style={({ pressed }) => [styles.footerAction, pressed && styles.pressed]}
         >
-          <Text dynamicTypeRamp="footnote" style={Typography.footnote} className="text-[#B42318]">
+          <Text dynamicTypeRamp="footnote" style={styles.loadMoreError}>
             {loadMoreError}，点击重试
           </Text>
         </Pressable>
@@ -255,39 +250,31 @@ export default function HomeScreen() {
           ListEmptyComponent={renderEmpty}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: 110 + insets.bottom }]}
-          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor="#616161" colors={['#171717']} />}
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Palette.mutedForeground} colors={[Palette.primary]} />}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.2}
           onMomentumScrollBegin={() => { onEndReachedCalledDuringMomentum.current = false; }}
           ListHeaderComponent={<>
           <View style={styles.header}>
-            <View style={[styles.brand, { flex: 1, minWidth: 0 }]}>
-              <View style={{ flex: 1 }}><Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.brandName}>美刻</Text><Text dynamicTypeRamp="subheadline" style={styles.caption}>此刻，即美好</Text></View>
+            <View style={styles.brand}>
+              <View style={styles.fill}>
+                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.brandName}>美刻</Text>
+                <Text dynamicTypeRamp="subheadline" style={styles.caption}>此刻，即美好</Text>
+              </View>
             </View>
             <GlassPressable
               accessibilityLabel="录音列表"
               onPress={() => router.push('/recorder/list')}
               surfaceStyle={styles.recordingsButton}
             >
-              <Ionicons name="list-outline" size={20} color="#404040" />
+              <Ionicons name="list-outline" size={20} color={Palette.subtleForeground} />
             </GlassPressable>
           </View>
 
-          <ContentSurface style={styles.hero}>
-            <Text dynamicTypeRamp="title1" style={styles.heroTitle}>用声音，{'\n'}收藏生活</Text>
-            <Text dynamicTypeRamp="subheadline" style={styles.heroDescription}>不必准备，让想说的话自然发生</Text>
-            <View accessible={false} style={styles.wave}>
-              {[12, 23, 16, 32, 20, 42, 28, 18, 34, 48, 30, 20, 38, 26, 16, 30, 44, 24, 14, 26, 18, 10].map((height, index) => (
-                <View key={index} style={[styles.waveBar, { height, backgroundColor: index > 7 && index < 15 ? accentBlue : accentBlueMuted }]} />
-              ))}
-            </View>
-            <ContentPressable tone="dark" accessibilityLabel="说两句，开始自由畅聊" onPress={() => openRecorder('自由畅聊 / 即兴倾诉')} style={styles.recordAction} surfaceStyle={styles.recordButton}>
-              <Ionicons name="mic-outline" size={21} color="#FFFFFF" /><Text dynamicTypeRamp="headline" style={styles.recordLabel}>说两句</Text>
-            </ContentPressable>
-          </ContentSurface>
+          <HomeHeroCard onRecord={() => void openRecorder('自由畅聊 / 即兴倾诉')} />
 
           <View style={styles.sectionHeader}>
-            <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>为你推荐</Text>
+            <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
             <View style={styles.filters}>
               {recommendationFilters.map(({ id, label }) => {
                 const selected = filter === id;
@@ -321,24 +308,29 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   recordingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  brandName: { ...Typography.largeTitle, color: '#0A0A0A' },
-  caption: { ...Typography.subhead, marginTop: 6, color: '#616161' },
-  hero: { padding: 22, borderRadius: 28, marginBottom: 30 },
-  heroTitle: { ...Typography.title1, color: '#0A0A0A' },
-  heroDescription: { ...Typography.subhead, color: '#616161', marginTop: 9 },
-  wave: { flexDirection: 'row', height: 76, alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 4 },
-  waveBar: { width: 4, borderRadius: 3 },
+  brandName: { ...Typography.largeTitle, color: Palette.foreground },
+  caption: { ...Typography.subhead, marginTop: 6, color: Palette.mutedForeground },
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
-  sectionTitle: { ...Typography.title2, color: '#0A0A0A' },
+  sectionTitle: { ...Typography.title2, color: Palette.foreground },
   filters: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', gap: 8 },
   filter: { minHeight: 44, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
-  selectedFilter: { backgroundColor: '#E6F1FF' },
-  filterLabel: { ...Typography.footnoteEmphasized, color: '#404040', textAlign: 'center' },
-  selectedFilterLabel: { color: '#005CB8' },
+  selectedFilter: { backgroundColor: Palette.selectionSurface },
+  filterLabel: { ...Typography.footnoteEmphasized, color: Palette.subtleForeground, textAlign: 'center' },
+  selectedFilterLabel: { color: Palette.selection },
   topicSeparator: { height: 12 },
-  recordAction: { width: '100%', marginTop: 8 },
-  recordButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 18 },
-  recordLabel: { ...Typography.headline, color: '#FFFFFF' },
+  loadingState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 80 },
+  loadingMore: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 20 },
+  statusCaption: { ...Typography.caption1, color: Palette.mutedForeground },
+  errorState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 64 },
+  errorMessage: { ...Typography.subhead, color: Palette.mutedForeground, textAlign: 'center', paddingHorizontal: 24 },
+  retryButton: { marginTop: 8 },
+  pressed: { opacity: DIMMED_OPACITY },
+  emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
+  emptyLabel: { ...Typography.body, color: Palette.mutedForeground },
+  refreshAction: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  refreshLabel: { ...Typography.body, color: Palette.selection },
+  footerAction: { alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
+  loadMoreError: { ...Typography.footnote, color: Palette.destructive },
 });

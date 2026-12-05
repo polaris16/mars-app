@@ -1,13 +1,15 @@
-import { Typography } from '@/constants/typography';
-import { SCREEN_BACKGROUND } from '@/constants/colors';
-import { useTheme } from '@/hooks/use-theme';
+import { MonospaceFont, Typography } from '@/constants/typography';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 
 import { useCallback, useEffect, useState } from 'react';
 
 import {
     Alert,
+    Pressable,
     RefreshControl,
     ScrollView,
+    StyleSheet,
     Text,
     TouchableOpacity,
     View
@@ -44,7 +46,6 @@ interface SessionInfo {
 }
 
 export default function StorageDebugPage() {
-  const { accentBlue, accentBlueSubtle } = useTheme();
   const { logout } = useAuth();
 
   const [data, setData] = useState<StorageData>({
@@ -52,32 +53,32 @@ export default function StorageDebugPage() {
     session: null,
   });
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showToken, setShowToken] = useState(false);
   const [expanded, setExpanded] = useState(true);
 
   // 读取 SecureStore
-  const loadStorage = useCallback(async () => {
+  const readStorage = useCallback(() => (
+    Promise.all([
+      SecureStore.getItemAsync(TOKEN_KEY),
+      SecureStore.getItemAsync(SESSION_KEY),
+    ])
+      .then(([token, session]) => setData({ token, session }))
+      .catch((error) => {
+        console.error('读取 SecureStore 失败:', error);
+        Alert.alert('错误', '读取本地存储失败');
+      })
+      .finally(() => setLoading(false))
+  ), []);
+
+  const loadStorage = useCallback(() => {
     setLoading(true);
-
-    try {
-      const [token, session] = await Promise.all([
-        SecureStore.getItemAsync(TOKEN_KEY),
-        SecureStore.getItemAsync(SESSION_KEY),
-      ]);
-
-      setData({ token, session });
-    } catch (error) {
-      console.error('读取 SecureStore 失败:', error);
-      Alert.alert('错误', '读取本地存储失败');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return readStorage();
+  }, [readStorage]);
 
   useEffect(() => {
-    loadStorage();
-  }, [loadStorage]);
+    readStorage();
+  }, [readStorage]);
 
   // 解析 Session
   const sessionInfo: SessionInfo | null = (() => {
@@ -160,105 +161,41 @@ export default function StorageDebugPage() {
     );
   };
 
-  // 状态标签
-  const StatusTag = ({ exists }: { exists: boolean }) => (
-    <View
-      className={`rounded-md px-2.5 py-1 ${ exists ? 'bg-emerald-100' : 'bg-neutral-100' }`}
-    >
-      <Text dynamicTypeRamp="caption1" style={Typography.caption1Emphasized}
-        className={`${ exists ? 'text-emerald-700' : 'text-neutral-600' }`}
-      >
-        {exists ? '已存储' : '不存在'}
-      </Text>
-    </View>
-  );
-
-  // 信息行
-  const InfoRow = ({
-    label,
-    value,
-  }: {
-    label: string;
-    value: string;
-  }) => (
-    <View className="min-h-11 flex-row items-center justify-between border-b border-neutral-100">
-      <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-neutral-600">{label}</Text>
-      <Text dynamicTypeRamp="subheadline" style={Typography.subheadEmphasized} className="max-w-[65%] text-right text-neutral-700">
-        {value}
-      </Text>
-    </View>
-  );
-
-  // 操作按钮
-  const ActionButton = ({
-    title,
-    icon,
-    onPress,
-    danger = false,
-    disabled = false,
-  }: {
-    title: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    onPress: () => void;
-    danger?: boolean;
-    disabled?: boolean;
-  }) => (
-    <TouchableOpacity
-      accessibilityRole="button"
-      className="min-h-11 flex-row items-center gap-1.5 rounded-lg px-3 py-2 active:bg-neutral-100"
-      onPress={onPress}
-      disabled={disabled}
-      activeOpacity={0.7}
-    >
-      <Ionicons
-        name={icon}
-        size={16}
-        color={danger ? '#B42318' : accentBlue}
-      />
-      <Text dynamicTypeRamp="subheadline" style={[Typography.subheadEmphasized, !danger && { color: accentBlue }]}
-        className={`${danger ? 'text-red-700' : ''} ${disabled ? 'opacity-40' : ''}`}
-      >
-        {title}
-      </Text>
-    </TouchableOpacity>
-  );
-
   return (
-    <View style={{ flex: 1, backgroundColor: SCREEN_BACKGROUND }}>
+    <View style={styles.screen}>
       <Stack.Screen
         options={{
           title: '本地存储调试',
           headerShown: true,
           headerStyle: { backgroundColor: SCREEN_BACKGROUND },
-          headerTintColor: '#111827',
+          headerTintColor: Palette.foreground,
           headerTitleStyle: { fontWeight: '700' },
         }}
       />
 
       {/* 标题 */}
-      <View className="flex-row items-center justify-between px-5 pb-5 pt-5">
+      <View style={styles.header}>
         <View>
-          <Text dynamicTypeRamp="title1" style={Typography.title1} className="text-neutral-900">
+          <Text dynamicTypeRamp="title1" style={styles.title}>
             Storage Debug
           </Text>
-          <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-1 text-neutral-600">
+          <Text dynamicTypeRamp="caption1" style={styles.caption}>
             SecureStore 本地存储调试
           </Text>
         </View>
 
         <TouchableOpacity
-          className="h-11 w-11 items-center justify-center rounded-xl"
-          style={{ backgroundColor: accentBlue }}
+          style={styles.refreshButton}
           onPress={loadStorage}
           disabled={loading}
         >
-          <Ionicons name="refresh" size={20} color="#FFFFFF" />
+          <Ionicons name="refresh" size={20} color={Palette.primaryForeground} />
         </TouchableOpacity>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerClassName="px-5 pb-10"
+        style={styles.fill}
+        contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
             refreshing={loading}
@@ -267,35 +204,35 @@ export default function StorageDebugPage() {
         }
       >
         {/* 统计信息 */}
-        <View className="mb-6 flex-row rounded-2xl bg-white p-5">
-          <View className="flex-1 items-center">
-            <Text dynamicTypeRamp="title1" style={Typography.title1} className="text-neutral-900">
+        <View style={styles.stats}>
+          <View style={styles.stat}>
+            <Text dynamicTypeRamp="title1" style={styles.title}>
               {[data.token, data.session].filter(Boolean).length}
             </Text>
-            <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-1 text-neutral-600">
+            <Text dynamicTypeRamp="caption1" style={styles.caption}>
               已存储项目
             </Text>
           </View>
 
-          <View className="w-px bg-neutral-100" />
+          <View style={styles.statDivider} />
 
-          <View className="flex-1 items-center">
-            <Text dynamicTypeRamp="title1" style={Typography.title1} className="text-neutral-900">
+          <View style={styles.stat}>
+            <Text dynamicTypeRamp="title1" style={styles.title}>
               2
             </Text>
-            <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-1 text-neutral-600">
+            <Text dynamicTypeRamp="caption1" style={styles.caption}>
               认证存储 Key
             </Text>
           </View>
         </View>
 
         {/* 用户会话信息 */}
-        <View className="mb-6">
-          <Text dynamicTypeRamp="title2" style={Typography.title2} className="mb-3 text-neutral-800">
+        <View style={styles.section}>
+          <Text dynamicTypeRamp="title2" style={styles.sectionTitle}>
             用户会话信息
           </Text>
 
-          <View className="rounded-xl bg-white px-4">
+          <View style={styles.infoCard}>
             <InfoRow label="用户 ID" value={sessionInfo?.user?.id ?? '--'} />
             <InfoRow label="用户昵称" value={sessionInfo?.user?.nickname ?? '--'} />
             <InfoRow
@@ -322,11 +259,11 @@ export default function StorageDebugPage() {
         </View>
 
         {/* Access Token */}
-        <View className="mb-6">
-          <View className="mb-3 flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <Ionicons name="key-outline" size={20} color={accentBlue} />
-              <Text dynamicTypeRamp="headline" style={Typography.headline} className="text-neutral-800">
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeading}>
+              <Ionicons name="key-outline" size={20} color={Palette.accent} />
+              <Text dynamicTypeRamp="headline" style={styles.sectionHeadingLabel}>
                 Access Token
               </Text>
             </View>
@@ -334,14 +271,13 @@ export default function StorageDebugPage() {
             <StatusTag exists={!!data.token} />
           </View>
 
-          <View className="rounded-xl bg-white p-4">
-            <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mb-3 font-mono text-neutral-600">
+          <View style={styles.card}>
+            <Text dynamicTypeRamp="caption1" style={styles.storageKey}>
               {TOKEN_KEY}
             </Text>
 
-            <Text dynamicTypeRamp="subheadline" style={Typography.subhead}
+            <Text dynamicTypeRamp="subheadline" style={styles.tokenValue}
               selectable
-              className="py-2 text-neutral-700"
             >
               {!data.token
                 ? '暂无 Token'
@@ -350,7 +286,7 @@ export default function StorageDebugPage() {
                   : '••••••••••••••••••••••••'}
             </Text>
 
-            <View className="mt-3 flex-row justify-end border-t border-neutral-100 pt-2">
+            <View style={styles.actions}>
               <ActionButton
                 title={showToken ? '隐藏' : '显示'}
                 icon={showToken ? 'eye-off-outline' : 'eye-outline'}
@@ -370,15 +306,15 @@ export default function StorageDebugPage() {
         </View>
 
         {/* Auth Session */}
-        <View className="mb-6">
-          <View className="mb-3 flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeading}>
               <Ionicons
                 name="person-circle-outline"
                 size={21}
-                color={accentBlue}
+                color={Palette.accent}
               />
-              <Text dynamicTypeRamp="headline" style={Typography.headline} className="text-neutral-800">
+              <Text dynamicTypeRamp="headline" style={styles.sectionHeadingLabel}>
                 Auth Session
               </Text>
             </View>
@@ -386,24 +322,23 @@ export default function StorageDebugPage() {
             <StatusTag exists={!!data.session} />
           </View>
 
-          <View className="rounded-xl bg-white p-4">
-            <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mb-3 font-mono text-neutral-600">
+          <View style={styles.card}>
+            <Text dynamicTypeRamp="caption1" style={styles.storageKey}>
               {SESSION_KEY}
             </Text>
 
             <TouchableOpacity
-              className="flex-row items-center justify-between rounded-lg px-3 py-3"
-              style={{ backgroundColor: accentBlueSubtle }}
+              style={styles.sessionToggle}
               onPress={() => setExpanded(!expanded)}
             >
-              <Text dynamicTypeRamp="subheadline" style={[Typography.subheadEmphasized, { color: accentBlue }]}>
+              <Text dynamicTypeRamp="subheadline" style={styles.actionLabel}>
                 {expanded ? '收起完整数据' : '查看完整数据'}
               </Text>
 
               <Ionicons
                 name={expanded ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color={accentBlue}
+                color={Palette.accent}
               />
             </TouchableOpacity>
 
@@ -411,18 +346,17 @@ export default function StorageDebugPage() {
               <ScrollView
                 horizontal
                 nestedScrollEnabled
-                className="mt-3 max-h-72 rounded-lg bg-neutral-900 p-3"
+                style={styles.sessionJson}
               >
-                <Text dynamicTypeRamp="caption1" style={Typography.caption1}
+                <Text dynamicTypeRamp="caption1" style={styles.sessionJsonText}
                   selectable
-                  className="font-mono text-emerald-300"
                 >
                   {formatJSON(data.session)}
                 </Text>
               </ScrollView>
             )}
 
-            <View className="mt-3 flex-row justify-end border-t border-neutral-100 pt-2">
+            <View style={styles.actions}>
               <ActionButton
                 title="删除 Session"
                 icon="trash-outline"
@@ -436,23 +370,24 @@ export default function StorageDebugPage() {
 
         {/* 清空全部 */}
         <TouchableOpacity
-          className="h-12 flex-row items-center justify-center gap-2 rounded-xl bg-red-500 active:bg-red-600"
+          style={styles.clearAllButton}
           onPress={clearAll}
           disabled={loading || (!data.token && !data.session)}
+          activeOpacity={0.8}
         >
-          <Ionicons name="trash-outline" size={19} color="#FFFFFF" />
-          <Text dynamicTypeRamp="headline" style={Typography.headline} className="text-white">
+          <Ionicons name="trash-outline" size={19} color={Palette.primaryForeground} />
+          <Text dynamicTypeRamp="headline" style={styles.clearAllLabel}>
             清空全部认证数据
           </Text>
         </TouchableOpacity>
 
-        <View className="mt-4 flex-row items-start gap-2 px-1">
+        <View style={styles.note}>
           <Ionicons
             name="information-circle-outline"
             size={16}
-            color="#9CA3AF"
+            color={Palette.placeholder}
           />
-          <Text dynamicTypeRamp="footnote" style={Typography.footnote} className="flex-1 text-neutral-600">
+          <Text dynamicTypeRamp="footnote" style={styles.noteText}>
             清空认证数据将同时退出登录，并清除内存中的用户及角色状态。
             此功能仅建议在开发调试环境使用。
           </Text>
@@ -461,3 +396,106 @@ export default function StorageDebugPage() {
     </View>
   );
 }
+
+// 状态标签
+function StatusTag({ exists }: { exists: boolean }) {
+  return (
+    <View style={styles.tag}>
+      <Text dynamicTypeRamp="caption1" style={[styles.tagLabel, exists && styles.tagLabelStored]}>
+        {exists ? '已存储' : '不存在'}
+      </Text>
+    </View>
+  );
+}
+
+// 信息行
+function InfoRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={styles.infoRow}>
+      <Text dynamicTypeRamp="subheadline" style={styles.infoLabel}>{label}</Text>
+      <Text dynamicTypeRamp="subheadline" style={styles.infoValue}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+// 操作按钮
+function ActionButton({
+  title,
+  icon,
+  onPress,
+  danger = false,
+  disabled = false,
+}: {
+  title: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
+      onPress={onPress}
+      disabled={disabled}
+    >
+      <Ionicons
+        name={icon}
+        size={16}
+        color={danger ? Palette.destructive : Palette.accent}
+      />
+      <Text dynamicTypeRamp="subheadline" style={[styles.actionLabel, danger && styles.actionLabelDanger, disabled && styles.actionLabelDisabled]}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20 },
+  title: { ...Typography.title1, color: Palette.foreground },
+  caption: { ...Typography.caption1, marginTop: 4, color: Palette.mutedForeground },
+  refreshButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Palette.accent },
+  content: { paddingHorizontal: 20, paddingBottom: 40 },
+  stats: { flexDirection: 'row', marginBottom: 24, padding: 20, borderRadius: 16, backgroundColor: Palette.surface },
+  stat: { flex: 1, alignItems: 'center' },
+  statDivider: { width: 1, backgroundColor: Palette.muted },
+  section: { marginBottom: 24 },
+  sectionTitle: { ...Typography.title2, marginBottom: 12, color: Palette.foreground },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionHeadingLabel: { ...Typography.headline, color: Palette.foreground },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: Palette.muted },
+  tagLabel: { ...Typography.caption1Emphasized, color: Palette.mutedForeground },
+  tagLabelStored: { color: Palette.success },
+  infoCard: { paddingHorizontal: 16, borderRadius: 12, backgroundColor: Palette.surface },
+  infoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: Palette.border },
+  infoLabel: { ...Typography.subhead, color: Palette.mutedForeground },
+  infoValue: { ...Typography.subheadEmphasized, maxWidth: '65%', textAlign: 'right', color: Palette.subtleForeground },
+  card: { padding: 16, borderRadius: 12, backgroundColor: Palette.surface },
+  storageKey: { ...Typography.caption1, marginBottom: 12, fontFamily: MonospaceFont, color: Palette.mutedForeground },
+  tokenValue: { ...Typography.subhead, paddingVertical: 8, color: Palette.subtleForeground },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: Palette.border },
+  actionButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  actionButtonPressed: { opacity: DIMMED_OPACITY, backgroundColor: Palette.muted },
+  actionLabel: { ...Typography.subheadEmphasized, color: Palette.selection },
+  actionLabelDanger: { color: Palette.destructive },
+  actionLabelDisabled: { opacity: DIMMED_OPACITY },
+  sessionToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 8, backgroundColor: Palette.accentSubtle },
+  sessionJson: { maxHeight: 288, marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: Palette.primary },
+  sessionJsonText: { ...Typography.caption1, fontFamily: MonospaceFont, color: Palette.primaryForeground },
+  clearAllButton: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, backgroundColor: Palette.destructive },
+  clearAllLabel: { ...Typography.headline, color: Palette.primaryForeground },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 16, paddingHorizontal: 4 },
+  noteText: { ...Typography.footnote, flex: 1, color: Palette.mutedForeground },
+});

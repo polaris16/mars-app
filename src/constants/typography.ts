@@ -1,4 +1,4 @@
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 /** Apple HIG text styles at the default (Large) content size. */
 export const Typography = {
@@ -18,3 +18,5 @@ export const Typography = {
   // Reserved for tab labels; page content uses caption1 or larger.
   caption2: { fontSize: 11, lineHeight: 13, fontWeight: '500' },
 } as const satisfies Record<string, TextStyle>;
+
+export const MonospaceFont = Platform.select({ ios: 'ui-monospace', default: 'monospace' });

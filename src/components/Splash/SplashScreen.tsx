@@ -1,3 +1,4 @@
+import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
@@ -98,8 +99,8 @@ const styles = StyleSheet.create({
   brandGroup: { width: '100%', alignItems: 'center' },
   artwork: { width: 200, height: 160, alignItems: 'center', justifyContent: 'center' },
   logo: { width: '100%', height: '100%' },
-  brandName: { ...Typography.largeTitle, width: '100%', textAlign: 'center', color: '#171717' },
+  brandName: { ...Typography.largeTitle, width: '100%', textAlign: 'center', color: Palette.foreground },
   copyGroup: { width: '100%', alignItems: 'center', gap: 8, marginTop: 24 },
-  subtitle: { ...Typography.title3, fontWeight: '400', width: '100%', textAlign: 'center', color: '#404040' },
-  description: { ...Typography.subhead, width: '100%', textAlign: 'center', color: '#616161' },
+  subtitle: { ...Typography.title3, fontWeight: '400', width: '100%', textAlign: 'center', color: Palette.subtleForeground },
+  description: { ...Typography.subhead, width: '100%', textAlign: 'center', color: Palette.mutedForeground },
 });

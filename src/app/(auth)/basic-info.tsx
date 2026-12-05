@@ -1,10 +1,13 @@
+import { Palette } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { GlassScreen } from '@/components/glass-surface';
 import { ContentSurface } from '@/components/content-surface';
+import { DarkButton } from '@/components/dark-button';
+import { OnboardingActionBar } from '@/components/onboarding-action-bar';
 import { BirthdayPicker } from '@/components/birthday-picker';
 import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
 import { useInputHeight } from '@/hooks/use-input-height';
-import { useTheme } from '@/hooks/use-theme';
 import { formatDate, MIN_BIRTHDAY_YEAR, parseBirthday } from '@/utils/profile-date';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -17,14 +20,14 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
-import { Button, ButtonText } from '@/components/ui/button';
-import { CalendarDaysIcon, CameraIcon, Icon } from '@/components/ui/icon';
 import { useAuth } from '@/store/AuthContext';
 import { updateMyProfile } from '@/services/userService';
 
@@ -35,7 +38,6 @@ const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
 
 export default function BasicInfoScreen() {
   const inputHeight = useInputHeight();
-  const { accentBlueSubtle } = useTheme();
   const { user, completeBasicInfo } = useAuth();
 
   const [avatar, setAvatar] = useState(user?.avatar ?? '');
@@ -174,87 +176,78 @@ export default function BasicInfoScreen() {
 
   return (
     <GlassScreen>
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={styles.fill}>
         <KeyboardAvoidingView
-          style={{ flex: 1 }}
+          style={styles.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={{ flex: 1 }}>
+          <View style={styles.fill}>
             <ScrollView
-              style={{ flex: 1 }}
-              contentContainerStyle={{
-                flexGrow: 1,
-                paddingHorizontal: 20,
-                paddingBottom: 24,
-              }}
+              style={styles.fill}
+              contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
               {/* 顶部区域 */}
-              <View className="h-11" />
+              <View style={styles.topSpacer} />
 
               {/* 页面标题 */}
-              <View className="mb-7 gap-1.5">
-                <Text dynamicTypeRamp="title1" style={Typography.title1} className="text-foreground">
+              <View style={styles.header}>
+                <Text dynamicTypeRamp="title1" style={styles.title}>
                   完善个人资料
                 </Text>
 
-                <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">
+                <Text dynamicTypeRamp="subheadline" style={styles.subtitle}>
                   让我们更好地了解你
                 </Text>
               </View>
 
               {/* 头像上传 */}
-              <View className="mb-8 items-center">
+              <View style={styles.avatarSection}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="选择个人头像"
                   onPress={handleChooseAvatar}
-                  className="relative"
-                  style={({ pressed }) => ({ borderRadius: 48, opacity: pressed ? 0.7 : 1 })}
+                  style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}
                 >
-                  <View className="h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-border" style={{ backgroundColor: accentBlueSubtle }}>
+                  <View style={styles.avatar}>
                     <Image
                       source={avatar ? { uri: avatar } : DEFAULT_AVATAR_SOURCE}
-                      className="h-full w-full"
+                      style={styles.avatarImage}
                       resizeMode="cover"
                     />
                   </View>
 
-                  <View className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-foreground">
-                    <Icon
-                      as={CameraIcon}
-                      size="xs"
-                      className="text-background"
-                    />
+                  <View style={styles.cameraBadge}>
+                    <Ionicons name="camera-outline" size={14} color={Palette.primaryForeground} />
                   </View>
                 </Pressable>
 
-                <Text dynamicTypeRamp="subheadline" style={Typography.subheadEmphasized} className="mt-3 text-foreground">
+                <Text dynamicTypeRamp="subheadline" style={styles.avatarHint}>
                   点击更换头像
                 </Text>
 
-                <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="mt-1 text-muted-foreground">
+                <Text dynamicTypeRamp="caption1" style={styles.avatarCaption}>
                   支持 JPG、PNG、WebP，最大 5MB
                 </Text>
               </View>
 
               {/* 表单 */}
-              <ContentSurface className="gap-5 p-5">
+              <ContentSurface style={styles.form}>
                 {/* 昵称 */}
-                <View className="gap-2">
-                  <View className="flex-row items-center justify-between">
-                    <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-foreground">
+                <View style={styles.field}>
+                  <View style={styles.fieldHeader}>
+                    <Text dynamicTypeRamp="subheadline" style={styles.label}>
                       姓名 / 昵称
-                      <Text className="text-destructive"> *</Text>
+                      <Text style={styles.required}> *</Text>
                     </Text>
 
-                    <Text dynamicTypeRamp="caption1" style={Typography.caption1} className="text-muted-foreground">
+                    <Text dynamicTypeRamp="caption1" style={styles.counter}>
                       {nickname.length}/{MAX_NICKNAME_LENGTH}
                     </Text>
                   </View>
 
-                  <TextInput style={[Typography.body, { minHeight: inputHeight }]}
+                  <TextInput style={[styles.textField, errors.nickname && styles.fieldError, { minHeight: inputHeight }]}
                     accessibilityLabel="姓名或昵称，必填"
                     value={nickname}
                     onChangeText={value => {
@@ -268,27 +261,26 @@ export default function BasicInfoScreen() {
                       }));
                     }}
                     placeholder="请输入你的名字或好记的昵称"
-                    placeholderTextColor="#6B6B6B"
+                    placeholderTextColor={Palette.placeholder}
                     maxLength={MAX_NICKNAME_LENGTH}
                     returnKeyType="done"
-                    className={`min-h-12 rounded-xl border bg-white px-3.5 py-3 text-foreground ${ errors.nickname ? 'border-destructive' : 'border-[#8E8E93]' }`}
                   />
 
                   {errors.nickname && (
-                    <Text dynamicTypeRamp="footnote" style={Typography.footnote} className="text-destructive">
+                    <Text dynamicTypeRamp="footnote" style={styles.error}>
                       {errors.nickname}
                     </Text>
                   )}
                 </View>
 
                 {/* 性别 */}
-                <View className="gap-2">
-                  <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-foreground">
+                <View style={styles.field}>
+                  <Text dynamicTypeRamp="subheadline" style={styles.label}>
                     性别
-                    <Text className="text-destructive"> *</Text>
+                    <Text style={styles.required}> *</Text>
                   </Text>
 
-                  <View className="flex-row gap-3">
+                  <View style={styles.genderRow}>
                     {([
                       { value: 'male', label: '男', symbol: '♂' },
                       { value: 'female', label: '女', symbol: '♀' },
@@ -301,16 +293,16 @@ export default function BasicInfoScreen() {
                           accessibilityRole="radio"
                           accessibilityState={{ checked: selected }}
                           onPress={() => handleSelectGender(item.value)}
-                          className={`min-h-12 py-3 flex-1 flex-row items-center justify-center gap-2 rounded-xl border ${ selected ? 'border-foreground bg-foreground' : 'border-border bg-[#F5F5F5]' }`}
+                          style={({ pressed }) => [styles.genderOption, selected && styles.genderOptionSelected, pressed && styles.pressed]}
                         >
-                          <Text dynamicTypeRamp="title3" style={Typography.title3}
-                            className={`${ selected ? 'text-background' : 'text-foreground' }`}
+                          <Text dynamicTypeRamp="title3"
+                            style={[styles.genderSymbol, selected && styles.genderTextSelected]}
                           >
                             {item.symbol}
                           </Text>
 
-                          <Text dynamicTypeRamp="body" style={Typography.body}
-                            className={`${ selected ? 'text-background' : 'text-foreground' }`}
+                          <Text dynamicTypeRamp="body"
+                            style={[styles.genderLabel, selected && styles.genderTextSelected]}
                           >
                             {item.label}
                           </Text>
@@ -320,43 +312,38 @@ export default function BasicInfoScreen() {
                   </View>
 
                   {errors.gender && (
-                    <Text dynamicTypeRamp="footnote" style={Typography.footnote} accessibilityLiveRegion="polite" className="text-destructive">
+                    <Text dynamicTypeRamp="footnote" style={styles.error} accessibilityLiveRegion="polite">
                       {errors.gender}
                     </Text>
                   )}
                 </View>
 
                 {/* 出生日期 */}
-                <View className="gap-2">
-                  <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-foreground">
+                <View style={styles.field}>
+                  <Text dynamicTypeRamp="subheadline" style={styles.label}>
                     出生日期
-                    <Text className="text-destructive"> *</Text>
+                    <Text style={styles.required}> *</Text>
                   </Text>
 
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={birthday ? `出生日期：${formatDate(birthday)}` : '选择出生日期'}
                     onPress={() => { Keyboard.dismiss(); setShowDatePicker(true); }}
-                    style={{ minHeight: inputHeight }}
-                    className={`min-h-12 py-3 flex-row items-center justify-between rounded-xl border bg-white px-3.5 ${ errors.birthday ? 'border-destructive' : 'border-[#8E8E93]' }`}
+                    style={({ pressed }) => [styles.dateField, errors.birthday && styles.fieldError, { minHeight: inputHeight }, pressed && styles.pressed]}
                   >
-                    <Text dynamicTypeRamp="body" style={Typography.body}
-                      className={`${ birthday ? 'text-foreground' : 'text-muted-foreground' }`}
+                    <Text dynamicTypeRamp="body"
+                      style={[styles.dateValue, !birthday && styles.datePlaceholder]}
                     >
                       {birthday
                         ? formatDate(birthday)
                         : '请选择出生日期'}
                     </Text>
 
-                    <Icon
-                      as={CalendarDaysIcon}
-                      size="sm"
-                      className="text-muted-foreground"
-                    />
+                    <Ionicons name="calendar-outline" size={16} color={Palette.mutedForeground} />
                   </Pressable>
 
                   {errors.birthday && (
-                    <Text dynamicTypeRamp="footnote" style={Typography.footnote} accessibilityLiveRegion="polite" className="text-destructive">
+                    <Text dynamicTypeRamp="footnote" style={styles.error} accessibilityLiveRegion="polite">
                       {errors.birthday}
                     </Text>
                   )}
@@ -366,17 +353,14 @@ export default function BasicInfoScreen() {
             </ScrollView>
 
             {/* 底部按钮 */}
-            <ContentSurface className="p-3" style={{ marginHorizontal: 16, marginBottom: 12, borderRadius: 38 }}>
-              <Button
-                className="min-h-[52px] w-full rounded-full py-3 bg-[#171717]"
+            <OnboardingActionBar>
+              <DarkButton
+                size="large"
+                label={submitting ? '保存中...' : '下一步 →'}
                 onPress={handleNextStep}
-                isDisabled={submitting}
-              >
-                <ButtonText dynamicTypeRamp="headline" style={Typography.headline} className="text-white">
-                  {submitting ? '保存中...' : '下一步 →'}
-                </ButtonText>
-              </Button>
-            </ContentSurface>
+                disabled={submitting}
+              />
+            </OnboardingActionBar>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -386,3 +370,38 @@ export default function BasicInfoScreen() {
     </GlassScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  topSpacer: { height: 44 },
+  header: { marginBottom: 28, gap: 6 },
+  title: { ...Typography.title1, color: Palette.foreground },
+  subtitle: { ...Typography.subhead, color: Palette.mutedForeground },
+  avatarSection: { marginBottom: 32, alignItems: 'center' },
+  avatarButton: { borderRadius: 48 },
+  pressed: { opacity: DIMMED_OPACITY },
+  avatar: { height: 96, width: 96, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 9999, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.accentSubtle },
+  avatarImage: { height: '100%', width: '100%' },
+  cameraBadge: { position: 'absolute', bottom: 0, right: 0, height: 28, width: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 2, borderColor: Palette.surface, backgroundColor: Palette.primary },
+  avatarHint: { ...Typography.subheadEmphasized, marginTop: 12, color: Palette.foreground },
+  avatarCaption: { ...Typography.caption1, marginTop: 4, color: Palette.mutedForeground },
+  form: { gap: 20, padding: 20 },
+  field: { gap: 8 },
+  fieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  label: { ...Typography.subhead, color: Palette.foreground },
+  required: { color: Palette.destructive },
+  counter: { ...Typography.caption1, color: Palette.mutedForeground },
+  textField: { ...Typography.body, borderRadius: 12, borderWidth: 1, borderColor: Palette.controlBorder, backgroundColor: Palette.surface, paddingHorizontal: 14, paddingVertical: 12, color: Palette.foreground },
+  fieldError: { borderColor: Palette.destructive },
+  error: { ...Typography.footnote, color: Palette.destructive },
+  genderRow: { flexDirection: 'row', gap: 12 },
+  genderOption: { minHeight: 48, paddingVertical: 12, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.muted },
+  genderOptionSelected: { borderColor: Palette.primary, backgroundColor: Palette.primary },
+  genderSymbol: { ...Typography.title3, color: Palette.foreground },
+  genderLabel: { ...Typography.body, color: Palette.foreground },
+  genderTextSelected: { color: Palette.primaryForeground },
+  dateField: { paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, borderWidth: 1, borderColor: Palette.controlBorder, backgroundColor: Palette.surface, paddingHorizontal: 14 },
+  dateValue: { ...Typography.body, color: Palette.foreground },
+  datePlaceholder: { color: Palette.mutedForeground },
+});

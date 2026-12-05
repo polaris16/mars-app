@@ -1,22 +1,22 @@
+import { Palette } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { GlassScreen } from '@/components/glass-surface';
-import { ContentSurface, ContentPressable } from '@/components/content-surface';
-import { useEffect, useState } from 'react';
+import { ContentPressable } from '@/components/content-surface';
+import { DarkButton } from '@/components/dark-button';
+import { OnboardingActionBar } from '@/components/onboarding-action-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import {
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
-import { Button, ButtonText } from '@/components/ui/button';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  Icon,
-} from '@/components/ui/icon';
 import { useAuth } from '@/store/AuthContext';
 
 export default function RoleSelectScreen() {
@@ -26,30 +26,22 @@ export default function RoleSelectScreen() {
     selectRole,
   } = useAuth();
 
-  const [selectedRoleId, setSelectedRoleId] = useState(
-    currentRole?.id ?? roles[0]?.id ?? '',
-  );
+  const [pickedRoleId, setPickedRoleId] = useState<string>();
 
   const [submitting, setSubmitting] = useState(false);
 
-  // 角色列表或当前角色发生变化时，更新默认选中项
-  useEffect(() => {
-    if (currentRole?.id) {
-      setSelectedRoleId(currentRole.id);
-    } else if (roles.length > 0) {
-      setSelectedRoleId(roles[0].id);
-    }
-  }, [currentRole?.id, roles]);
-
-  const selectedRole = roles.find(
-    (role) => role.id === selectedRoleId,
-  );
+  // 用户未手动选择时，默认选中当前角色，其次是第一个角色
+  const selectedRole =
+    roles.find((role) => role.id === pickedRoleId) ??
+    roles.find((role) => role.id === currentRole?.id) ??
+    roles[0];
+  const selectedRoleId = selectedRole?.id;
 
   const canContinue = Boolean(selectedRole) && !submitting;
 
   const handleSelectRole = (roleId: string) => {
     if (submitting) return;
-    setSelectedRoleId(roleId);
+    setPickedRoleId(roleId);
   };
 
   const handleBack = () => {
@@ -68,53 +60,44 @@ export default function RoleSelectScreen() {
 
   return (
     <GlassScreen>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View style={{ flex: 1 }}>
+      <SafeAreaView style={styles.fill}>
+        <View style={styles.fill}>
 
           {/* 顶部导航 */}
-          <View className="min-h-14 flex-row items-center justify-between px-5">
+          <View style={styles.nav}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="返回"
               onPress={handleBack}
-              className="-ml-2 h-11 w-11 items-center justify-center rounded-full active:opacity-60"
+              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
             >
-              <Icon
-                as={ArrowLeftIcon}
-                size="xl"
-                className="text-foreground"
-              />
+              <Ionicons name="arrow-back" size={24} color={Palette.foreground} />
             </Pressable>
 
-            <View className="h-11 w-11" />
+            <View style={styles.navSpacer} />
           </View>
 
           {/* 页面内容 */}
           <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              flexGrow: 1,
-              paddingHorizontal: 24,
-              paddingTop: 20,
-              paddingBottom: 32,
-            }}
+            style={styles.fill}
+            contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
             {/* 标题区域 */}
-            <View className="mb-8">
-              <Text dynamicTypeRamp="title1" style={Typography.title1} className="mb-3 text-foreground">
+            <View style={styles.header}>
+              <Text dynamicTypeRamp="title1" style={styles.title}>
                 选择你的角色
               </Text>
 
-              <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">
+              <Text dynamicTypeRamp="subheadline" style={styles.description}>
                 根据你的使用需求，选择一个适合自己的角色，
                 为你提供更精准的内容和服务。
               </Text>
             </View>
 
             {/* 角色列表 */}
-            <View className="gap-3">
+            <View style={styles.roles}>
               {roles.map((role) => {
                 const isSelected = selectedRoleId === role.id;
 
@@ -126,26 +109,25 @@ export default function RoleSelectScreen() {
                       checked: isSelected,
                     }}
                     onPress={() => handleSelectRole(role.id)}
-                    surfaceStyle={{ borderWidth: 2, borderColor: isSelected ? '#171717' : 'transparent', borderRadius: 24 }}
-                    surfaceClassName="p-5"
+                    surfaceStyle={[styles.roleCard, isSelected && styles.roleCardSelected]}
                   >
-                    <View className="flex-row items-center justify-between">
-                      <View className="mr-4 flex-1">
-                        <Text dynamicTypeRamp="headline" style={Typography.headline} className="mb-2 text-foreground">
+                    <View style={styles.roleRow}>
+                      <View style={styles.roleText}>
+                        <Text dynamicTypeRamp="headline" style={styles.roleName}>
                           {role.name}
                         </Text>
 
-                        <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">
+                        <Text dynamicTypeRamp="subheadline" style={styles.description}>
                           {role.description || '根据该角色提供个性化服务'}
                         </Text>
                       </View>
 
                       {/* 选择状态 */}
                       <View
-                        className={`h-5 w-5 items-center justify-center rounded-full border ${ isSelected ? 'border-[#171717] bg-[#171717]' : 'border-[#8E8E93] bg-background' }`}
+                        style={[styles.radio, isSelected && styles.radioSelected]}
                       >
                         {isSelected && (
-                          <View className="h-2 w-2 rounded-full bg-white" />
+                          <View style={styles.radioDot} />
                         )}
                       </View>
                     </View>
@@ -154,8 +136,8 @@ export default function RoleSelectScreen() {
               })}
 
               {roles.length === 0 && (
-                <View className="items-center rounded-2xl border border-border px-5 py-10">
-                  <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">
+                <View style={styles.emptyState}>
+                  <Text dynamicTypeRamp="subheadline" style={styles.description}>
                     暂无可选角色，请稍后重试
                   </Text>
                 </View>
@@ -164,10 +146,10 @@ export default function RoleSelectScreen() {
 
             {/* 选择提示 */}
             {selectedRole && (
-              <View className="mt-6">
-                <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">
+              <View style={styles.selection}>
+                <Text dynamicTypeRamp="subheadline" style={styles.description}>
                   当前选择：
-                  <Text className="font-medium text-foreground">
+                  <Text style={styles.selectionName}>
                     {selectedRole.name}
                   </Text>
                 </Text>
@@ -176,28 +158,42 @@ export default function RoleSelectScreen() {
           </ScrollView>
 
           {/* 底部固定按钮 */}
-          <ContentSurface className="p-3" style={{ marginHorizontal: 16, marginBottom: 12, borderRadius: 38 }}>
-            <Button
-              className="min-h-[52px] w-full rounded-full py-3 bg-[#171717]"
+          <OnboardingActionBar>
+            <DarkButton
+              size="large"
+              label={submitting ? '正在进入...' : '确认并进入'}
+              trailingIcon={submitting ? undefined : 'arrow-forward'}
               onPress={handleConfirm}
-              isDisabled={!canContinue}
-            >
-              <ButtonText dynamicTypeRamp="headline" style={Typography.headline} className="text-white">
-                {submitting ? '正在进入...' : '确认并进入'}
-              </ButtonText>
-
-              {!submitting && (
-                <Icon
-                  as={ArrowRightIcon}
-                  size="md"
-                  className="text-white"
-                />
-              )}
-            </Button>
-          </ContentSurface>
+              disabled={!canContinue}
+            />
+          </OnboardingActionBar>
 
         </View>
       </SafeAreaView>
     </GlassScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  nav: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  backButton: { marginLeft: -8, height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
+  backButtonPressed: { opacity: DIMMED_OPACITY },
+  navSpacer: { height: 44, width: 44 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 32 },
+  header: { marginBottom: 32 },
+  title: { ...Typography.title1, marginBottom: 12, color: Palette.foreground },
+  description: { ...Typography.subhead, color: Palette.mutedForeground },
+  roles: { gap: 12 },
+  roleCard: { padding: 20, borderWidth: 2, borderColor: 'transparent', borderRadius: 24 },
+  roleCardSelected: { borderColor: Palette.primary },
+  roleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  roleText: { marginRight: 16, flex: 1 },
+  roleName: { ...Typography.headline, marginBottom: 8, color: Palette.foreground },
+  radio: { height: 20, width: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 1, borderColor: Palette.controlBorder, backgroundColor: Palette.surface },
+  radioSelected: { borderColor: Palette.primary, backgroundColor: Palette.primary },
+  radioDot: { height: 8, width: 8, borderRadius: 9999, backgroundColor: Palette.surface },
+  emptyState: { alignItems: 'center', borderRadius: 16, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: 20, paddingVertical: 40 },
+  selection: { marginTop: 24 },
+  selectionName: { ...Typography.subheadEmphasized, color: Palette.foreground },
+});

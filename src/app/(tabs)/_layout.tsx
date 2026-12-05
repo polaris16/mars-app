@@ -6,10 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassSurface } from '@/components/glass-surface';
 import IOSTabs from '@/components/ios-tabs';
 import { Typography } from '@/constants/typography';
-import { SCREEN_BACKGROUND } from '@/constants/colors';
-import { useTheme } from '@/hooks/use-theme';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
 
-const INACTIVE_COLOR = '#616161';
+const INACTIVE_COLOR = Palette.mutedForeground;
 
 export default function TabLayout() {
   return Platform.OS === 'ios' ? <IOSTabs /> : <GlassTabs />;
@@ -17,7 +16,6 @@ export default function TabLayout() {
 
 function GlassTabs() {
   const insets = useSafeAreaInsets();
-  const { accentBlue } = useTheme();
   return (
     <Tabs
       screenOptions={{
@@ -27,11 +25,11 @@ function GlassTabs() {
           backgroundColor: SCREEN_BACKGROUND,
         },
 
-        tabBarActiveTintColor: accentBlue,
+        tabBarActiveTintColor: Palette.accent,
         tabBarInactiveTintColor: INACTIVE_COLOR,
         tabBarActiveBackgroundColor: 'rgba(245,245,245,0.9)',
         tabBarHideOnKeyboard: true,
-        tabBarBackground: () => <GlassSurface style={[StyleSheet.absoluteFill, { borderRadius: 30 }]} />,
+        tabBarBackground: () => <GlassSurface style={styles.tabBarBackground} />,
 
         tabBarStyle: {
           position: 'absolute',
@@ -119,3 +117,7 @@ function GlassTabs() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBarBackground: { ...StyleSheet.absoluteFill, borderRadius: 30 },
+});

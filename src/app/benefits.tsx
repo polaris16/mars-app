@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet, BottomSheetForm } from '@/components/bottom-sheet';
@@ -9,8 +9,9 @@ import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
 import { demoCodePlan, demoServiceCode, loadDemoBinding, saveDemoBinding, type BenefitPackage, type BenefitPlan, type BenefitPlansResponse } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
 import { get } from '@/utils';
@@ -30,7 +31,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
   const [bindingLoaded, setBindingLoaded] = useState(false);
   const [showBinding, setShowBinding] = useState(false);
   const [notice, setNotice] = useState('');
-  const filterScrollRef = useRef<ScrollView>(null);
+  const filterScrollRef = useRef<ScrollViewInstance>(null);
 
   const filterPositions = useRef<
     Record<string, { x: number; width: number }>
@@ -138,7 +139,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
           <View style={styles.header}>
             <GlassBackToolbar title="权益" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable disabled={!bindingLoaded} accessibilityLabel="添加" onPress={() => setShowBinding(true)} surfaceStyle={styles.addButton}>
-              <Ionicons name="add" size={24} color={bindingLoaded ? '#171717' : '#8E8E93'} accessible={false} />
+              <Ionicons name="add" size={24} color={bindingLoaded ? Palette.foreground : Palette.disabledForeground} accessible={false} />
             </GlassPressable>
           </View>
 
@@ -200,8 +201,8 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
 
             {notice ? <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{notice}</Text> : null}
 
-            {loading ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>正在加载权益…</Text> : null}
-            {!loading && !selected ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{notice || (authenticated ? '暂无权益计划' : '登录后查看您的权益计划')}</Text> : null}
+            {loading ? <Text dynamicTypeRamp="footnote" style={styles.secondary}>正在加载权益…</Text> : null}
+            {!loading && !selected ? <Text dynamicTypeRamp="footnote" style={styles.secondary}>{notice || (authenticated ? '暂无权益计划' : '登录后查看您的权益计划')}</Text> : null}
             {selected?.packages.map(plan => <PlanCard key={plan.package_id} plan={plan} enterprise={selected.enterprise} onUseBenefit={() => router.push('/companions')} />)}
           </ScrollView>
         </View>
@@ -223,7 +224,6 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
 }
 
 function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; enterprise: BenefitPlan['enterprise']; onUseBenefit: () => void }) {
-  const { accentBlue, accentBlueSubtle } = useTheme();
   const usedCount = plan.cards.reduce((total, card) => total + card.used_count, 0);
   const remainingCount = plan.cards.reduce((total, card) => total + card.remaining_count, 0);
 
@@ -263,12 +263,12 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
   return (
     <ContentSurface style={styles.plan}>
       <View style={styles.planHeading}>
-        <View style={[styles.icon, { backgroundColor: accentBlueSubtle }]}>
-          <Ionicons name="shield-checkmark-outline" size={25} color={accentBlue} accessible={false} />
+        <View style={styles.icon}>
+          <Ionicons name="shield-checkmark-outline" size={25} color={Palette.accent} accessible={false} />
         </View>
         <View style={styles.textColumn}>
           <Text dynamicTypeRamp="footnote" style={styles.secondary}>{enterprise.display_name}</Text>
-          <Text accessibilityRole="header" dynamicTypeRamp="title2" style={[styles.title, Typography.title2]}>{plan.plan_name}</Text>
+          <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.title}>{plan.plan_name}</Text>
         </View>
       </View>
 
@@ -281,7 +281,7 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
         {plan.cards.map(benefit => (
           <View key={`${benefit.service_version_id}-${benefit.sort_order}`} style={styles.item}>
             <View style={styles.itemHeading}>
-              <View style={styles.smallIcon}><Ionicons name="mic-outline" size={20} color="#404040" accessible={false} /></View>
+              <View style={styles.smallIcon}><Ionicons name="mic-outline" size={20} color={Palette.subtleForeground} accessible={false} /></View>
               <View style={styles.textColumn}>
                 <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{benefit.name}</Text>
               </View>
@@ -305,11 +305,11 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
           <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.itemTitle}>客户经理{plan.contacts.length > 0 ? `（${plan.contacts.length} 人）` : ''}</Text>
           {plan.contacts.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.secondary}>一对一支持</Text>}
         </View>
-        {plan.contacts.length === 0 && <Text dynamicTypeRamp="subheadline" style={styles.secondary}>暂未分配客户经理</Text>}
+        {plan.contacts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.secondary}>暂未分配客户经理</Text>}
         {plan.contacts.map(manager => (
           <View key={manager.id} style={[styles.item, styles.manager]}>
-            <View style={[styles.smallIcon, { backgroundColor: accentBlueSubtle }]}>
-              <Ionicons name="person-outline" size={18} color={accentBlue} accessible={false} />
+            <View style={[styles.smallIcon, styles.smallIconAccent]}>
+              <Ionicons name="person-outline" size={18} color={Palette.accent} accessible={false} />
             </View>
             <View style={styles.textColumn}>
               <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{manager.work_display_name}</Text>
@@ -349,7 +349,7 @@ function BindingForm({ onBind }: { onBind: (code: string) => string }) {
         onSubmitEditing={submit}
         accessibilityLabel="兑换码"
         placeholder="请输入兑换码"
-        placeholderTextColor="#616161"
+        placeholderTextColor={Palette.placeholder}
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={40}
@@ -368,28 +368,29 @@ const styles = StyleSheet.create({
   addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
   filters: { gap: 8, paddingVertical: 4, paddingRight: 2 },
-  filter: { minHeight: 44, borderRadius: 24, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF', borderWidth: StyleSheet.hairlineWidth, borderColor: '#D4D4D4' },
-  filterActive: { backgroundColor: '#171717', borderColor: '#171717' },
-  pressed: { opacity: 0.65 },
-  actionLabel: { ...Typography.subheadEmphasized, color: '#171717', textAlign: 'center' },
-  inverse: { color: '#FFFFFF' },
-  secondary: { ...Typography.footnote, color: '#616161' },
-  notice: { ...Typography.subhead, color: '#404040' },
+  filter: { minHeight: 44, borderRadius: 24, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: Palette.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: Palette.border },
+  filterActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
+  pressed: { opacity: DIMMED_OPACITY },
+  actionLabel: { ...Typography.subheadEmphasized, color: Palette.foreground, textAlign: 'center' },
+  inverse: { color: Palette.primaryForeground },
+  secondary: { ...Typography.footnote, color: Palette.mutedForeground },
+  notice: { ...Typography.subhead, color: Palette.subtleForeground },
   plan: { padding: 16, gap: 22, borderRadius: 26 },
   planHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   textColumn: { flex: 1, minWidth: 0, gap: 3 },
-  title: { ...Typography.title3, color: '#171717', flexShrink: 1 },
-  icon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  title: { ...Typography.title2, color: Palette.foreground, flexShrink: 1 },
+  icon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.accentSubtle },
   section: { gap: 10 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  item: { backgroundColor: '#F5F5F7', borderRadius: 17, padding: 12, gap: 8 },
+  item: { backgroundColor: Palette.muted, borderRadius: 17, padding: 12, gap: 8 },
   itemHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  smallIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#E9E9EE', alignItems: 'center', justifyContent: 'center' },
-  itemTitle: { ...Typography.headline, color: '#171717' },
-  description: { ...Typography.subhead, color: '#404040' },
+  smallIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: Palette.fill, alignItems: 'center', justifyContent: 'center' },
+  smallIconAccent: { backgroundColor: Palette.accentSubtle },
+  itemTitle: { ...Typography.headline, color: Palette.foreground },
+  description: { ...Typography.subhead, color: Palette.subtleForeground },
   itemFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  validity: { ...Typography.footnote, color: '#616161', flexShrink: 1 },
+  validity: { ...Typography.footnote, color: Palette.mutedForeground, flexShrink: 1 },
   manager: { flexDirection: 'row', alignItems: 'center' },
-  input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: '#F2F2F7', color: '#171717' },
-  error: { ...Typography.subhead, color: '#B42318' },
+  input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: SCREEN_BACKGROUND, color: Palette.foreground },
+  error: { ...Typography.subhead, color: Palette.destructive },
 });

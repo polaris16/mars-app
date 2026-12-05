@@ -1,9 +1,10 @@
 import { GlassView } from '@/components/ui/liquid-glass';
-import { SCREEN_BACKGROUND } from '@/constants/colors';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Pressable, StyleSheet, View, type PressableProps, type ViewProps } from 'react-native';
 import type { ComponentProps, PropsWithChildren } from 'react';
 
-type GlassSurfaceProps = ComponentProps<typeof GlassView> & { tone?: 'light' | 'dark' | 'muted' };
+type GlassSurfaceProps = Omit<ComponentProps<typeof GlassView>, 'className'> & { tone?: 'light' | 'dark' | 'muted' };
 
 /** Shared glass material, using the existing monochrome palette. */
 export function GlassSurface({ tone = 'light', style, ...props }: GlassSurfaceProps) {
@@ -11,7 +12,7 @@ export function GlassSurface({ tone = 'light', style, ...props }: GlassSurfacePr
   return <GlassView
     glassEffectStyle="regular"
     colorScheme={dark ? 'dark' : 'light'}
-    tintColor={dark ? '#171717CC' : tone === 'muted' ? '#F5F5F540' : '#FFFFFF30'}
+    tintColor={dark ? `${Palette.primary}CC` : tone === 'muted' ? `${Palette.muted}40` : `${Palette.surface}30`}
     fallbackColor={dark ? 'rgba(23,23,23,0.94)' : tone === 'muted' ? 'rgba(245,245,245,0.72)' : 'rgba(255,255,255,0.72)'}
     {...props}
     style={[styles.surface, dark && styles.dark, style]}
@@ -19,18 +20,16 @@ export function GlassSurface({ tone = 'light', style, ...props }: GlassSurfacePr
 }
 
 type GlassPressableProps = PressableProps & {
-  className?: string;
   tone?: GlassSurfaceProps['tone'];
   surfaceStyle?: GlassSurfaceProps['style'];
-  surfaceClassName?: string;
 };
 
-export function GlassPressable({ children, disabled, tone, surfaceStyle, surfaceClassName, style, ...props }: GlassPressableProps) {
+export function GlassPressable({ children, disabled, tone, surfaceStyle, style, ...props }: GlassPressableProps) {
   return <Pressable accessibilityRole="button" disabled={disabled} {...props} style={state => [
     typeof style === 'function' ? style(state) : style,
-    state.pressed && { opacity: 0.7 },
+    state.pressed && styles.pressed,
   ]}>
-    {state => <GlassSurface isInteractive={!disabled} tone={tone} className={surfaceClassName} style={surfaceStyle}>
+    {state => <GlassSurface isInteractive={!disabled} tone={tone} style={surfaceStyle}>
       {typeof children === 'function' ? children(state) : children}
     </GlassSurface>}
   </Pressable>;
@@ -57,12 +56,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.95)',
     borderBottomColor: 'rgba(229,229,229,0.65)',
-    shadowColor: '#171717',
+    shadowColor: Palette.shadow,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.045,
     shadowRadius: 18,
   },
-  dark: { borderColor: '#404040', borderTopColor: '#606060' },
+  dark: { borderColor: 'rgba(255,255,255,0.18)', borderTopColor: 'rgba(255,255,255,0.3)' },
+  pressed: { opacity: DIMMED_OPACITY },
   toolbar: {
     flexDirection: 'row',
     flexShrink: 0,

@@ -2,11 +2,11 @@
 
 ## 范围与实现
 
-本规范适用于 Expo / React Native App 的所有页面，以及这些页面使用的共享组件：启动页、登录与引导、首页、发现、消息、我的、录音、记录列表、素材和弹窗，也包括开发调试页。以 Apple iOS Human Interface Guidelines（HIG）为依据，使用现有 gluestack UI 组件实现交互；组件库本身不保证符合 iOS 规范。
+本规范适用于 Expo / React Native App 的所有页面，以及这些页面使用的共享组件：启动页、登录与引导、首页、发现、消息、我的、录音、记录列表、素材和弹窗，也包括开发调试页。以 Apple iOS Human Interface Guidelines（HIG）为依据。按钮、卡片和弹层等交互使用 `src/components` 中的自建组件，gluestack UI 只用于输入框、复选框和对话框；组件库本身不保证符合 iOS 规范。
 
-核对日期：2026-11-19。本文区分 Apple 指南、本 App 的视觉约定和当前实现差距。自定义字号强调、48pt 输入框、左对齐标题、浅灰画布等是项目选择，不是 Apple 对所有 App 的强制要求；更新本文不等于当前 App 已通过无障碍或原生体验验收。
+核对日期：2026-12-05。本文区分 Apple 指南、本 App 的视觉约定和当前实现差距。自定义字号强调、48pt 输入框、左对齐标题、浅灰画布等是项目选择，不是 Apple 对所有 App 的强制要求；更新本文不等于当前 App 已通过无障碍或原生体验验收。
 
-字体规则的唯一代码来源为 `src/constants/typography.ts`。页面通过 `Typography` 引用字号、行高和字重；`ThemedText`、`ButtonText` 与 `InputField` 也遵循此规则。不要在页面新增任意字号，或依赖 Tailwind 默认的 rem 字号来表达本规范。
+字体规则的唯一代码来源为 `src/constants/typography.ts`。页面通过 `Typography` 引用字号、行高和字重；`DarkButton` 等共享组件与 gluestack 的 `InputField` 也遵循此规则。不要在页面新增任意字号，或依赖 Tailwind 默认的 rem 字号来表达本规范。
 
 以下以 iOS 默认的 Large 文字大小档位为基准，记录当前 App 的 token。文字放大由系统设置控制；表中字号不是固定物理像素，也不是要求每种文字都使用正文大小。
 
@@ -35,11 +35,9 @@
 
 ### 字体与单位
 
-- 使用平台系统字体；iOS 自动使用系统支持的中英文字形，不嵌入或硬编码 SF Pro 字体文件。代码块使用系统等宽字体，计时数字使用 `tabular-nums`。
+- 使用平台系统字体；iOS 自动使用系统支持的中英文字形，不嵌入或硬编码 SF Pro 字体文件。代码块使用系统等宽字体 `MonospaceFont`，计时数字使用等宽数字 `fontVariant: ['tabular-nums']`。
 - React Native 的 `fontSize` / `lineHeight` 使用无单位逻辑数值。在 iOS 默认字体缩放下，可直接按 Apple 的 pt 数值设置，例如 `fontSize: 17`。
-- NativeWind 的 `text-[17px]` 在原生端映射为数值 17，Web 端是 CSS 像素。不进行 CSS 中 pt 与 px 的 4/3 换算。
-- 项目 `metro.config.js` 显式设置 `inlineRem: 16`，因此 `min-h-12` 在当前原生配置中对应 48 个逻辑单位。不要假设其他项目或 NativeWind 默认 rem 配置也相同。
-- 使用本规范时优先引用共享 token。不要同时用 `text-sm`、`leading-*` 等字号或行高工具类覆盖 token；颜色、布局工具类可以保留。
+- 使用本规范时引用 `Typography` 中的 token；业务代码的样式写法见「组件与维护」中的「样式写法」。
 - 不设置全局字体家族或字重来覆盖原生控件。原生 iOS TabBar 的标签字号、行高与字重交给系统管理；只设置选中及未选中的颜色。
 
 硬编码基准 `fontSize` / `lineHeight` 不等于完整复刻原生文本样式。`dynamicTypeRamp` 指定缩放参考样式，`allowFontScaling` 控制字体缩放；必须共同检查实际显示。自定义 `fontWeight` 也不代表已自动适配系统“粗体文本”设置。
@@ -74,16 +72,20 @@
 ### 使用示例
 
 ```tsx
+import { StyleSheet } from 'react-native';
+import { DarkButton } from '@/components/dark-button';
+import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
-<Text dynamicTypeRamp="headline" style={[Typography.headline, { color: '#0A0A0A' }]}>
-  录音标题
-</Text>
-<Text dynamicTypeRamp="subheadline" style={[Typography.subhead, { color: '#6B6B6B' }]}>
-  话题摘要与次要描述
-</Text>
-<ButtonText dynamicTypeRamp="headline" style={Typography.headline}>确认</ButtonText>
+<Text dynamicTypeRamp="headline" style={styles.title}>录音标题</Text>
+<Text dynamicTypeRamp="subheadline" style={styles.summary}>话题摘要与次要描述</Text>
+<DarkButton size="large" label="确认" />
 <InputField style={Typography.body} />
+
+const styles = StyleSheet.create({
+  title: { ...Typography.headline, color: Palette.foreground },
+  summary: { ...Typography.subhead, color: Palette.mutedForeground },
+});
 ```
 
 ## 交互尺寸与输入
@@ -92,7 +94,7 @@ import { Typography } from '@/constants/typography';
 - 小图标优先通过容器留出触控空间。使用 `hitSlop` 时核对父容器裁剪和相邻目标，避免扩展后触控区域重叠；不能只看图标或样式数值判断可点击面积。
 - 单行输入默认最小 48pt，并允许增高；多行文本使用可增长或可滚动的文本区域。48pt、12pt 内边距、1pt 边框属于本 App 约定，不能要求所有系统控件套用相同尺寸。
 - 输入框保留可见标签和明确的占位提示，输入后仍能辨认字段用途；错误说明靠近对应字段。手机号、验证码等选择匹配的键盘和自动填充类型。遵循系统光标、选区、编辑菜单和焦点行为。[Apple Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields)
-- 按钮提供按下、禁用和加载反馈，图标按钮使用能说明动作的可访问名称。不可逆删除需要可理解的确认，能够恢复时可提供撤销；普通成功反馈不滥用中断式 Alert。[Apple Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)、[Apple Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
+- 按钮提供按下、禁用和加载反馈，图标按钮使用能说明动作的可访问名称。自定义控件的按下和不可用状态统一使用 `src/constants/interaction.ts` 的 `DIMMED_OPACITY`（0.65）；不可用的按钮常显示倒计时或「保存中」等状态，两种状态共用这一档，保证文字可读。列表行、选项和输入框内的操作可以改用 `fill` 背景作为按下态。不可逆删除需要可理解的确认，能够恢复时可提供撤销；普通成功反馈不滥用中断式 Alert。[Apple Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)、[Apple Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
 
 ## 导航与安全区域
 
@@ -111,29 +113,47 @@ import { Typography } from '@/constants/typography';
 
 下表记录当前浅色设计的参考值，不是 Apple 系统语义色的固定定义。用户确认的浅灰画布保持为本 App 的视觉基线；颜色是否可用仍取决于实际背景、透明度和文字尺寸。
 
+代码中统一引用 `src/constants/colors.ts` 的 `Palette`，键名为角色名的驼峰形式，例如 `muted-foreground` 对应 `mutedForeground`。表中合并的角色在代码里只保留一个键：`card / surface` 对应 `surface`，`muted / secondary` 对应 `muted`，`selection-blue` 对应 `selection`；占位提示色为 `placeholder`。新增颜色先在本表登记角色，再加入 `Palette`。
+
 | 角色 | 值 | 用途 |
 | --- | --- | --- |
-| foreground | `#0A0A0A` | 标题及主要文字 |
+| foreground | `#0A0A0A` | 标题、主要文字及浅色表面上的主要图标 |
+| subtle-foreground | `#404040` | 次要图标、筛选标签，以及需要比次要文字更醒目的说明 |
 | muted-foreground | `#616161`；占位提示 `#6B6B6B` | 白色表面及浅灰画布上的次要文字和提示 |
-| primary | `#171717` | 主要操作表面 |
-| primary-foreground | `#FAFAFA` | 深色操作表面上的文字 |
+| disabled-foreground | `#8E8E93` | 不可用的图标；与白色约 3.3:1，不承载需要阅读的文字 |
+| primary | `#171717` | 主要操作表面、选中的深色胶囊 |
+| primary-foreground | `#FAFAFA` | 深色操作表面上的文字和图标 |
 | card / surface | `#FFFFFF` | 浅色内容卡片与控件表面 |
 | screen | `#F2F2F7` | 当前浅色页面、安全区域和导航容器的统一底色 |
-| muted / secondary | `#F5F5F5` | 低强调度辅助表面 |
-| border / input | `#E5E5E5` | 分隔线和输入边框 |
+| muted / secondary | `#F5F5F5` | 低强调度辅助表面，如信息标签、次要按钮和波形底 |
+| fill | `#E9E9EE` | 比 muted 深一级的填充：标签、图标底、图片占位和列表按下态 |
+| border | `#E5E5E5` | 分隔线、卡片描边 |
+| control-border | `#8E8E93` | 输入框、单选框等控件边框；与白色约 3.3:1，满足非文字对比度 |
 | destructive | `#B42318` | 浅色背景上可读的错误及破坏性反馈语义色 |
-| selection-blue | `#005CB8` | 浅色选中状态参考色；按实际表面核验对比度 |
+| destructive-surface | `#FEF3F2` | 错误状态的浅色表面；`#B42318` 在其上约为 6:1 |
+| destructive-border | `#FECDCA` | 错误状态表面的描边 |
+| success | `#18794E` | 成功提示文字和状态点；与白色约 5.4:1 |
+| selection-blue | `#005CB8` | 浅色选中状态，以及需要蓝色的可读文字；按实际表面核验对比度 |
+| selection-surface | `#E6F1FF` | 选中筛选项等浅蓝选中表面；`#005CB8` 在其上约为 5.7:1 |
+| accent | `#0088FF` | TabBar 选中色、图标、波形等装饰；与白色约 3.5:1，不用于普通文字 |
+| accent-muted | `accent` 32% 透明度 | 未激活的波形条 |
+| accent-subtle | `accent` 9% 透明度 | 强调图标的浅色底 |
+| shadow | `#171717` | 阴影基色，配合透明度使用 |
 
-CSS 的旧 `background` token 仍被部分控件使用，不应将它与页面画布 `SCREEN_BACKGROUND` 混为一谈。原生 TabBar 优先让系统处理颜色适配；黑色主操作、蓝色选中状态属于本 App 配色选择，Apple 并不要求全部主要操作使用蓝色。
+只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中，不用于通用界面：评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、品牌 Logo 渐变 `brandLogoGradient`、发现页换装插画 `tryOnArtwork`。新增此类颜色同样先在这里登记。
 
-页面底色统一引用 `src/constants/colors.ts` 的 `SCREEN_BACKGROUND`，不叠加装饰圆形或光影背景。`GlassScreen`、独立页面和导航容器使用相同底色；原生根视图与启动背景在 `app.json` 中同步设置。
+带透明度的材质参数（玻璃色调与描边高光）、照片上的深色遮罩和弹层遮罩属于材质，可以写在对应组件里，不登记为角色。
+
+`src/global.css` 是 gluestack 表单控件使用的 CSS 色板，主要浅色值与 `Palette` 对应：`--input` 对应 `control-border`，`--accent` 对应 `fill`，`--background` 对应 `surface`。修改 `Palette` 时同步修改该文件。其中 `--accent` 是按下和悬停用的中性灰，与蓝色的 `Palette.accent` 同名不同义；`--background` 是白色控件表面，不是页面画布 `SCREEN_BACKGROUND`。原生 TabBar 优先让系统处理颜色适配；黑色主操作、蓝色选中状态属于本 App 配色选择，Apple 并不要求全部主要操作使用蓝色。
+
+页面底色统一引用 `src/constants/colors.ts` 的 `SCREEN_BACKGROUND`（即 `Palette.screen`），不叠加装饰圆形或光影背景。`GlassScreen`、独立页面和导航容器使用相同底色；原生根视图与启动背景在 `app.json` 中同步设置。
 
 ### 对比度与深色适配
 
 - 对自定义文字采用保守的项目验收标准：普通文字至少 4.5:1；确认属于大号文字时才采用至少 3:1（WCAG 定义为至少 18pt，或至少 14pt 的粗体）。`Semibold` 不自动视为满足粗体例外，不能因文字“次要”或是占位提示就任意降低对比度。[WCAG 对比度说明](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 - 对比度按最终合成背景计算。`#737373` 对白色约为 4.74:1，对 `#F2F2F7` 约为 4.25:1，不能在所有表面通用；`#A3A3A3` 对白色约为 2.52:1，不适合承载普通可读提示。以上是按不透明 sRGB 色值计算的静态结果，玻璃、照片和透明表面需另行测量。
 - 优先采用系统语义色；自定义颜色准备浅色、深色及增强对比度变体，图标、选中状态和错误同时提供形状或文案线索。[Apple Color](https://developer.apple.com/design/human-interface-guidelines/color)
-- 当前采用已确认的浅色画布，`app.json` 和根 Provider 统一为 `light`，主题辅助组件也使用同一外观，避免跟随系统深色时出现浅底白字。这是单一外观实现，不应标为“已适配深色模式”。未来支持深色时需要同时调整画布、表面、文字、状态栏及材质；单一外观下也要验证系统不同外观中的玻璃控件可读性。
+- 当前采用已确认的浅色画布，`app.json` 和根 `GluestackUIProvider` 统一为 `light`，`src/global.css` 中的深色变量不生效，避免跟随系统深色时出现浅底白字。这是单一外观实现，不应标为“已适配深色模式”。未来支持深色时需要同时调整画布、表面、文字、状态栏及材质；单一外观下也要验证系统不同外观中的玻璃控件可读性。
 
 ## 材质与无障碍反馈
 
@@ -152,17 +172,26 @@ CSS 的旧 `background` token 仍被部分控件使用，不应将它与页面�
 | 内容层材质 | 内容卡片和表单使用 `ContentSurface` / `ContentPressable`，玻璃保留在导航及悬浮录音控制 | 核对 iOS 原生材质、层次与滚动遮挡 |
 | 外观与增强对比度 | 页面统一为浅色；增强对比度或降低透明度时，自定义玻璃回退为实色 | 验证系统设置变化及原生控件外观；完整深色主题尚未启用 |
 | 文字对比度 | 次要文字、占位符、错误色和选中色已加深；素材文件名增加深色遮罩 | 核验实际合成背景、按下和禁用状态，以及照片上的文字 |
-| 交互区域 | 返回、验证码操作、协议入口和共享按钮的常规目标至少 44pt；素材删除按钮外层为 44 × 44pt | 在真机核对最终命中区域、相邻目标及父容器裁剪 |
+| 交互区域 | 返回、验证码操作、协议入口和共享按钮的常规目标至少 44pt；素材删除按钮外层为 44 × 44pt；所有可点控件都声明了读屏角色并有按下态 | 在真机核对最终命中区域、相邻目标及父容器裁剪 |
 | 弹层与无障碍 | 编辑弹窗避让键盘并允许滚动；录音与日期弹层使用安全区域，响应减少动态效果；已补充部分角色和名称 | 逐页验证 VoiceOver、粗体文本、最大字号、键盘和安全区域；尚未完成原生验收 |
+| 样式写法 | `src/` 已统一为 StyleSheet + `Typography` + `Palette`；ESLint 禁止 `src/` 中出现 `className`、十六进制颜色字面量（`src/constants/colors.ts` 除外）和 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。迁移时相近色值已归并到颜色角色，存在细微色差 | 在真机逐页对比迁移前后的布局、按钮的按下与禁用状态，以及归并后的文字和边框颜色 |
 
 验收同时覆盖小屏、长内容、加载、错误、禁用、空状态，以及悬浮控件遮挡。iOS 原生视觉和操作检查、Web 检查、静态代码检查分别记录；lint / typecheck 通过也不能替代设计验收。
 
 ## 组件与维护
 
-- gluestack UI 提供交互与组件结构，App 显式设置字体与颜色；安装核心包不会自动获得 Apple 字体层级。
+- 黑色填充的按钮统一使用 `DarkButton`，不在页面中重写；表单、对话框、底部弹层和引导页底部的主操作用 `size="large"`，图标通过 `leadingIcon` / `trailingIcon` 传入。文字链接、输入框内的操作等轻量按钮在页面内用 `Pressable` 实现，同样提供按下态。gluestack UI 目前只使用 `Input`、`Checkbox`、`Modal`，需要其他控件时先更新本文和 `eslint.config.js` 中的允许列表；使用时 App 显式设置字体与颜色，安装核心包不会自动获得 Apple 字体层级。
 - 页面不得通过修改业务数据、隐藏错误说明或关闭无障碍缩放来适配字号。
 - 新增文字先选语义层级。需要新层级时先更新 `src/constants/typography.ts` 和本文，再调整调用方。
 - 修改页面后运行 `npx expo lint`、`npx tsc --noEmit`。布局变化还应查看渲染结果，明确区分 Web 检查与原生检查。
+
+### 样式写法
+
+- `src/` 中的页面与业务组件统一使用 `StyleSheet.create`：字体引用 `Typography`，颜色引用 `Palette`、`FeatureColors` 和 `SCREEN_BACKGROUND`。新代码不使用 `className`，也不写 `text-[#616161]`、`rounded-[22px]` 这类 Tailwind 任意值。
+- 固定样式写进 StyleSheet，`style` 属性中不写固定的行内对象。Reanimated 动画样式、安全区域 inset、按屏幕宽度或字号计算的尺寸等运行时数值，以数组形式与 StyleSheet 样式组合；只有运行时数值时可以直接传对象，例如 `style={{ width }}`。按下、选中、错误等固定状态拆成独立样式键。`screenOptions`、`labelStyle` 等导航和原生组件的配置对象不受此限制，其中的颜色同样引用 `Palette`。
+- 根目录 `components/ui/` 的 gluestack 组件内部使用 NativeWind 与 `tva`，保持原样，不按本约定改写；业务代码通过组件属性和 `style` 定制外观。NativeWind 仍是这些组件的依赖，不能移除。阅读这些组件时注意：`metro.config.js` 设置了 `inlineRem: 16`，`min-h-12` 在原生端为 48；`text-[17px]` 在原生端是数值 17，不做 pt 与 px 的换算。
+- 定制 gluestack 表单控件时，只覆盖与默认值不同的属性；边框、背景和透明度交给组件的聚焦、错误和禁用变体。组件的 `px-*`、`py-*` 会编译为 `paddingInline`、`paddingBlock`，覆盖内边距时使用同名属性，`paddingHorizontal`、`paddingVertical` 不会生效。图标统一使用 `@expo/vector-icons`。
+- `npx expo lint` 会拦截 `src/` 中的 `className`、十六进制颜色，以及 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。需要新颜色时先在上方颜色表增加角色，再加到 `src/constants/colors.ts`。
 
 ## 官方参考
 

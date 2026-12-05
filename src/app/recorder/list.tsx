@@ -1,7 +1,8 @@
 import { ContentSurface } from '@/components/content-surface';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { RecordingEmptyState } from '@/components/recording-empty-state';
-import { SCREEN_BACKGROUND } from '@/constants/colors';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getRecordingSessions } from '@/services/recordingService';
 import type { RecordingSession } from '@/types/recording';
@@ -13,6 +14,7 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -105,25 +107,25 @@ export default function RecordingListPage() {
   }, [loadFirstPage]));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: SCREEN_BACKGROUND }} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" />
-      <View className="min-h-16 flex-row items-center px-4 py-2">
+      <View style={styles.header}>
         <GlassBackToolbar title="历史" onBack={() => router.back()} />
       </View>
 
       {loading && recordings.length === 0 ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="large" color="#616161" /></View>
+        <View style={styles.centered}><ActivityIndicator size="large" color={Palette.mutedForeground} /></View>
       ) : error && recordings.length === 0 ? (
-        <Pressable onPress={() => void loadFirstPage()} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text dynamicTypeRamp="body" style={{ ...Typography.body, textAlign: 'center', color: '#B42318' }}>{error} 点击重试</Text>
+        <Pressable accessibilityRole="button" onPress={() => void loadFirstPage()} style={({ pressed }) => [styles.errorState, pressed && styles.pressed]}>
+          <Text dynamicTypeRamp="body" style={styles.errorLabel}>{error} 点击重试</Text>
         </Pressable>
       ) : recordings.length === 0 ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.fill} contentContainerStyle={styles.emptyContent} showsVerticalScrollIndicator={false}>
           <RecordingEmptyState icon="document-text-outline" />
         </ScrollView>
       ) : <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 }}
+        style={styles.fill}
+        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         onScroll={({ nativeEvent }) => {
           const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
@@ -131,9 +133,9 @@ export default function RecordingListPage() {
         }}
         scrollEventThrottle={250}
       >
-        <View style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
-          <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#616161' }}>共 {total} 条</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text dynamicTypeRamp="subheadline" style={{ ...Typography.subhead, color: '#1B1C1C' }}>按时间</Text><Ionicons name="swap-vertical" size={16} color="#1B1C1C" /></View>
+        <View style={styles.listHeader}>
+          <Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>共 {total} 条</Text>
+          <View style={styles.sort}><Text dynamicTypeRamp="subheadline" style={styles.sortLabel}>按时间</Text><Ionicons name="swap-vertical" size={16} color={Palette.foreground} /></View>
         </View>
 
         {recordings.map(recording => (
@@ -142,26 +144,53 @@ export default function RecordingListPage() {
             accessibilityRole="button"
             accessibilityLabel={`打开录音：${recording.title}`}
             onPress={() => router.push({ pathname: '/recorder', params: { topic: recording.topic_title ?? recording.title, recordingId: String(recording.id) } })}
-            style={{ marginBottom: 12 }}
+            style={({ pressed }) => [styles.recordingItem, pressed && styles.pressed]}
           >
-            <ContentSurface style={{ padding: 20, borderRadius: 24 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                  <Text dynamicTypeRamp="headline" style={{ ...Typography.headline, flexShrink: 1, color: '#0A0A0A' }}>{recording.title + " . " + recording.topic_title}</Text>
-                  <View style={{ borderRadius: 4, backgroundColor: '#EFEDED', paddingHorizontal: 6, paddingVertical: 3 }}><Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#616161' }}>{recording.fragment_count} 段</Text></View>
+            <ContentSurface style={styles.recordingCard}>
+            <View style={styles.recordingRow}>
+              <View style={styles.fill}>
+                <View style={styles.titleRow}>
+                  <Text dynamicTypeRamp="headline" style={styles.recordingTitle}>{recording.title + " . " + recording.topic_title}</Text>
+                  <View style={styles.fragmentBadge}><Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>{recording.fragment_count} 段</Text></View>
                 </View>
-                <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, marginTop: 6, color: '#616161' }}>{formatRecordingDate(recording.last_recorded_at ?? recording.created_at)} · {formatRecordingDuration(recording.duration_ms)}</Text>
+                <Text dynamicTypeRamp="footnote" style={styles.recordingMeta}>{formatRecordingDate(recording.last_recorded_at ?? recording.created_at)} · {formatRecordingDuration(recording.duration_ms)}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#616161" style={{ width: 44, height: 44, marginTop: -6, textAlign: 'center', textAlignVertical: 'center' }} />
+              <Ionicons name="chevron-forward" size={20} color={Palette.mutedForeground} style={styles.chevron} />
             </View>
             </ContentSurface>
           </Pressable>
         ))}
-        {loadingMore ? <ActivityIndicator style={{ paddingVertical: 16 }} color="#616161" /> : null}
-        {error ? <Pressable onPress={() => void loadMore()}><Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: '#B42318' }}>{error} 点击重试</Text></Pressable> : null}
-        {recordings.length >= total ? <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: '#616161' }}>没有更多数据了</Text> : null}
+        {loadingMore ? <ActivityIndicator style={styles.loadingMore} color={Palette.mutedForeground} /> : null}
+        {error ? <Pressable accessibilityRole="button" onPress={() => void loadMore()} style={({ pressed }) => pressed && styles.pressed}><Text dynamicTypeRamp="caption1" style={styles.footerError}>{error} 点击重试</Text></Pressable> : null}
+        {recordings.length >= total ? <Text dynamicTypeRamp="caption1" style={styles.footerEnd}>没有更多数据了</Text> : null}
       </ScrollView>}
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
+  fill: { flex: 1 },
+  header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  errorState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  errorLabel: { ...Typography.body, textAlign: 'center', color: Palette.destructive },
+  emptyContent: { flexGrow: 1 },
+  listContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 },
+  listHeader: { marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
+  mutedCaption: { ...Typography.caption1, color: Palette.mutedForeground },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sortLabel: { ...Typography.subhead, color: Palette.foreground },
+  recordingItem: { marginBottom: 12 },
+  pressed: { opacity: DIMMED_OPACITY },
+  recordingCard: { padding: 20, borderRadius: 24 },
+  recordingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  recordingTitle: { ...Typography.headline, flexShrink: 1, color: Palette.foreground },
+  fragmentBadge: { borderRadius: 4, backgroundColor: Palette.muted, paddingHorizontal: 6, paddingVertical: 3 },
+  recordingMeta: { ...Typography.footnote, marginTop: 6, color: Palette.mutedForeground },
+  chevron: { width: 44, height: 44, marginTop: -6, textAlign: 'center', textAlignVertical: 'center' },
+  loadingMore: { paddingVertical: 16 },
+  footerError: { ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: Palette.destructive },
+  footerEnd: { ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: Palette.mutedForeground },
+});

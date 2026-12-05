@@ -9,7 +9,7 @@ import { BottomSheet, BottomSheetScrollView } from '@/components/bottom-sheet';
 import { ContentPressable, ContentSurface } from '@/components/content-surface';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
-import { RATING_STAR_COLOR } from '@/constants/colors';
+import { FeatureColors, Palette } from '@/constants/colors';
 import { companions, type Companion, type CompanionFeedback } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
 import { formatBookingTime } from '@/services/companion-booking';
@@ -28,7 +28,7 @@ export default function CompanionDetailsScreen() {
       <SafeAreaView style={styles.page}>
         <View style={styles.header}><GlassBackToolbar title="青年伙伴详情" onBack={goBack} /></View>
         <ContentSurface style={styles.unavailable}>
-          <Text dynamicTypeRamp="body" style={styles.secondary}>找不到这位青年伙伴。</Text>
+          <Text dynamicTypeRamp="subheadline" style={styles.secondary}>找不到这位青年伙伴。</Text>
         </ContentSurface>
       </SafeAreaView>
     </GlassScreen>
@@ -64,10 +64,10 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
           <GlassBackToolbar title="青年伙伴详情" onBack={onBack} />
           <View style={styles.headerActions}>
             <GlassPressable accessibilityLabel={`分享${name}的资料`} onPress={shareProfile} surfaceStyle={styles.iconButton}>
-              <Ionicons name="share-outline" size={22} color="#171717" accessible={false} />
+              <Ionicons name="share-outline" size={22} color={Palette.foreground} accessible={false} />
             </GlassPressable>
             <GlassPressable accessibilityLabel={favorite ? '取消收藏' : '收藏伙伴'} accessibilityState={{ selected: favorite }} onPress={() => toggleFavorite(id)} surfaceStyle={styles.iconButton}>
-              <Ionicons name={favorite ? 'bookmark' : 'bookmark-outline'} size={21} color="#171717" accessible={false} />
+              <Ionicons name={favorite ? 'bookmark' : 'bookmark-outline'} size={21} color={Palette.foreground} accessible={false} />
             </GlassPressable>
           </View>
         </View>
@@ -85,7 +85,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
             <Image source={profile?.portrait ?? portrait} contentFit="cover" style={StyleSheet.absoluteFill} accessible={false} />
             <View style={styles.availability}>
               <View style={styles.availabilityDot} />
-              <Text dynamicTypeRamp="caption1" style={styles.caption}>{availability}</Text>
+              <Text dynamicTypeRamp="footnote" style={styles.caption}>{availability}</Text>
             </View>
           </View>
 
@@ -111,7 +111,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
 
           <ContentSurface style={styles.messageCard}>
             <View style={styles.inline}>
-              <View style={styles.symbol}><Ionicons name="chatbubble-ellipses-outline" size={18} color="#404040" accessible={false} /></View>
+              <View style={styles.symbol}><Ionicons name="chatbubble-ellipses-outline" size={18} color={Palette.subtleForeground} accessible={false} /></View>
               <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>伙伴寄语</Text>
             </View>
             <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{message}</Text>
@@ -131,7 +131,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
         <View style={styles.footer}>
           <View style={styles.footerActions}>
             <ContentPressable accessibilityLabel={`私聊${name}`} onPress={() => setPanel('chat')} tone="muted" surfaceStyle={styles.chatButton}>
-              <Ionicons name="chatbubble-outline" size={21} color="#171717" accessible={false} />
+              <Ionicons name="chatbubble-outline" size={21} color={Palette.foreground} accessible={false} />
               <Text dynamicTypeRamp="footnote" style={styles.actionLabel}>私聊</Text>
             </ContentPressable>
             <ContentPressable
@@ -143,7 +143,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
               surfaceStyle={styles.bookButton}
             >
               <Text dynamicTypeRamp="headline" style={[styles.bookLabel, booking ? styles.bookLabelRecorded : undefined]}>{booking ? '已记录' : '立即预约'}</Text>
-              <Ionicons name={booking ? 'checkmark' : 'calendar-outline'} size={19} color={booking ? '#616161' : '#FAFAFA'} accessible={false} />
+              <Ionicons name={booking ? 'checkmark' : 'calendar-outline'} size={19} color={booking ? Palette.mutedForeground : Palette.primaryForeground} accessible={false} />
             </ContentPressable>
           </View>
         </View>
@@ -159,7 +159,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
       >
         {panel !== null && (
           <BottomSheetScrollView>
-            <Text selectable={panel === 'share'} dynamicTypeRamp="body" style={styles.secondary}>
+            <Text selectable={panel === 'share'} dynamicTypeRamp="subheadline" style={styles.secondary}>
               {panel === 'chat' ? '私聊服务暂未开放。' : shareMessage}
             </Text>
           </BottomSheetScrollView>
@@ -174,7 +174,7 @@ function Stat({ label, value, icon }: { label: string; value: string; icon?: 'st
     <ContentSurface style={styles.stat}>
       <Text dynamicTypeRamp="footnote" style={styles.caption}>{label}</Text>
       <View style={styles.inline}>
-        {icon && <Ionicons name={icon} size={16} color={RATING_STAR_COLOR} accessible={false} />}
+        {icon && <Ionicons name={icon} size={16} color={FeatureColors.ratingStar} accessible={false} />}
         <Text dynamicTypeRamp="title3" style={styles.statValue}>{value}</Text>
       </View>
     </ContentSurface>
@@ -185,10 +185,10 @@ function FeedbackCard({ feedback }: { feedback: CompanionFeedback }) {
   return (
     <ContentSurface style={styles.messageCard}>
       <View style={styles.inline}>
-        <View style={styles.symbol}><Ionicons name="person-outline" size={18} color="#404040" accessible={false} /></View>
+        <View style={styles.symbol}><Ionicons name="person-outline" size={18} color={Palette.subtleForeground} accessible={false} /></View>
         <View style={styles.feedbackAuthor}>
           <Text dynamicTypeRamp="headline" style={styles.heading}>{feedback.author}</Text>
-          <Text dynamicTypeRamp="caption1" style={styles.caption}>{feedback.context}</Text>
+          <Text dynamicTypeRamp="footnote" style={styles.caption}>{feedback.context}</Text>
         </View>
       </View>
       <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{feedback.message}</Text>
@@ -203,34 +203,34 @@ const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 18 },
-  portraitFrame: { aspectRatio: 4 / 3, maxHeight: 370, borderRadius: 24, overflow: 'hidden', backgroundColor: '#E9E9EE' },
-  availability: { position: 'absolute', top: 12, right: 12, maxWidth: '85%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 18, backgroundColor: '#FFFFFF' },
-  availabilityDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#171717' },
+  portraitFrame: { aspectRatio: 4 / 3, maxHeight: 370, borderRadius: 24, overflow: 'hidden', backgroundColor: Palette.fill },
+  availability: { position: 'absolute', top: 12, right: 12, maxWidth: '85%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 18, backgroundColor: Palette.surface },
+  availabilityDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Palette.primary },
   identity: { gap: 4 },
   identityHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  name: { ...Typography.title1, color: '#171717', flexShrink: 1 },
-  tag: { ...Typography.footnote, color: '#404040', backgroundColor: '#E9E9EE', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, flexShrink: 1 },
-  secondary: { ...Typography.subhead, color: '#404040' },
-  caption: { ...Typography.footnote, color: '#616161', flexShrink: 1 },
+  name: { ...Typography.title1, color: Palette.foreground, flexShrink: 1 },
+  tag: { ...Typography.footnote, color: Palette.subtleForeground, backgroundColor: Palette.fill, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, flexShrink: 1 },
+  secondary: { ...Typography.subhead, color: Palette.subtleForeground },
+  caption: { ...Typography.footnote, color: Palette.mutedForeground, flexShrink: 1 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stat: { flexBasis: 124, flexGrow: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 4 },
-  statValue: { ...Typography.title3, color: '#171717', flexShrink: 1, textAlign: 'center' },
+  statValue: { ...Typography.title3, color: Palette.foreground, flexShrink: 1, textAlign: 'center' },
   section: { gap: 8 },
-  sectionTitle: { ...Typography.title2, color: '#171717' },
+  sectionTitle: { ...Typography.title2, color: Palette.foreground },
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   messageCard: { padding: 14, borderRadius: 20, gap: 8 },
-  symbol: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F5F5F5', alignItems: 'center', justifyContent: 'center' },
-  heading: { ...Typography.headline, color: '#171717', flexShrink: 1 },
+  symbol: { width: 36, height: 36, borderRadius: 18, backgroundColor: Palette.muted, alignItems: 'center', justifyContent: 'center' },
+  heading: { ...Typography.headline, color: Palette.foreground, flexShrink: 1 },
   feedbackAuthor: { flex: 1 },
-  footer: { paddingHorizontal: 16, paddingVertical: 8, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E5E5E5' },
+  footer: { paddingHorizontal: 16, paddingVertical: 8, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.border },
   footerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   chatButton: { minHeight: 48, minWidth: 48, paddingHorizontal: 10, paddingVertical: 6, gap: 2, alignItems: 'center', justifyContent: 'center' },
-  actionLabel: { ...Typography.footnoteEmphasized, color: '#171717' },
+  actionLabel: { ...Typography.footnoteEmphasized, color: Palette.foreground },
   bookTarget: { flexGrow: 1 },
   bookButton: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, flexWrap: 'wrap', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  bookLabel: { ...Typography.headline, color: '#FAFAFA', flexShrink: 1, textAlign: 'center' },
-  bookLabelRecorded: { color: '#616161' },
+  bookLabel: { ...Typography.headline, color: Palette.primaryForeground, flexShrink: 1, textAlign: 'center' },
+  bookLabelRecorded: { color: Palette.mutedForeground },
   unavailable: { marginHorizontal: 16, padding: 16 },
 });

@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ContentPressable } from '@/components/content-surface';
+import { Palette } from '@/constants/colors';
 import type { FamilyPrompt } from '@/constants/home-family-prompts';
 import { Typography } from '@/constants/typography';
 import type { TopicItem } from '@/types/topic';
@@ -55,7 +56,7 @@ export function FamilyTopicCard({ prompt, stacked, onRecord }: { prompt: FamilyP
         <Text dynamicTypeRamp="headline" style={styles.title}>{prompt.title}</Text>
         <Text dynamicTypeRamp="subheadline" style={styles.description}>{prompt.prompt}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color="#616161" accessible={false} style={stacked && styles.stackedChevron} />
+      <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />
     </ContentPressable>
   );
 }
@@ -73,7 +74,7 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: { topic: Topi
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
       <View style={styles.topicIcon}>
-        <Ionicons name={icon} size={23} color="#171717" accessible={false} />
+        <Ionicons name={icon} size={23} color={Palette.foreground} accessible={false} />
       </View>
       <View style={styles.cardContent}>
         <View style={styles.metadata}>
@@ -83,7 +84,7 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: { topic: Topi
         {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
         <Text dynamicTypeRamp="caption1" style={styles.caption}>{participants}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color="#616161" accessible={false} style={stacked && styles.stackedChevron} />
+      <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />
     </ContentPressable>
   );
 }
@@ -91,14 +92,14 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: { topic: Topi
 const styles = StyleSheet.create({
   card: { borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
-  photo: { width: 88, height: 88, borderRadius: 14, backgroundColor: '#F5F5F5' },
+  photo: { width: 88, height: 88, borderRadius: 14, backgroundColor: Palette.muted },
   widePhoto: { width: '100%', height: 144 },
   cardContent: { flex: 1, minWidth: 0, gap: 5 },
   metadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  tag: { ...Typography.caption1Emphasized, color: '#616161', backgroundColor: '#F5F5F5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, flexShrink: 1 },
-  title: { ...Typography.headline, color: '#0A0A0A', flexShrink: 1 },
-  description: { ...Typography.subhead, color: '#616161' },
-  caption: { ...Typography.caption1, color: '#616161', flexShrink: 1 },
-  topicIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: '#F5F5F5' },
+  tag: { ...Typography.caption1Emphasized, color: Palette.mutedForeground, backgroundColor: Palette.muted, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, flexShrink: 1 },
+  title: { ...Typography.headline, color: Palette.foreground, flexShrink: 1 },
+  description: { ...Typography.subhead, color: Palette.mutedForeground },
+  caption: { ...Typography.caption1, color: Palette.mutedForeground, flexShrink: 1 },
+  topicIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Palette.muted },
   stackedChevron: { alignSelf: 'flex-end' },
 });

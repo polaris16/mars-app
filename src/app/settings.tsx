@@ -1,6 +1,6 @@
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
-import { SCREEN_BACKGROUND } from '@/constants/colors';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
 import { router } from 'expo-router';
@@ -27,5 +27,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
   header: { minHeight: 64, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  placeholder: { ...Typography.subhead, color: '#616161' },
+  placeholder: { ...Typography.subhead, color: Palette.mutedForeground },
 });

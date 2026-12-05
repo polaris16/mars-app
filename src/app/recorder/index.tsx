@@ -1,11 +1,12 @@
 import { BottomSheet, BottomSheetScrollView } from '@/components/bottom-sheet';
+import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassToolbar } from '@/components/glass-surface';
 import { RecordingEmptyState } from '@/components/recording-empty-state';
 import { useGlassAccessibility } from '@/components/ui/liquid-glass';
-import { SCREEN_BACKGROUND } from '@/constants/colors';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import { useTheme } from '@/hooks/use-theme';
 import { getRecordingSessionDetail, processPendingRecordingUpload } from '@/services/recordingService';
 import {
   loadPendingRecordings,
@@ -24,6 +25,7 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  StyleSheet,
   Text,
   View
 } from 'react-native';
@@ -140,7 +142,7 @@ function mergeServerAndPendingRecordings(serverItems: RecordingItem[], currentIt
 
 function Waveform({
   data,
-  color = '#6B6B6B',
+  color = Palette.placeholder,
   barWidth = 2,
 }: {
   data: number[];
@@ -148,16 +150,11 @@ function Waveform({
   barWidth?: number;
 }) {
   return (
-    <View className="h-6 w-full flex-row items-center justify-around gap-[3px] overflow-hidden">
+    <View style={styles.waveform}>
       {data.map((height, index) => (
         <View
           key={index}
-          style={{
-            width: barWidth,
-            height,
-            backgroundColor: color,
-            borderRadius: 4,
-          }}
+          style={[styles.waveformBar, { width: barWidth, height, backgroundColor: color }]}
         />
       ))}
     </View>
@@ -182,43 +179,40 @@ function RecordingCard({
   playing: boolean;
 }) {
   return (
-    <View className="w-full p-5" style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}>
+    <View style={styles.card}>
       {/* 标题区域 */}
-      <View className="flex-row items-start gap-2">
-        <View className="min-w-0 flex-1 gap-1">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text dynamicTypeRamp="headline"
-              className="flex-1"
-              style={{ ...Typography.headline, color: '#111111' }}
-            >
+      <View style={styles.cardHeader}>
+        <View style={styles.cardHeading}>
+          <View style={styles.wrapRow}>
+            <Text dynamicTypeRamp="headline" style={styles.cardTitle}>
               {item.title}
             </Text>
 
             {item.uploadStatus ? (
-              <View className="shrink-0 rounded-md border px-1.5 py-0.5" style={{ backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' }}>
-                <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#4B5563' }}>上传中…</Text>
+              <View style={styles.statusBadge}>
+                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>上传中…</Text>
               </View>
             ) : (
-              <View className="shrink-0 rounded-md border px-1.5 py-0.5" style={{ backgroundColor: '#F3F4F6', borderColor: '#E5E7EB' }}>
-                <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#4B5563' }}>已转文字</Text>
+              <View style={styles.statusBadge}>
+                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>已转文字</Text>
               </View>
             )}
           </View>
 
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, color: '#4B5563' }}>
+          <View style={styles.wrapRow}>
+            <Text dynamicTypeRamp="footnote" style={styles.metaText}>
               {item.time}
             </Text>
 
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, color: '#4B5563' }}>•</Text>
+            <Text dynamicTypeRamp="footnote" style={styles.metaText}>•</Text>
 
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnoteEmphasized, color: '#2b2b2b' }}>
+            <Text dynamicTypeRamp="footnote" style={styles.metaDuration}>
               {item.duration}
             </Text>
 
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, color: '#4B5563' }}>•</Text>
+            <Text dynamicTypeRamp="footnote" style={styles.metaText}>•</Text>
 
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, color: '#4B5563' }}>
+            <Text dynamicTypeRamp="footnote" style={styles.metaText}>
               {item.quality}
             </Text>
           </View>
@@ -228,34 +222,33 @@ function RecordingCard({
           onPress={onMore}
           accessibilityRole="button"
           accessibilityLabel="更多录音操作"
-          className="h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-muted"
+          style={({ pressed }) => [styles.moreButton, pressed && styles.moreButtonPressed]}
           hitSlop={8}
         >
           <Ionicons
             name="ellipsis-vertical"
             size={18}
-            color="#6B6B6B"
+            color={Palette.placeholder}
           />
         </Pressable>
       </View>
 
       {/* 播放区域 */}
-      <View className="mt-3 flex-row items-center gap-3 border-t pt-3" style={{ borderTopColor: '#E5E7EB' }}>
+      <View style={styles.playbackRow}>
         <Pressable
           onPress={onPlay}
           accessibilityRole="button"
           accessibilityLabel={playing ? '暂停播放' : '播放录音'}
-          className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
-          style={{ backgroundColor: '#F3F4F6' }}
+          style={({ pressed }) => [styles.playButton, pressed && styles.pressedFade]}
         >
           <Ionicons
             name={playing ? 'pause' : 'play'}
             size={17}
-            color="#525252"
+            color={Palette.subtleForeground}
           />
         </Pressable>
 
-        <View className="flex-1 overflow-hidden opacity-70">
+        <View style={styles.cardWaveform}>
           <Waveform data={item.waveform} />
         </View>
 
@@ -263,12 +256,12 @@ function RecordingCard({
           onPress={onShare}
           accessibilityRole="button"
           accessibilityLabel="分享录音"
-          className="h-11 w-11 items-center justify-center active:opacity-60"
+          style={({ pressed }) => [styles.shareButton, pressed && styles.pressedFade]}
         >
           <Ionicons
             name="share-outline"
             size={17}
-            color="#6B6B6B"
+            color={Palette.placeholder}
           />
         </Pressable>
       </View>
@@ -295,7 +288,6 @@ function RecordingSheet({
   waveHeights: number[];
   onStop: () => void;
 }) {
-  const { accentBlue, accentBlueMuted } = useTheme();
   const elapsed = formatTime(seconds);
 
   return (
@@ -303,13 +295,12 @@ function RecordingSheet({
       <BottomSheetScrollView
         automaticallyAdjustContentInsets={false}
         alwaysBounceVertical={false}
-        contentContainerStyle={{ gap: 12, paddingTop: 12, paddingBottom: 4 }}
+        contentContainerStyle={styles.sheetContent}
       >
         <Text
           accessibilityLabel={`录音时长 ${elapsed}`}
           dynamicTypeRamp="largeTitle"
-          className="text-center"
-          style={{ ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: '#111111' }}
+          style={styles.elapsed}
         >
           {elapsed}
         </Text>
@@ -318,44 +309,36 @@ function RecordingSheet({
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          className="h-16 flex-row items-center justify-center gap-1 overflow-hidden rounded-2xl bg-[#F3F4F6]"
+          style={styles.sheetWaveform}
         >
           {waveHeights.map((height, index) => (
             <View
               key={index}
-              style={{
-                width: 3,
-                height,
-                backgroundColor: isRecording ? accentBlue : accentBlueMuted,
-                borderRadius: 4,
-              }}
+              style={[styles.sheetWaveBar, !isRecording && styles.sheetWaveBarIdle, { height }]}
             />
           ))}
         </View>
 
-        <View className="flex-row flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <View className="flex-row items-center gap-1.5">
-            <Ionicons name="stats-chart-outline" size={15} color="#616161" accessible={false} />
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, color: '#4B5563' }}>48.0 kHz</Text>
+        <View style={styles.specs}>
+          <View style={styles.specItem}>
+            <Ionicons name="stats-chart-outline" size={15} color={Palette.mutedForeground} accessible={false} />
+            <Text dynamicTypeRamp="footnote" style={styles.metaText}>48.0 kHz</Text>
           </View>
-          <View className="flex-row items-center gap-1.5">
-            <Ionicons name="mic-outline" size={15} color="#616161" accessible={false} />
-            <Text dynamicTypeRamp="footnote" style={{ ...Typography.footnote, color: '#4B5563' }}>智能降噪开启</Text>
+          <View style={styles.specItem}>
+            <Ionicons name="mic-outline" size={15} color={Palette.mutedForeground} accessible={false} />
+            <Text dynamicTypeRamp="footnote" style={styles.metaText}>智能降噪开启</Text>
           </View>
         </View>
       </BottomSheetScrollView>
 
-      <Pressable
-        onPress={onStop}
+      <DarkButton
+        size="large"
+        label={isStopping ? '正在保存到本机…' : '停止并保存'}
+        leadingIcon="stop"
         disabled={isStopping}
-        accessibilityRole="button"
-        className="min-h-[52px] shrink-0 flex-row items-center justify-center gap-2 rounded-full bg-neutral-900 px-4 py-3 active:bg-neutral-700 disabled:opacity-50"
-      >
-        <View className="h-3.5 w-3.5 shrink-0 rounded-sm bg-white" />
-        <Text dynamicTypeRamp="headline" style={Typography.headline} className="shrink text-center text-white">
-          {isStopping ? '正在保存到本机…' : '停止并保存'}
-        </Text>
-      </Pressable>
+        onPress={onStop}
+        style={styles.stopButton}
+      />
     </BottomSheet>
   );
 }
@@ -514,23 +497,6 @@ export default function RecordingPage() {
       setRecordingPhase('idle');
       console.error('开始录音失败：', error);
       Alert.alert('录音失败', '无法启动麦克风，请检查设备权限。');
-    }
-  };
-
-  // 重录
-  const restartRecording = async () => {
-    try {
-      if (isRecording || recorder.uri) {
-        await recorder.stop();
-      }
-
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-
-      setWaveHeights(REST_WAVE);
-    } catch (error) {
-      console.error('重录失败：', error);
-      Alert.alert('重录失败', '无法重新开始录音。');
     }
   };
 
@@ -785,37 +751,37 @@ export default function RecordingPage() {
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: SCREEN_BACKGROUND }}
+      style={styles.screen}
       edges={['top', 'bottom']}
     >
       <StatusBar
         barStyle="dark-content"
       />
 
-      <View style={{ flex: 1, backgroundColor: SCREEN_BACKGROUND }}>
+      <View style={styles.screen}>
         {/* ================================= */}
         {/* 顶部导航 */}
         {/* ================================= */}
 
-        <View className="min-h-16 flex-row items-center justify-between gap-3 px-4 py-2">
+        <View style={styles.header}>
           <GlassBackToolbar title="记录" onBack={handleBack} />
 
-          <GlassToolbar accessibilityLabel="录音工具栏" style={{ columnGap: 8 }}>
+          <GlassToolbar accessibilityLabel="录音工具栏" style={styles.toolbar}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="添加照片或视频"
               onPress={handleOpenMedia}
-              className="h-11 w-11 items-center justify-center rounded-full active:bg-neutral-900/10"
+              style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
             >
-              <Ionicons name="images-outline" size={24} color="#171717" />
+              <Ionicons name="images-outline" size={24} color={Palette.foreground} />
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="更多操作"
-              className="h-11 w-11 items-center justify-center rounded-full active:bg-neutral-900/10"
+              style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
             >
-              <Ionicons name="ellipsis-horizontal" size={24} color="#171717" />
+              <Ionicons name="ellipsis-horizontal" size={24} color={Palette.foreground} />
             </Pressable>
           </GlassToolbar>
         </View>
@@ -824,22 +790,22 @@ export default function RecordingPage() {
         {/* 页面主体 */}
         {/* ================================= */}
 
-        <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>
+        <View style={styles.body}>
 
           {/* 已完成录音列表 */}
           <ScrollView
-            style={{ flex: 1 }}
+            style={styles.fill}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{
-              flexGrow: 1,
+            contentContainerStyle={[
+              styles.listContent,
               // 留出浮动控制区及间距，让最后一条录音可以滚动到按钮上方。
-              paddingBottom: recordingControlsHeight + 24,
-            }}
+              { paddingBottom: recordingControlsHeight + 24 },
+            ]}
           >
             {recordings.length === 0 ? (
               sessionLoading ? (
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 }}>
-                  <Text dynamicTypeRamp="body" style={{ ...Typography.body, color: '#616161' }}>正在加载录音记录…</Text>
+                <View style={styles.listStatus}>
+                  <Text dynamicTypeRamp="body" style={styles.loadingText}>正在加载录音记录…</Text>
                 </View>
               ) : sessionLoadError ? (
                 <Pressable
@@ -849,9 +815,9 @@ export default function RecordingPage() {
                     setSessionLoadState({ sessionId: recordingId, status: 'loading' });
                     setSessionRetry(value => value + 1);
                   }}
-                  style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 }}
+                  style={({ pressed }) => [styles.listStatus, pressed && styles.pressedFade]}
                 >
-                  <Text dynamicTypeRamp="body" style={{ ...Typography.body, textAlign: 'center', color: '#B42318' }}>
+                  <Text dynamicTypeRamp="body" style={styles.errorText}>
                     {sessionLoadError} 点击重试
                   </Text>
                 </Pressable>
@@ -860,10 +826,10 @@ export default function RecordingPage() {
               )
             ) : (
               <>
-                <View className="mb-4 min-h-8 flex-row items-center justify-between px-1">
-                  <Text dynamicTypeRamp="caption1" style={{ ...Typography.caption1, color: '#616161' }}>共 {recordings.length} 条</Text>
+                <View style={styles.listHeader}>
+                  <Text dynamicTypeRamp="caption1" style={styles.countText}>共 {recordings.length} 条</Text>
                 </View>
-                <View className="gap-3">
+                <View style={styles.cardList}>
                   {recordings.map(item => (
                     <RecordingCard
                       key={item.id}
@@ -886,23 +852,21 @@ export default function RecordingPage() {
           <View
             pointerEvents="box-none"
             onLayout={event => setRecordingControlsHeight(event.nativeEvent.layout.height)}
-            className="items-center justify-center gap-4 pb-4 pt-3"
-            style={{ position: 'absolute', left: 20, right: 20, bottom: 8 }}
+            style={styles.controls}
           >
 
             {/* 主录音按钮 */}
-            <View pointerEvents="box-none" className="h-24 w-full items-center justify-center">
+            <View pointerEvents="box-none" style={styles.recordSlot}>
               <GlassPressable
                 onPress={startRecording}
                 disabled={recordingInProgress}
                 accessibilityLabel="开始录音"
-                surfaceClassName="h-20 w-20 items-center justify-center"
-                surfaceStyle={{ borderRadius: 40 }}
+                surfaceStyle={styles.recordButton}
               >
                 <Ionicons
                   name="mic"
                   size={34}
-                  color="#171717"
+                  color={Palette.foreground}
                   accessible={false}
                 />
               </GlassPressable>
@@ -928,3 +892,103 @@ export default function RecordingPage() {
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
+
+  waveform: { height: 24, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 3, overflow: 'hidden' },
+  waveformBar: { borderRadius: 4 },
+
+  card: { width: '100%', padding: 20, borderRadius: 24, backgroundColor: Palette.surface },
+  cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  cardHeading: { minWidth: 0, flex: 1, gap: 4 },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  cardTitle: { ...Typography.headline, flex: 1, color: Palette.foreground },
+  statusBadge: {
+    flexShrink: 0,
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: Palette.muted,
+    borderColor: Palette.border,
+  },
+  statusBadgeLabel: { ...Typography.caption1, color: Palette.mutedForeground },
+  metaText: { ...Typography.footnote, color: Palette.mutedForeground },
+  metaDuration: { ...Typography.footnoteEmphasized, color: Palette.foreground },
+  moreButton: { height: 44, width: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
+  moreButtonPressed: { backgroundColor: Palette.muted },
+  playbackRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
+    paddingTop: 12,
+  },
+  playButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, backgroundColor: Palette.muted },
+  cardWaveform: { flex: 1, overflow: 'hidden', opacity: 0.7 },
+  shareButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center' },
+  pressedFade: { opacity: DIMMED_OPACITY },
+
+  sheetContent: { gap: 12, paddingTop: 12, paddingBottom: 4 },
+  elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: Palette.foreground, textAlign: 'center' },
+  sheetWaveform: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    overflow: 'hidden',
+    borderRadius: 16,
+    backgroundColor: Palette.muted,
+  },
+  sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: Palette.accent },
+  sheetWaveBarIdle: { backgroundColor: Palette.accentMuted },
+  specs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 20, rowGap: 8 },
+  specItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stopButton: { flexShrink: 0 },
+
+  header: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  toolbar: { columnGap: 8 },
+  toolbarButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
+  toolbarButtonPressed: { backgroundColor: 'rgba(23, 23, 23, 0.1)' },
+  body: { flex: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+  listContent: { flexGrow: 1 },
+  listStatus: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
+  loadingText: { ...Typography.body, color: Palette.mutedForeground },
+  errorText: { ...Typography.body, textAlign: 'center', color: Palette.destructive },
+  listHeader: {
+    marginBottom: 16,
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  countText: { ...Typography.caption1, color: Palette.mutedForeground },
+  cardList: { gap: 12 },
+  controls: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    bottom: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+    paddingBottom: 16,
+    paddingTop: 12,
+  },
+  recordSlot: { height: 96, width: '100%', alignItems: 'center', justifyContent: 'center' },
+  recordButton: { height: 80, width: 80, alignItems: 'center', justifyContent: 'center', borderRadius: 40 },
+});

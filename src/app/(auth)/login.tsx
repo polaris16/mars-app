@@ -1,3 +1,5 @@
+import { Palette } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { GlassScreen } from '@/components/glass-surface';
 import { ContentSurface } from '@/components/content-surface';
@@ -7,16 +9,18 @@ import { router } from 'expo-router';
 import { useInputHeight } from '@/hooks/use-input-height';
 
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Button, ButtonText } from '@/components/ui/button';
+import { Ionicons } from '@expo/vector-icons';
+
 import { Checkbox, CheckboxIcon, CheckboxIndicator } from '@/components/ui/checkbox';
-import { ArrowRightIcon, CheckIcon, CloseCircleIcon, HelpCircleIcon, Icon } from '@/components/ui/icon';
+import { CheckIcon } from '@/components/ui/icon';
 import { Input, InputField } from '@/components/ui/input';
 import { Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/modal';
 import { BrandLogo } from '@/components/brand-logo';
+import { DarkButton } from '@/components/dark-button';
 
 const CODE_LENGTH = 6;
 const POLICIES = ['用户协议', '隐私政策', '登录政策'] as const;
@@ -158,46 +162,47 @@ export default function LoginScreen() {
     setFeedback(undefined);
   }
 
+  const codeRequestDisabled = sendingCode || secondsLeft > 0;
   const codeRequestButton = (
-    <Button className="min-h-11 shrink-0 rounded-lg px-3 py-2" isDisabled={sendingCode || secondsLeft > 0} onPress={requestCode} variant="secondary">
-      <ButtonText dynamicTypeRamp="footnote" style={Typography.footnoteEmphasized}>{sendingCode ? '发送中...' : secondsLeft > 0 ? `${secondsLeft}s 后重试` : '获取验证码'}</ButtonText>
-    </Button>
+    <Pressable accessibilityRole="button" disabled={codeRequestDisabled} onPress={requestCode} style={({ pressed }) => [styles.codeRequestButton, (pressed || codeRequestDisabled) && styles.codeRequestDimmed]}>
+      <Text dynamicTypeRamp="footnote" style={styles.codeRequestLabel}>{sendingCode ? '发送中...' : secondsLeft > 0 ? `${secondsLeft}s 后重试` : '获取验证码'}</Text>
+    </Pressable>
   );
 
   return (
     <GlassScreen>
-      <SafeAreaView style={{ flex: 1 }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-            <View className="w-full max-w-[440px] flex-1 self-center justify-between px-5 pb-8" style={{ minHeight: 620 }}>
-              <View className="h-11 flex-row items-center justify-end">
-                <Button className="min-h-11 gap-1 px-0" variant="link" onPress={showHelp}>
-                  <Icon as={HelpCircleIcon} size="sm" className="text-muted-foreground" />
-                  <ButtonText dynamicTypeRamp="subheadline" style={Typography.subheadEmphasized} className="text-muted-foreground">遇到问题</ButtonText>
-                </Button>
+      <SafeAreaView style={styles.fill}>
+        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
+          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+            <View style={styles.page}>
+              <View style={styles.toolbar}>
+                <Pressable accessibilityRole="button" accessibilityLabel="遇到问题" onPress={showHelp} style={({ pressed }) => [styles.helpButton, pressed && styles.linkPressed]}>
+                  <Ionicons name="help-circle-outline" size={16} color={Palette.mutedForeground} />
+                  <Text dynamicTypeRamp="subheadline" style={styles.helpLabel}>遇到问题</Text>
+                </Pressable>
               </View>
 
-              <View className="items-center py-4">
-                <View className="mb-4"><BrandLogo /></View>
-                <Text dynamicTypeRamp="title1" style={Typography.title1} accessibilityRole="header" className="mb-1 text-foreground">美刻</Text>
-                <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">尽享精彩生活</Text>
+              <View style={styles.brand}>
+                <View style={styles.logo}><BrandLogo /></View>
+                <Text dynamicTypeRamp="title1" style={styles.title} accessibilityRole="header">美刻</Text>
+                <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>尽享精彩生活</Text>
               </View>
 
-              <ContentSurface className="gap-4 p-5" style={{ borderRadius: 28 }}>
-                <View className="gap-1">
-                  <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">手机号码</Text>
-                  <Input style={{ height: inputHeight }} className="gap-0 rounded-2xl px-0 shadow-none" isInvalid={feedback?.field === 'phone'}>
-                    <Button accessibilityLabel="国家或地区：中国大陆 +86" className="h-full gap-1 rounded-r-none pl-3 pr-2" variant="ghost" onPress={() => setDialog({ title: '国家或地区', message: '中国大陆（+86）\n\n目前仅支持中国大陆手机号码登录。' })}>
-                      <ButtonText dynamicTypeRamp="body" style={Typography.body}>+86</ButtonText>
-                      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#616161" strokeWidth={2} accessible={false}><Path d="m7 10 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></Svg>
-                    </Button>
-                    <View className="h-5 w-px bg-border" />
-                    <InputField style={Typography.body}
+              <ContentSurface style={styles.form}>
+                <View style={styles.field}>
+                  <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>手机号码</Text>
+                  <Input style={[styles.phoneInput, { height: inputHeight }]} isInvalid={feedback?.field === 'phone'}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="国家或地区：中国大陆 +86" style={({ pressed }) => [styles.countryButton, pressed && styles.inputActionPressed]} onPress={() => setDialog({ title: '国家或地区', message: '中国大陆（+86）\n\n目前仅支持中国大陆手机号码登录。' })}>
+                      <Text dynamicTypeRamp="body" style={styles.countryCode}>+86</Text>
+                      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={Palette.mutedForeground} strokeWidth={2} accessible={false}><Path d="m7 10 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+                    </Pressable>
+                    <View style={styles.inputDivider} />
+                    <InputField style={styles.phoneField}
                       // The creator infers props as the ref type, but forwards a native TextInput.
                       ref={(input) => { phoneInput.current = input as unknown as TextInputInstance | null; }}
                       accessibilityLabel="手机号码，中国大陆 +86"
                       autoComplete="tel-national"
-                      className="min-w-0 px-3 placeholder:text-[#6B6B6B]"
+                      placeholderTextColor={Palette.placeholder}
                       keyboardType="phone-pad"
                       maxLength={11}
                       onChangeText={changePhone}
@@ -205,30 +210,30 @@ export default function LoginScreen() {
                       value={phone}
                     />
                     {phone.length > 0 && (
-                      <Button accessibilityLabel="清除手机号码" className="h-full min-w-11 px-3" variant="ghost" onPress={() => { changePhone(''); phoneInput.current?.focus(); }}>
-                        <Icon as={CloseCircleIcon} size="md" className="text-[#6B6B6B]" />
-                      </Button>
+                      <Pressable accessibilityRole="button" accessibilityLabel="清除手机号码" style={({ pressed }) => [styles.clearButton, pressed && styles.inputActionPressed]} onPress={() => { changePhone(''); phoneInput.current?.focus(); }}>
+                        <Ionicons name="close-circle-outline" size={18} color={Palette.placeholder} />
+                      </Pressable>
                     )}
                   </Input>
                 </View>
 
-                <View className="gap-1">
-                  <View className="flex-row flex-wrap items-center justify-between gap-x-2">
-                    <Text dynamicTypeRamp="subheadline" style={Typography.subhead} className="text-muted-foreground">短信验证码</Text>
-                    <Button variant="link" onPress={showHelp} className="min-h-11 px-0 py-2">
-                      <ButtonText dynamicTypeRamp="footnote" style={Typography.footnoteEmphasized} className="text-muted-foreground">收不到验证码？</ButtonText>
-                    </Button>
+                <View style={styles.field}>
+                  <View style={styles.codeLabelRow}>
+                    <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>短信验证码</Text>
+                    <Pressable accessibilityRole="button" onPress={showHelp} style={({ pressed }) => [styles.codeHelpButton, pressed && styles.linkPressed]}>
+                      <Text dynamicTypeRamp="footnote" style={styles.codeHelpLabel}>收不到验证码？</Text>
+                    </Pressable>
                   </View>
-                  <Input style={{ height: inputHeight }} className="gap-0 rounded-2xl pl-3 pr-1 shadow-none" isInvalid={feedback?.field === 'code'}>
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#6B6B6B" strokeWidth={1.8} accessible={false}>
+                  <Input style={[styles.codeInput, { height: inputHeight }]} isInvalid={feedback?.field === 'code'}>
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Palette.placeholder} strokeWidth={1.8} accessible={false}>
                       <Path d="M12 3 3.5 6.5V12c0 5 4.5 8 8.5 9 4-1 8.5-4 8.5-9V6.5L12 3Z" strokeLinejoin="round" />
                       <Rect x={8.5} y={10} width={7} height={6} rx={1.5} /><Path d="M10 10V8a2 2 0 0 1 4 0v2" />
                     </Svg>
-                    <InputField style={Typography.body}
+                    <InputField style={styles.codeField}
                       ref={(input) => { codeInput.current = input as unknown as TextInputInstance | null; }}
                       accessibilityLabel="短信验证码"
                       autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
-                      className="min-w-0 px-2 placeholder:text-[#6B6B6B]"
+                      placeholderTextColor={Palette.placeholder}
                       keyboardType="number-pad"
                       maxLength={CODE_LENGTH}
                       onChangeText={(value) => {
@@ -244,45 +249,36 @@ export default function LoginScreen() {
                   {stackedCodeButton && codeRequestButton}
                 </View>
 
-                <Button
-                  className="mt-2 min-h-[52px] w-full rounded-full py-3 shadow-sm"
+                <DarkButton
+                  size="large"
+                  label={submitting ? '登录中...' : '立即登录'}
+                  trailingIcon={submitting ? undefined : 'arrow-forward'}
+                  style={styles.submitButton}
                   onPress={submit}
-                  isDisabled={submitting || code.length !== CODE_LENGTH}
-                >
-                  <ButtonText dynamicTypeRamp="headline" style={Typography.headline}>
-                    {submitting ? '登录中...' : '立即登录'}
-                  </ButtonText>
-
-                  {!submitting && (
-                    <Icon
-                      as={ArrowRightIcon}
-                      size="md"
-                      className="text-primary-foreground"
-                    />
-                  )}
-                </Button>
+                  disabled={submitting || code.length !== CODE_LENGTH}
+                />
                 {feedback && feedback.field !== 'agreement' && (
-                  <Text dynamicTypeRamp="footnote" style={Typography.footnote} accessibilityLiveRegion="polite" className={feedback.error ? 'text-destructive' : 'text-muted-foreground'}>{feedback.message}</Text>
+                  <Text dynamicTypeRamp="footnote" style={[styles.feedback, feedback.error && styles.feedbackError]} accessibilityLiveRegion="polite">{feedback.message}</Text>
                 )}
               </ContentSurface>
 
-              <View className="mt-8 items-center gap-3 px-2 pb-3 pt-4">
-                <View className="flex-row items-start justify-center gap-2">
-                  <Checkbox accessibilityLabel="我已阅读并同意用户协议、隐私政策及登录政策" className="min-h-11 min-w-11 items-center justify-center" isInvalid={feedback?.field === 'agreement'} isChecked={agreed} value="agreement" onChange={(checked) => { setAgreed(checked); if (feedback?.field === 'agreement') setFeedback(undefined); }}>
-                    <CheckboxIndicator className="shadow-none"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+              <View style={styles.agreement}>
+                <View style={styles.agreementRow}>
+                  <Checkbox accessibilityLabel="我已阅读并同意用户协议、隐私政策及登录政策" style={styles.checkbox} isInvalid={feedback?.field === 'agreement'} isChecked={agreed} value="agreement" onChange={(checked) => { setAgreed(checked); if (feedback?.field === 'agreement') setFeedback(undefined); }}>
+                    <CheckboxIndicator style={styles.checkboxIndicator}><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
                   </Checkbox>
-                  <View className="min-w-0 flex-1">
-                    <Text dynamicTypeRamp="footnote" style={Typography.footnote} className="min-h-11 py-3 text-muted-foreground">我已阅读并同意</Text>
-                    <View className="flex-row flex-wrap gap-x-2">
+                  <View style={styles.agreementText}>
+                    <Text dynamicTypeRamp="footnote" style={styles.agreementLabel}>我已阅读并同意</Text>
+                    <View style={styles.policies}>
                       {POLICIES.map(policy => (
-                        <Pressable key={policy} accessibilityRole="button" accessibilityLabel={`查看${policy}`} className="min-h-11 justify-center py-2 active:opacity-60" onPress={() => setDialog({ title: policy, message: `当前为登录页面演示，正式《${policy}》尚未配置。上线前需接入完整的政策正文。` })}>
-                          <Text dynamicTypeRamp="footnote" style={Typography.footnoteEmphasized} className="text-foreground underline">《{policy}》</Text>
+                        <Pressable key={policy} accessibilityRole="button" accessibilityLabel={`查看${policy}`} style={({ pressed }) => [styles.policy, pressed && styles.linkPressed]} onPress={() => setDialog({ title: policy, message: `当前为登录页面演示，正式《${policy}》尚未配置。上线前需接入完整的政策正文。` })}>
+                          <Text dynamicTypeRamp="footnote" style={styles.policyLabel}>《{policy}》</Text>
                         </Pressable>
                       ))}
                     </View>
                   </View>
                 </View>
-                {feedback?.field === 'agreement' && <Text dynamicTypeRamp="footnote" style={Typography.footnote} accessibilityLiveRegion="polite" className="text-center text-destructive">{feedback.message}</Text>}
+                {feedback?.field === 'agreement' && <Text dynamicTypeRamp="footnote" style={styles.agreementError} accessibilityLiveRegion="polite">{feedback.message}</Text>}
               </View>
             </View>
           </ScrollView>
@@ -291,12 +287,60 @@ export default function LoginScreen() {
 
       <Modal isOpen={!!dialog} onClose={() => setDialog(undefined)} size="sm">
         <ModalBackdrop />
-        <ModalContent className="w-[90%] max-w-[360px] rounded-2xl">
-          <ModalHeader><Text dynamicTypeRamp="headline" style={Typography.headline} accessibilityRole="header" className="text-foreground">{dialog?.title}</Text></ModalHeader>
-          <ModalBody><Text dynamicTypeRamp="body" style={Typography.body} className="text-muted-foreground">{dialog?.message}</Text></ModalBody>
-          <ModalFooter><Button className="min-h-11" onPress={() => setDialog(undefined)}><ButtonText dynamicTypeRamp="headline" style={Typography.headline}>我知道了</ButtonText></Button></ModalFooter>
+        <ModalContent style={styles.dialog}>
+          <ModalHeader><Text dynamicTypeRamp="headline" style={styles.dialogTitle} accessibilityRole="header">{dialog?.title}</Text></ModalHeader>
+          <ModalBody><Text dynamicTypeRamp="body" style={styles.dialogMessage}>{dialog?.message}</Text></ModalBody>
+          <ModalFooter><DarkButton size="large" label="我知道了" onPress={() => setDialog(undefined)} /></ModalFooter>
         </ModalContent>
       </Modal>
     </GlassScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  page: { width: '100%', maxWidth: 440, minHeight: 620, flex: 1, alignSelf: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 32 },
+  toolbar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  helpButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8 },
+  helpLabel: { ...Typography.subheadEmphasized, color: Palette.mutedForeground },
+  linkPressed: { opacity: DIMMED_OPACITY },
+  brand: { alignItems: 'center', paddingVertical: 16 },
+  logo: { marginBottom: 16 },
+  title: { ...Typography.title1, marginBottom: 4, color: Palette.foreground },
+  mutedSubhead: { ...Typography.subhead, color: Palette.mutedForeground },
+  form: { gap: 16, padding: 20, borderRadius: 28 },
+  field: { gap: 4 },
+  // gluestack's tva padding compiles to paddingInline, which outranks paddingHorizontal.
+  phoneInput: { gap: 0, borderRadius: 16, paddingInline: 0 },
+  countryButton: { height: '100%', flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 8 },
+  countryCode: { ...Typography.body, color: Palette.foreground },
+  inputActionPressed: { backgroundColor: Palette.fill },
+  inputDivider: { height: 20, width: 1, backgroundColor: Palette.border },
+  phoneField: { ...Typography.body, minWidth: 0, paddingInline: 12 },
+  clearButton: { height: '100%', minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  codeLabelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
+  codeHelpButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  codeHelpLabel: { ...Typography.footnoteEmphasized, color: Palette.mutedForeground },
+  codeInput: { gap: 0, borderRadius: 16, paddingLeft: 12, paddingRight: 4 },
+  codeField: { ...Typography.body, minWidth: 0, paddingInline: 8 },
+  codeRequestButton: { minHeight: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Palette.muted },
+  codeRequestDimmed: { opacity: DIMMED_OPACITY },
+  codeRequestLabel: { ...Typography.footnoteEmphasized, color: Palette.foreground },
+  submitButton: { marginTop: 8, boxShadow: '0 1px 3px rgba(23, 23, 23, 0.1)' },
+  feedback: { ...Typography.footnote, color: Palette.mutedForeground },
+  feedbackError: { color: Palette.destructive },
+  agreement: { marginTop: 32, alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingBottom: 12, paddingTop: 16 },
+  agreementRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 8 },
+  checkbox: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  checkboxIndicator: { boxShadow: 'none' },
+  agreementText: { minWidth: 0, flex: 1 },
+  agreementLabel: { ...Typography.footnote, minHeight: 44, paddingVertical: 12, color: Palette.mutedForeground },
+  policies: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
+  policy: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  policyLabel: { ...Typography.footnoteEmphasized, color: Palette.foreground, textDecorationLine: 'underline' },
+  agreementError: { ...Typography.footnote, textAlign: 'center', color: Palette.destructive },
+  dialog: { width: '90%', maxWidth: 360, borderRadius: 16 },
+  dialogTitle: { ...Typography.headline, color: Palette.foreground },
+  dialogMessage: { ...Typography.body, color: Palette.mutedForeground },
+});

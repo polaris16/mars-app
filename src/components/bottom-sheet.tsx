@@ -5,7 +5,10 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSlideModal } from '@/components/bottom-slide-modal';
 import { ContentSurface } from '@/components/content-surface';
+import { DarkButton } from '@/components/dark-button';
 import { GlassPressable } from '@/components/glass-surface';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 
 const headerControlSize = 44;
@@ -62,7 +65,7 @@ export function BottomSheet({
                     ) : null}
                     {onClose && (closeVariant === 'glass-icon' ? (
                       <GlassPressable accessibilityLabel={closeLabel} onPress={onClose} surfaceStyle={styles.glassClose}>
-                        <Ionicons name="close" size={22} color="#171717" accessible={false} />
+                        <Ionicons name="close" size={22} color={Palette.foreground} accessible={false} />
                       </GlassPressable>
                     ) : (
                       <Pressable
@@ -106,14 +109,7 @@ export function BottomSheetForm({ submitLabel, submitDisabled, onSubmit, childre
       >
         {children}
       </BottomSheetScrollView>
-      <Pressable
-        accessibilityRole="button"
-        disabled={submitDisabled}
-        onPress={onSubmit}
-        style={({ pressed }) => [styles.submit, pressed && styles.pressed, submitDisabled && styles.disabled]}
-      >
-        <Text dynamicTypeRamp="headline" style={styles.submitLabel}>{submitLabel}</Text>
-      </Pressable>
+      <DarkButton size="large" label={submitLabel} disabled={submitDisabled} onPress={onSubmit} style={styles.submit} />
     </>
   );
 }
@@ -127,14 +123,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   headerWithoutTitle: { justifyContent: 'flex-end' },
   titleSlot: { minHeight: headerControlSize, flexShrink: 1, justifyContent: 'center' },
-  title: { ...Typography.headline, color: '#171717' },
+  title: { ...Typography.headline, color: Palette.foreground },
   glassClose: { width: headerControlSize, height: headerControlSize, borderRadius: headerControlSize / 2, alignItems: 'center', justifyContent: 'center' },
-  close: { minWidth: headerControlSize, minHeight: headerControlSize, paddingHorizontal: 12, paddingVertical: 8, borderRadius: headerControlSize / 2, backgroundColor: '#F2F2F7', alignItems: 'center', justifyContent: 'center' },
-  closeLabel: { ...Typography.body, color: '#171717' },
-  pressed: { opacity: 0.65 },
+  close: { minWidth: headerControlSize, minHeight: headerControlSize, paddingHorizontal: 12, paddingVertical: 8, borderRadius: headerControlSize / 2, backgroundColor: SCREEN_BACKGROUND, alignItems: 'center', justifyContent: 'center' },
+  closeLabel: { ...Typography.body, color: Palette.foreground },
+  pressed: { opacity: DIMMED_OPACITY },
   scroll: { flexGrow: 0, flexShrink: 1 },
   fields: { gap: 12 },
-  submit: { minHeight: 48, flexShrink: 0, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 24, backgroundColor: '#171717', alignItems: 'center', justifyContent: 'center' },
-  submitLabel: { ...Typography.headline, color: '#FFFFFF', textAlign: 'center' },
-  disabled: { opacity: 0.35 },
+  submit: { flexShrink: 0 },
 });
