@@ -33,21 +33,29 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
+  const [openingTopicId, setOpeningTopicId] = useState<number | null>(null);
+  const creatingSession = useRef(false);
   const openRecorder = async (topic: string, topicId?: number) => {
+    if (creatingSession.current) return;
     if (!topicId) {
       router.push({ pathname: '/recorder', params: { topic } });
       return;
     }
 
+    creatingSession.current = true;
+    setOpeningTopicId(topicId);
     try {
       const session = await createRecordingSession({
         topic_id: topicId,
         title: '未命名',
         visibility: 'public',
       });
-      router.push({ pathname: '/recorder', params: { topic, recordingId: String(session.id) } });
+      router.push({ pathname: '/recorder', params: { topic, recordingId: String(session.id), newSession: '1' } });
     } catch (error) {
       Alert.alert('无法开始录音', error instanceof Error ? error.message : '创建录音会话失败，请稍后重试。');
+    } finally {
+      creatingSession.current = false;
+      setOpeningTopicId(null);
     }
   };
   const [filter, setFilter] = useState<RecommendationFilter>('all');
@@ -234,7 +242,7 @@ export default function HomeScreen() {
     }
 
     const { topic } = item;
-    return <InspirationTopicCard topic={topic} stacked={stackTopics} onRecord={() => void openRecorder(topic.title, topic.id)} />;
+    return <InspirationTopicCard topic={topic} stacked={stackTopics} opening={openingTopicId === topic.id} onRecord={() => void openRecorder(topic.title, topic.id)} />;
   };
 
   return (
@@ -243,6 +251,7 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
         <FlatList<Recommendation>
           data={recommendations[filter]}
+          extraData={openingTopicId}
           keyExtractor={item => item.kind === 'family' ? `family-${item.id}` : `idea-${item.topic.id}`}
           renderItem={renderItem}
           ItemSeparatorComponent={TopicSeparator}

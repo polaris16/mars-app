@@ -318,17 +318,6 @@ function RecordingSheet({
             />
           ))}
         </View>
-
-        <View style={styles.specs}>
-          <View style={styles.specItem}>
-            <Ionicons name="stats-chart-outline" size={15} color={Palette.mutedForeground} accessible={false} />
-            <Text dynamicTypeRamp="footnote" style={styles.metaText}>48.0 kHz</Text>
-          </View>
-          <View style={styles.specItem}>
-            <Ionicons name="mic-outline" size={15} color={Palette.mutedForeground} accessible={false} />
-            <Text dynamicTypeRamp="footnote" style={styles.metaText}>智能降噪开启</Text>
-          </View>
-        </View>
       </BottomSheetScrollView>
 
       <DarkButton
@@ -353,7 +342,10 @@ export default function RecordingPage() {
   const params = useLocalSearchParams<{
     topic?: string;
     recordingId?: string | string[];
+    /** Set when the session was just created, so there is nothing to load yet. */
+    newSession?: string;
   }>();
+  const isNewSession = params.newSession === '1';
 
   const topic =
     typeof params.topic === 'string' ? params.topic : '语音记录';
@@ -380,7 +372,7 @@ export default function RecordingPage() {
   const [sessionLoadState, setSessionLoadState] = useState<SessionLoadState | null>(null);
   const [sessionRetry, setSessionRetry] = useState(0);
   const currentSessionLoadState = sessionLoadState?.sessionId === recordingId ? sessionLoadState : null;
-  const sessionLoading = Boolean(recordingId && (!currentSessionLoadState || currentSessionLoadState.status === 'loading'));
+  const sessionLoading = Boolean(recordingId && !isNewSession && (!currentSessionLoadState || currentSessionLoadState.status === 'loading'));
   const sessionLoadError = currentSessionLoadState?.status === 'error' ? currentSessionLoadState.message : null;
   const [waveHeights, setWaveHeights] = useState(REST_WAVE);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -430,7 +422,7 @@ export default function RecordingPage() {
   }, [recordingId]);
 
   useEffect(() => {
-    if (!recordingSessionId || !recordingId) return;
+    if (!recordingSessionId || !recordingId || isNewSession) return;
     let active = true;
     void Promise.all([
       getRecordingSessionDetail(recordingId),
@@ -465,7 +457,7 @@ export default function RecordingPage() {
     return () => {
       active = false;
     };
-  }, [recordingId, recordingSessionId, sessionRetry]);
+  }, [recordingId, recordingSessionId, isNewSession, sessionRetry]);
 
   // 开始录音
   const startRecording = async () => {
@@ -947,8 +939,6 @@ const styles = StyleSheet.create({
   },
   sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: Palette.accent },
   sheetWaveBarIdle: { backgroundColor: Palette.accentMuted },
-  specs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 20, rowGap: 8 },
-  specItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stopButton: { flexShrink: 0 },
 
   header: {
