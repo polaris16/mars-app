@@ -1,4 +1,4 @@
-import { BottomSheet, BottomSheetScrollView } from '@/components/bottom-sheet';
+import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassToolbar } from '@/components/glass-surface';
@@ -21,7 +21,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActionSheetIOS,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
@@ -29,7 +31,8 @@ import {
   Text,
   View
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AudioModule,
@@ -82,11 +85,31 @@ const formatDuration = (milliseconds: number) => {
   return formatTime(Math.floor(milliseconds / 1000));
 };
 
+const formatDay = (date: Date) => {
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString('zh-CN', sameYear ? { month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long', day: 'numeric' });
+};
+
+const formatNoteDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : formatDay(date);
+};
+
 const formatRecordedAt = (value: string | null) => {
   if (!value) return '录音时间未知';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `今天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  const time = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return `今天 ${time}`;
+  if (date.toDateString() === yesterday.toDateString()) return `昨天 ${time}`;
+  return `${formatDay(date)} ${time}`;
+};
+
+const recordedAtMillis = (item: RecordingItem) => {
+  const millis = Date.parse(item.recordedAt);
+  return Number.isNaN(millis) ? 0 : millis;
 };
 
 function mapSessionToRecordings(session: RecordingSessionDetail): RecordingItem[] {
@@ -162,11 +185,13 @@ function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number })
 
 function RecordingCard({
   item,
+  title,
   onPlay,
   onMore,
   playing,
 }: {
   item: RecordingItem;
+  title: string;
   onPlay: () => void;
   onMore: () => void;
   playing: boolean;
@@ -178,7 +203,7 @@ function RecordingCard({
         <View style={styles.cardHeading}>
           <View style={styles.wrapRow}>
             <Text dynamicTypeRamp="headline" style={styles.cardTitle}>
-              {item.title}
+              {title}
             </Text>
 
             {item.uploadStatus && (
@@ -204,14 +229,13 @@ function RecordingCard({
         <Pressable
           onPress={onMore}
           accessibilityRole="button"
-          accessibilityLabel="更多录音操作"
+          accessibilityLabel={`${title}的更多操作`}
           style={({ pressed }) => [styles.moreButton, pressed && styles.moreButtonPressed]}
-          hitSlop={8}
         >
           <Ionicons
-            name="ellipsis-vertical"
-            size={18}
-            color={Palette.placeholder}
+            name="ellipsis-horizontal"
+            size={20}
+            color={Palette.subtleForeground}
           />
         </Pressable>
       </View>
@@ -240,33 +264,37 @@ function RecordingCard({
 }
 
 // =====================================================
-// 录音底部弹层
+// 录音面板
 // =====================================================
 
-function RecordingSheet({
-  visible,
+/** Slides up over the page; the caller renders the fading scrim that blocks touches behind it. */
+function RecordingPanel({
   isRecording,
+  isPreparing,
   isStopping,
   seconds,
   waveHeights,
   onStop,
 }: {
-  visible: boolean;
   isRecording: boolean;
+  isPreparing: boolean;
   isStopping: boolean;
   seconds: number;
   waveHeights: number[];
   onStop: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   const elapsed = formatTime(seconds);
 
   return (
-    <BottomSheet visible={visible}>
-      <BottomSheetScrollView
-        automaticallyAdjustContentInsets={false}
-        alwaysBounceVertical={false}
-        contentContainerStyle={styles.sheetContent}
-      >
+    <Animated.View
+      entering={SlideInDown.duration(250).easing(Easing.out(Easing.cubic))}
+      exiting={SlideOutDown.duration(200).easing(Easing.in(Easing.cubic))}
+      accessibilityViewIsModal
+      pointerEvents="box-none"
+      style={styles.panelDock}
+    >
+      <ContentSurface style={[styles.panel, { paddingBottom: insets.bottom + 20 }]}>
         <Text
           accessibilityLabel={`录音时长 ${elapsed}`}
           dynamicTypeRamp="largeTitle"
@@ -288,17 +316,16 @@ function RecordingSheet({
             />
           ))}
         </View>
-      </BottomSheetScrollView>
 
-      <DarkButton
-        size="large"
-        label={isStopping ? '正在保存到本机…' : '停止并保存'}
-        leadingIcon="stop"
-        disabled={isStopping}
-        onPress={onStop}
-        style={styles.stopButton}
-      />
-    </BottomSheet>
+        <DarkButton
+          size="large"
+          label={isStopping ? '正在保存到本机…' : '停止并保存'}
+          leadingIcon="stop"
+          disabled={isPreparing || isStopping}
+          onPress={onStop}
+        />
+      </ContentSurface>
+    </Animated.View>
   );
 }
 
@@ -337,7 +364,7 @@ export default function RecordingPage() {
   );
 
   // 页面状态
-  const [recordingPhase, setRecordingPhase] = useState<'idle' | 'starting' | 'active' | 'stopping'>('idle');
+  const [recordingPhase, setRecordingPhase] = useState<'idle' | 'starting' | 'preparing' | 'active' | 'stopping'>('idle');
   const [recordings, setRecordings] = useState<RecordingItem[]>([]);
   const [sessionLoadState, setSessionLoadState] = useState<SessionLoadState | null>(null);
   const [sessionRetry, setSessionRetry] = useState(0);
@@ -347,9 +374,14 @@ export default function RecordingPage() {
   const [waveHeights, setWaveHeights] = useState(REST_WAVE);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [recordingControlsHeight, setRecordingControlsHeight] = useState(160);
+  // 新建的会话或没有会话时没有要加载的详情，日期直接用今天。
+  const [noteCreatedAt, setNoteCreatedAt] = useState<string | null>(
+    () => recordingSessionId && !isNewSession ? null : new Date().toISOString(),
+  );
   const { reduceMotion } = useGlassAccessibility();
   const recordingInProgress = recordingPhase !== 'idle';
-  const sheetVisible = recordingPhase === 'active' || recordingPhase === 'stopping';
+  // 拿到麦克风权限就显示面板，不等录音器准备完，点击后立刻有反馈。
+  const sheetVisible = recordingPhase === 'preparing' || recordingPhase === 'active' || recordingPhase === 'stopping';
   const animateWaveform = isRecording && sheetVisible && !reduceMotion;
 
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
@@ -401,6 +433,7 @@ export default function RecordingPage() {
       .then(([session, pendingEntries]) => {
         if (!active) return;
         if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
+        setNoteCreatedAt(session.created_at);
         const serverItems = mapSessionToRecordings(session);
         const pendingItems = pendingEntries.map(mapPendingEntry);
         setRecordings(current => mergeServerAndPendingRecordings(
@@ -446,6 +479,7 @@ export default function RecordingPage() {
         return;
       }
 
+      setRecordingPhase('preparing');
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,
@@ -661,27 +695,29 @@ export default function RecordingPage() {
     setRecordings(previous => previous.filter(record => record.id !== item.id));
   };
 
-  // 更多操作
-  const showMoreActions = (item: RecordingItem) => {
-    Alert.alert(
-      '',
-      undefined,
-      [
+  // 更多操作：同步中的录音还不能删除，不显示删除项
+  const showMoreActions = (item: RecordingItem, title: string) => {
+    const canDelete = item.uploadStatus !== 'uploading';
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
         {
-          text: '分享',
-          onPress: () => shareRecording(item),
+          title,
+          options: canDelete ? ['分享', '删除', '取消'] : ['分享', '取消'],
+          destructiveButtonIndex: canDelete ? 1 : undefined,
+          cancelButtonIndex: canDelete ? 2 : 1,
         },
-        {
-          text: '删除',
-          style: 'destructive',
-          onPress: () => removeRecording(item),
+        index => {
+          if (index === 0) void shareRecording(item);
+          else if (canDelete && index === 1) removeRecording(item);
         },
-        {
-          text: '取消',
-          style: 'cancel',
-        },
-      ]
-    );
+      );
+      return;
+    }
+    Alert.alert(title, undefined, [
+      { text: '分享', onPress: () => shareRecording(item) },
+      ...(canDelete ? [{ text: '删除', style: 'destructive' as const, onPress: () => removeRecording(item) }] : []),
+      { text: '取消', style: 'cancel' },
+    ]);
   };
 
   // 返回
@@ -689,167 +725,177 @@ export default function RecordingPage() {
     router.back();
   };
 
-  const handleOpenMedia = () => {
+  const openImages = () => {
     if (recordingInProgress) {
       Alert.alert('提示', '请先结束当前录音。');
       return;
     }
-
-    const recording = recordings[0];
     router.push({
-      pathname: '/recorder/publish',
-      params: {
-        topic,
-        ...(recording?.uri ? {
-          recordingUri: recording.uri,
-          duration: recording.duration,
-          recordingId: recording.id,
-          sessionId: recordingSessionId ? String(recordingSessionId) : undefined,
-        } : {}),
-      },
+      pathname: '/recorder/images',
+      params: recordingSessionId ? { sessionId: String(recordingSessionId) } : {},
     });
   };
 
+  const noteDate = noteCreatedAt ? formatNoteDate(noteCreatedAt) : null;
+  // 最新的在上；编号按录音先后，第一段是“录音 1”。
+  const sortedRecordings = [...recordings].sort((a, b) => recordedAtMillis(b) - recordedAtMillis(a));
+
   return (
-    <SafeAreaView
-      style={styles.screen}
-      edges={['top', 'bottom']}
-    >
-      <StatusBar
-        barStyle="dark-content"
-      />
+    <View style={styles.screen}>
+      <SafeAreaView
+        style={styles.screen}
+        edges={['top', 'bottom']}
+        importantForAccessibility={sheetVisible ? 'no-hide-descendants' : 'auto'}
+      >
+        <StatusBar
+          barStyle="dark-content"
+        />
 
-      <View style={styles.screen}>
-        {/* ================================= */}
-        {/* 顶部导航 */}
-        {/* ================================= */}
-
-        <View style={styles.header}>
-          <GlassBackToolbar title="记录" onBack={handleBack} />
-
-          <GlassToolbar accessibilityLabel="录音工具栏" style={styles.toolbar}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="添加照片或视频"
-              onPress={handleOpenMedia}
-              style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
-            >
-              <Ionicons name="images-outline" size={24} color={Palette.foreground} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="更多操作"
-              style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
-            >
-              <Ionicons name="ellipsis-horizontal" size={24} color={Palette.foreground} />
-            </Pressable>
-          </GlassToolbar>
-        </View>
-
-        {/* ================================= */}
-        {/* 页面主体 */}
-        {/* ================================= */}
-
-        <View style={styles.body}>
-
-          {/* 已完成录音列表 */}
-          <ScrollView
-            style={styles.fill}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.listContent,
-              // 留出浮动控制区及间距，让最后一条录音可以滚动到按钮上方。
-              { paddingBottom: recordingControlsHeight + 24 },
-            ]}
-          >
-            {recordings.length === 0 ? (
-              sessionLoading ? (
-                <View style={styles.listStatus}>
-                  <Text dynamicTypeRamp="body" style={styles.loadingText}>正在加载录音记录…</Text>
-                </View>
-              ) : sessionLoadError ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    if (!recordingId) return;
-                    setSessionLoadState({ sessionId: recordingId, status: 'loading' });
-                    setSessionRetry(value => value + 1);
-                  }}
-                  style={({ pressed }) => [styles.listStatus, pressed && styles.pressedFade]}
-                >
-                  <Text dynamicTypeRamp="body" style={styles.errorText}>
-                    {sessionLoadError} 点击重试
-                  </Text>
-                </Pressable>
-              ) : (
-              <RecordingEmptyState icon="mic-outline" description="点按下方麦克风开始录音" />
-              )
-            ) : (
-              <>
-                <View style={styles.listHeader}>
-                  <Text dynamicTypeRamp="caption1" style={styles.countText}>共 {recordings.length} 条</Text>
-                </View>
-                <View style={styles.cardList}>
-                  {recordings.map(item => (
-                    <RecordingCard
-                      key={item.id}
-                      item={item}
-                      playing={playingId === item.id}
-                      onPlay={() => playRecording(item)}
-                      onMore={() => showMoreActions(item)}
-                    />
-                  ))}
-                </View>
-              </>
-            )}
-          </ScrollView>
-
+        <View style={styles.screen}>
           {/* ================================= */}
-          {/* 底部录音控制区 */}
+          {/* 顶部导航 */}
           {/* ================================= */}
 
-          <View
-            pointerEvents="box-none"
-            onLayout={event => setRecordingControlsHeight(event.nativeEvent.layout.height)}
-            style={styles.controls}
-          >
-
-            {/* 主录音按钮 */}
-            <View pointerEvents="box-none" style={styles.recordSlot}>
-              <GlassPressable
-                onPress={startRecording}
-                disabled={recordingInProgress}
-                accessibilityLabel="开始录音"
-                surfaceStyle={styles.recordButton}
+          <View style={styles.header}>
+            <GlassBackToolbar onBack={handleBack} />
+            <GlassToolbar accessibilityLabel="录音工具栏" style={styles.toolbar}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="图片"
+                onPress={openImages}
+                style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
               >
-                <Ionicons
-                  name="mic"
-                  size={34}
-                  color={Palette.foreground}
-                  accessible={false}
-                />
-              </GlassPressable>
-            </View>
-
+                <Ionicons name="images-outline" size={24} color={Palette.foreground} />
+              </Pressable>
+              {/* 占位：操作内容待定，暂不绑定事件 */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="更多操作"
+                style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
+              >
+                <Ionicons name="ellipsis-horizontal" size={24} color={Palette.foreground} />
+              </Pressable>
+            </GlassToolbar>
           </View>
+
+          {/* ================================= */}
+          {/* 页面主体 */}
+          {/* ================================= */}
+
+          <View style={styles.body}>
+            {/* 已完成录音列表，笔记标题随列表滚动 */}
+            <ScrollView
+              style={styles.fill}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={[
+                styles.listContent,
+                // 留出浮动控制区及间距，让最后一条录音可以滚动到按钮上方。
+                { paddingBottom: recordingControlsHeight + 24 },
+              ]}
+            >
+              <View style={styles.noteHeading}>
+                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.noteTitle}>
+                  {topic}
+                </Text>
+                {noteDate && <Text dynamicTypeRamp="footnote" style={styles.noteDate}>{noteDate}</Text>}
+              </View>
+              {recordings.length === 0 ? (
+                sessionLoading ? (
+                  <View style={styles.listStatus}>
+                    <Text dynamicTypeRamp="body" style={styles.loadingText}>正在加载录音记录…</Text>
+                  </View>
+                ) : sessionLoadError ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (!recordingId) return;
+                      setSessionLoadState({ sessionId: recordingId, status: 'loading' });
+                      setSessionRetry(value => value + 1);
+                    }}
+                    style={({ pressed }) => [styles.listStatus, pressed && styles.pressedFade]}
+                  >
+                    <Text dynamicTypeRamp="body" style={styles.errorText}>
+                      {sessionLoadError} 点击重试
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <RecordingEmptyState icon="mic-outline" description="点按下方麦克风开始录音" />
+                )
+              ) : (
+                <View style={styles.cardList}>
+                  {sortedRecordings.map((item, index) => {
+                    const title = `录音 ${sortedRecordings.length - index}`;
+                    return (
+                      <RecordingCard
+                        key={item.id}
+                        item={item}
+                        title={title}
+                        playing={playingId === item.id}
+                        onPlay={() => playRecording(item)}
+                        onMore={() => showMoreActions(item, title)}
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </ScrollView>
+
+            {/* ================================= */}
+            {/* 底部录音控制区 */}
+            {/* ================================= */}
+
+            <View
+              pointerEvents="box-none"
+              onLayout={event => setRecordingControlsHeight(event.nativeEvent.layout.height)}
+              style={styles.controls}
+            >
+
+              {/* 主录音按钮 */}
+              <View pointerEvents="box-none" style={styles.recordSlot}>
+                <GlassPressable
+                  tone="dark"
+                  onPress={startRecording}
+                  disabled={recordingInProgress}
+                  accessibilityLabel="开始录音"
+                  surfaceStyle={styles.recordButton}
+                >
+                  <Ionicons
+                    name="mic"
+                    size={34}
+                    color={Palette.primaryForeground}
+                    accessible={false}
+                  />
+                </GlassPressable>
+              </View>
+
+            </View>
+          </View>
+
         </View>
+      </SafeAreaView>
 
-        {/* ================================= */}
-        {/* 录音弹层 */}
-        {/* ================================= */}
+      {/* ================================= */}
+      {/* 录音面板：模态，遮罩原地淡入并挡住背后的点击，只有面板滑动 */}
+      {/* ================================= */}
 
-        <RecordingSheet
-          visible={sheetVisible}
+      {sheetVisible && (
+        <Animated.View
+          entering={FadeIn.duration(250)}
+          exiting={FadeOut.duration(200)}
+          style={[StyleSheet.absoluteFill, styles.scrim]}
+        />
+      )}
+      {sheetVisible && (
+        <RecordingPanel
           isRecording={isRecording}
+          isPreparing={recordingPhase === 'preparing'}
           isStopping={recordingPhase === 'stopping'}
           seconds={seconds}
           waveHeights={animateWaveform ? waveHeights : REST_WAVE}
           onStop={stopRecording}
         />
-
-      </View>
-    </SafeAreaView>
+      )}
+    </View>
   );
 }
 
@@ -878,7 +924,7 @@ const styles = StyleSheet.create({
   metaText: { ...Typography.footnote, color: Palette.mutedForeground },
   metaDuration: { ...Typography.footnoteEmphasized, color: Palette.foreground },
   moreButton: { height: 44, width: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
-  moreButtonPressed: { backgroundColor: Palette.muted },
+  moreButtonPressed: { backgroundColor: Palette.fill },
   playbackRow: {
     marginTop: 12,
     flexDirection: 'row',
@@ -892,7 +938,19 @@ const styles = StyleSheet.create({
   cardWaveform: { flex: 1, overflow: 'hidden' },
   pressedFade: { opacity: DIMMED_OPACITY },
 
-  sheetContent: { gap: 12, paddingTop: 12, paddingBottom: 4 },
+  // 比可关闭弹层的遮罩浅，录音时仍能看清背后的列表。
+  scrim: { backgroundColor: 'rgba(17,17,17,0.2)' },
+  panelDock: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  panel: {
+    width: '100%',
+    maxWidth: 540,
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    borderRadius: 0,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+  },
   elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: Palette.foreground, textAlign: 'center' },
   sheetWaveform: {
     height: 64,
@@ -906,8 +964,6 @@ const styles = StyleSheet.create({
   },
   sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: Palette.accent },
   sheetWaveBarIdle: { backgroundColor: Palette.accentMuted },
-  stopButton: { flexShrink: 0 },
-
   header: {
     minHeight: 64,
     flexDirection: 'row',
@@ -918,22 +974,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   toolbar: { columnGap: 8 },
-  toolbarButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
+  toolbarButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   toolbarButtonPressed: { backgroundColor: 'rgba(23, 23, 23, 0.1)' },
-  body: { flex: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+  body: { flex: 1, paddingHorizontal: 20, paddingBottom: 8 },
+  noteHeading: { gap: 6, paddingTop: 4, paddingBottom: 20 },
+  noteTitle: { ...Typography.largeTitle, color: Palette.foreground },
+  noteDate: { ...Typography.footnote, color: Palette.mutedForeground },
   listContent: { flexGrow: 1 },
   listStatus: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
   loadingText: { ...Typography.body, color: Palette.mutedForeground },
   errorText: { ...Typography.body, textAlign: 'center', color: Palette.destructive },
-  listHeader: {
-    marginBottom: 16,
-    minHeight: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  countText: { ...Typography.caption1, color: Palette.mutedForeground },
   cardList: { gap: 12 },
   controls: {
     position: 'absolute',

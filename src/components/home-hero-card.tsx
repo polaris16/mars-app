@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.95)',
-    backgroundImage: `linear-gradient(180deg, ${Palette.accent}00 38%, ${Palette.accent}0F 100%)`,
+    backgroundImage: `linear-gradient(160deg, ${Palette.accentSubtle} 0%, ${Palette.accent}00 70%)`,
   },
   title: { ...Typography.title1, color: Palette.foreground },
   description: { ...Typography.subhead, color: Palette.mutedForeground, marginTop: 9 },

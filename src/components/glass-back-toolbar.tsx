@@ -6,13 +6,14 @@ import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
 type GlassBackToolbarProps = {
-  title: string;
+  /** Omit when the page shows its own large title below the navigation bar. */
+  title?: string;
   onBack: () => void;
 };
 
 export function GlassBackToolbar({ title, onBack }: GlassBackToolbarProps) {
   return (
-    <GlassToolbar accessibilityLabel={`${title}页导航`} style={styles.toolbar}>
+    <GlassToolbar accessibilityLabel={title ? `${title}页导航` : '页面导航'} style={styles.toolbar}>
       <Pressable
         onPress={onBack}
         accessibilityRole="button"
@@ -21,9 +22,11 @@ export function GlassBackToolbar({ title, onBack }: GlassBackToolbarProps) {
       >
         <Ionicons name="chevron-back" size={23} color={Palette.foreground} />
       </Pressable>
-      <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>
-        {title}
-      </Text>
+      {title ? (
+        <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>
+          {title}
+        </Text>
+      ) : null}
     </GlassToolbar>
   );
 }

@@ -1,21 +1,21 @@
+import { ContentPressable } from '@/components/content-surface';
+import { DarkButton } from '@/components/dark-button';
+import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { HomeHeroCard } from '@/components/home-hero-card';
+import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
 import { Palette } from '@/constants/colors';
+import { familyPrompts, type FamilyPrompt } from '@/constants/home-family-prompts';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { createRecordingSession } from '@/services/recordingService';
+import { getRecommendedTopics } from '@/services/topicService';
+import type { TopicItem } from '@/types/topic';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GlassPressable, GlassScreen } from '@/components/glass-surface';
-import { ContentPressable } from '@/components/content-surface';
-import { DarkButton } from '@/components/dark-button';
-import { HomeHeroCard } from '@/components/home-hero-card';
-import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
-import { familyPrompts, type FamilyPrompt } from '@/constants/home-family-prompts';
-import { getRecommendedTopics } from '@/services/topicService';
-import { createRecordingSession } from '@/services/recordingService';
-import type { TopicItem } from '@/types/topic';
 
 export type { TopicItem };
 
@@ -280,7 +280,7 @@ export default function HomeScreen() {
             </GlassPressable>
           </View>
 
-          <HomeHeroCard onRecord={() => void openRecorder('自由畅聊 / 即兴倾诉')} />
+          <HomeHeroCard onRecord={() => void openRecorder('记录美好')} />
 
           <View style={styles.sectionHeader}>
             <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
@@ -295,7 +295,7 @@ export default function HomeScreen() {
                     surfaceStyle={[styles.filter, selected && styles.selectedFilter]}
                   >
                     <Text dynamicTypeRamp="footnote" style={[styles.filterLabel, selected && styles.selectedFilterLabel]}>
-                      {`${label} (${recommendations[id].length})`}
+                      {label}
                     </Text>
                   </ContentPressable>
                 );

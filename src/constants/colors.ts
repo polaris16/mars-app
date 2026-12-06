@@ -23,6 +23,8 @@ export const Palette = {
   success: '#18794E',
   selection: '#005CB8',
   selectionSurface: '#E6F1FF',
+  warm: '#A4410F',
+  warmSurface: '#FFF0E5',
   /** Below 4.5:1 on white: icons, tints and decoration only; text uses `selection`. */
   accent: ACCENT,
   accentMuted: `${ACCENT}52`,

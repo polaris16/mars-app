@@ -1,14 +1,13 @@
 import { Typography } from '@/constants/typography';
 import { ContentSurface } from '@/components/content-surface';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { DarkButton } from '@/components/dark-button';
+import { Palette } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
 import {
@@ -17,13 +16,11 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   completeAndAttachRecordingAssets,
   deleteRecordingAttachment,
@@ -116,11 +113,8 @@ function createClientFileId(): string {
   });
 }
 
-export default function AudioPublishPage() {
-  const router = useRouter();
-  const params = useLocalSearchParams<{ sessionId?: string | string[] }>();
-  const sessionIdParam = Array.isArray(params.sessionId) ? params.sessionId[0] : params.sessionId;
-  const sessionId = sessionIdParam && /^\d+$/.test(sessionIdParam) ? sessionIdParam : null;
+/** Photos, videos and files attached to a recording session, shown on the recorder's 图片 page. */
+export function RecordingAttachments({ sessionId }: { sessionId: string | null }) {
   const { width, fontScale } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(() => Math.min(Math.max(width - 40, 0), 640));
   const columns = fontScale >= 2 || gridWidth < 300 ? 1 : fontScale >= 1.5 ? 2 : 3;
@@ -129,14 +123,17 @@ export default function AudioPublishPage() {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [attachments, setAttachments] = useState<RecordingAttachment[]>([]);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<number[]>([]);
-  const [loadingAttachments, setLoadingAttachments] = useState(false);
+  const [loadingAttachments, setLoadingAttachments] = useState(Boolean(sessionId));
   const [saving, setSaving] = useState(false);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [playingVideo, setPlayingVideo] = useState<RecordingAttachment | null>(null);
-  const photos = useMemo(() => media.filter(item => item.mediaType === 'image').length, [media]);
-  const videos = useMemo(() => media.filter(item => item.mediaType === 'video').length, [media]);
-  const audios = media.length - photos - videos;
   const visibleAttachments = attachments.filter(item => !removedAttachmentIds.includes(item.id));
+  const hasChanges = media.length > 0 || removedAttachmentIds.length > 0;
+  // 已上传的素材直接显示在网格里，这里只说明还没上传的改动。
+  const pendingSummary = [
+    media.length > 0 ? `待上传 ${media.length} 项` : null,
+    removedAttachmentIds.length > 0 ? `待删除 ${removedAttachmentIds.length} 项` : null,
+  ].filter(Boolean).join(' · ');
 
   useEffect(() => {
     if (!sessionId) return;
@@ -208,7 +205,7 @@ export default function AudioPublishPage() {
 
   const saveAttachments = async () => {
     if (!sessionId) {
-      Alert.alert('无法上传', '缺少录音会话 ID。请从录音会话进入附件页面后重试。');
+      Alert.alert('无法上传', '这段录音没有关联录音会话，暂时不能上传附件。');
       return;
     }
     if (saving) return;
@@ -285,110 +282,110 @@ export default function AudioPublishPage() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <StatusBar barStyle="dark-content" />
+    <View style={styles.fill}>
+      <ScrollView
+        onLayout={event => setGridWidth(event.nativeEvent.layout.width)}
+        style={styles.fill}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {hasChanges && (
+          <View style={styles.summary}>
+            <Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>{pendingSummary}</Text>
+          </View>
+        )}
 
-      <View style={styles.header}>
-        <GlassBackToolbar title="素材" onBack={() => router.back()} />
-        <Pressable onPress={saveAttachments} disabled={saving || loadingAttachments} accessibilityRole="button" style={({ pressed }) => [styles.uploadButton, (pressed || saving || loadingAttachments) && styles.pressedDim]}>
-          {saving ? <ActivityIndicator color={Palette.primary} /> : <Text dynamicTypeRamp="headline" style={styles.uploadLabel}>上传</Text>}
-        </Pressable>
-      </View>
+        {loadingAttachments && <View style={styles.loading}><ActivityIndicator color={Palette.mutedForeground} /></View>}
 
-      <View style={styles.body}>
-        <ScrollView
-          onLayout={event => setGridWidth(event.nativeEvent.layout.width)}
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {(media.length > 0 || attachments.length > 0) && (
-            <View style={styles.summary}>
-              <Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>{photos} 照片 · {videos} 视频 · {audios} 音频 · 已上传 {attachments.length - removedAttachmentIds.length}</Text>
-            </View>
-          )}
-
-          {loadingAttachments && <View style={styles.loading}><ActivityIndicator color={Palette.mutedForeground} /></View>}
-
-          {media.length === 0 && visibleAttachments.length === 0 ? (
-            <ContentSurface style={styles.emptyCard}>
-              <Pressable
-                onPress={addMedia}
-                accessibilityRole="button"
-                accessibilityLabel="添加照片或视频"
-                style={({ pressed }) => [styles.emptyAddMedia, pressed && styles.pressedDim]}
-              >
-                <View style={styles.emptyIcon}>
-                  <Ionicons name="images-outline" size={27} color={Palette.foreground} />
-                  <View style={styles.emptyIconBadge}><Ionicons name="add" size={14} color={Palette.primaryForeground} /></View>
-                </View>
-                <Text dynamicTypeRamp="headline" style={styles.emptyTitle}>点击添加照片或视频</Text>
-              </Pressable>
-              <View style={styles.emptyHint}>
-                <Ionicons name="shield-checkmark-outline" size={15} color={Palette.placeholder} />
-                <Text dynamicTypeRamp="footnote" style={styles.emptyHintLabel}>最多可添加 9 项 · 支持图片、视频和音频</Text>
+        {media.length === 0 && visibleAttachments.length === 0 ? (
+          <ContentSurface style={styles.emptyCard}>
+            <Pressable
+              onPress={addMedia}
+              accessibilityRole="button"
+              accessibilityLabel="添加照片或视频"
+              style={({ pressed }) => [styles.emptyAddMedia, pressed && styles.pressedDim]}
+            >
+              <View style={styles.emptyIcon}>
+                <Ionicons name="images-outline" size={27} color={Palette.foreground} />
+                <View style={styles.emptyIconBadge}><Ionicons name="add" size={14} color={Palette.primaryForeground} /></View>
               </View>
-              <Pressable onPress={addFiles} accessibilityRole="button" style={({ pressed }) => [styles.emptyFileButton, pressed && styles.pressedDim]}><Ionicons name="document-attach-outline" size={18} color={Palette.foreground} /><Text dynamicTypeRamp="footnote" style={styles.emptyFileLabel}>从文件中选择</Text></Pressable>
-            </ContentSurface>
-          ) : (
-            <View style={styles.grid}>
-              {visibleAttachments.map(item => (
-                <UploadedAttachmentTile
-                  key={`attachment-${item.id}`}
-                  attachment={item}
-                  width={tileWidth}
-                  selected={selectedMediaId === `attachment-${item.id}`}
-                  onSelect={() => setSelectedMediaId(current => current === `attachment-${item.id}` ? null : `attachment-${item.id}`)}
-                  onPlayVideo={() => setPlayingVideo(item)}
-                  onRemove={() => {
-                    setRemovedAttachmentIds(current => [...current, item.id]);
-                    setSelectedMediaId(null);
-                  }}
-                />
-              ))}
-              {media.map(item => (
-                <View key={item.localId} style={[styles.tile, { width: tileWidth }]}>
-                  <Pressable
-                    onPress={() => setSelectedMediaId(current => current === item.localId ? null : item.localId)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${item.mediaType === 'video' ? '视频' : item.mediaType === 'audio' ? '音频' : '照片'}：${item.fileName ?? '未命名'}`}
-                    accessibilityHint="点击显示或隐藏删除按钮"
-                    accessibilityState={{ selected: selectedMediaId === item.localId }}
-                    style={({ pressed }) => [styles.fill, pressed && styles.pressedDim]}
-                  >
-                    {item.mediaType === 'image' ? <Image source={{ uri: item.uri }} style={styles.fullSize} contentFit="cover" /> : <View style={styles.tileIcon}><Ionicons name={item.mediaType === 'video' ? 'videocam-outline' : 'musical-notes-outline'} size={38} color={Palette.subtleForeground} /></View>}
-                    {(item.mediaType === 'video' || item.mediaType === 'audio') && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playBadge}><Ionicons name={item.mediaType === 'video' ? 'play' : 'musical-notes'} size={18} color={Palette.primaryForeground} /></View></View>}
-                    <View pointerEvents="none" style={styles.filenameBar}><Text dynamicTypeRamp="caption1" style={styles.filenameLabel} numberOfLines={1}>{item.fileName ?? '附件'}</Text></View>
-                  </Pressable>
-                  {selectedMediaId === item.localId && (
-                    <Pressable
-                      onPress={() => {
-                        setMedia(current => current.filter(entry => entry.localId !== item.localId));
-                        setSelectedMediaId(null);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`删除附件：${item.fileName ?? '未命名'}`}
-                      style={({ pressed }) => [styles.removeButton, pressed && styles.pressedDim]}
-                    >
-                      <View style={styles.removeBadge}>
-                        <Ionicons name="trash-outline" size={17} color={Palette.primaryForeground} />
-                      </View>
-                    </Pressable>
-                  )}
-                </View>
-              ))}
-              {media.length + visibleAttachments.length < 9 && <View style={[styles.addTile, { width: tileWidth }]}><Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="添加照片或视频" style={({ pressed }) => [styles.addMediaButton, pressed && styles.pressedDim]}><View style={[styles.addIcon, { width: addIconSize, height: addIconSize, borderRadius: addIconSize / 2 }]}><Ionicons name="add" size={21 * Math.max(1, fontScale)} color={Palette.subtleForeground} /></View><Text dynamicTypeRamp="caption1" style={styles.addMediaLabel}>添加照片/视频</Text></Pressable><Pressable onPress={addFiles} accessibilityRole="button" accessibilityLabel="从文件中选择附件" style={({ pressed }) => [styles.addFileButton, pressed && styles.pressedDim]}><Ionicons name="document-attach-outline" size={16} color={Palette.subtleForeground} /><Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>文件</Text></Pressable></View>}
+              <Text dynamicTypeRamp="headline" style={styles.emptyTitle}>点击添加照片或视频</Text>
+            </Pressable>
+            <View style={styles.emptyHint}>
+              <Ionicons name="shield-checkmark-outline" size={15} color={Palette.placeholder} />
+              <Text dynamicTypeRamp="footnote" style={styles.emptyHintLabel}>最多可添加 9 项 · 支持图片、视频和音频</Text>
             </View>
-          )}
-        </ScrollView>
-      </View>
+            <Pressable onPress={addFiles} accessibilityRole="button" style={({ pressed }) => [styles.emptyFileButton, pressed && styles.pressedDim]}><Ionicons name="document-attach-outline" size={18} color={Palette.foreground} /><Text dynamicTypeRamp="footnote" style={styles.emptyFileLabel}>从文件中选择</Text></Pressable>
+          </ContentSurface>
+        ) : (
+          <View style={styles.grid}>
+            {visibleAttachments.map(item => (
+              <UploadedAttachmentTile
+                key={`attachment-${item.id}`}
+                attachment={item}
+                width={tileWidth}
+                selected={selectedMediaId === `attachment-${item.id}`}
+                onSelect={() => setSelectedMediaId(current => current === `attachment-${item.id}` ? null : `attachment-${item.id}`)}
+                onPlayVideo={() => setPlayingVideo(item)}
+                onRemove={() => {
+                  setRemovedAttachmentIds(current => [...current, item.id]);
+                  setSelectedMediaId(null);
+                }}
+              />
+            ))}
+            {media.map(item => (
+              <View key={item.localId} style={[styles.tile, { width: tileWidth }]}>
+                <Pressable
+                  onPress={() => setSelectedMediaId(current => current === item.localId ? null : item.localId)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.mediaType === 'video' ? '视频' : item.mediaType === 'audio' ? '音频' : '照片'}：${item.fileName ?? '未命名'}`}
+                  accessibilityHint="点击显示或隐藏删除按钮"
+                  accessibilityState={{ selected: selectedMediaId === item.localId }}
+                  style={({ pressed }) => [styles.fill, pressed && styles.pressedDim]}
+                >
+                  {item.mediaType === 'image' ? <Image source={{ uri: item.uri }} style={styles.fullSize} contentFit="cover" /> : <View style={styles.tileIcon}><Ionicons name={item.mediaType === 'video' ? 'videocam-outline' : 'musical-notes-outline'} size={38} color={Palette.subtleForeground} /></View>}
+                  {(item.mediaType === 'video' || item.mediaType === 'audio') && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playBadge}><Ionicons name={item.mediaType === 'video' ? 'play' : 'musical-notes'} size={18} color={Palette.primaryForeground} /></View></View>}
+                  <View pointerEvents="none" style={styles.filenameBar}><Text dynamicTypeRamp="caption1" style={styles.filenameLabel} numberOfLines={1}>{item.fileName ?? '附件'}</Text></View>
+                </Pressable>
+                {selectedMediaId === item.localId && (
+                  <Pressable
+                    onPress={() => {
+                      setMedia(current => current.filter(entry => entry.localId !== item.localId));
+                      setSelectedMediaId(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`删除附件：${item.fileName ?? '未命名'}`}
+                    style={({ pressed }) => [styles.removeButton, pressed && styles.pressedDim]}
+                  >
+                    <View style={styles.removeBadge}>
+                      <Ionicons name="trash-outline" size={17} color={Palette.primaryForeground} />
+                    </View>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+            {media.length + visibleAttachments.length < 9 && <View style={[styles.addTile, { width: tileWidth }]}><Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="添加照片或视频" style={({ pressed }) => [styles.addMediaButton, pressed && styles.pressedDim]}><View style={[styles.addIcon, { width: addIconSize, height: addIconSize, borderRadius: addIconSize / 2 }]}><Ionicons name="add" size={21 * Math.max(1, fontScale)} color={Palette.subtleForeground} /></View><Text dynamicTypeRamp="caption1" style={styles.addMediaLabel}>添加照片/视频</Text></Pressable><Pressable onPress={addFiles} accessibilityRole="button" accessibilityLabel="从文件中选择附件" style={({ pressed }) => [styles.addFileButton, pressed && styles.pressedDim]}><Ionicons name="document-attach-outline" size={16} color={Palette.subtleForeground} /><Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>文件</Text></Pressable></View>}
+          </View>
+        )}
+      </ScrollView>
+
+      {hasChanges && (
+        <DarkButton
+          size="large"
+          label={saving ? '正在上传…' : '上传'}
+          disabled={saving || loadingAttachments}
+          onPress={saveAttachments}
+          style={styles.uploadButton}
+        />
+      )}
+
       <Modal visible={Boolean(playingVideo)} transparent animationType="fade" onRequestClose={() => setPlayingVideo(null)}>
         <View style={styles.videoModal}>
           <Pressable onPress={() => setPlayingVideo(null)} accessibilityRole="button" accessibilityLabel="关闭视频" style={({ pressed }) => [styles.videoClose, pressed && styles.pressedDim]}><Ionicons name="close" size={28} color={Palette.primaryForeground} /></Pressable>
           {playingVideo?.asset?.download_url && <AttachmentVideoPlayer key={playingVideo.id} uri={playingVideo.asset.download_url} />}
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -398,16 +395,11 @@ function AttachmentVideoPlayer({ uri }: { uri: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
   fill: { flex: 1 },
   fullSize: { width: '100%', height: '100%' },
   pressedDim: { opacity: DIMMED_OPACITY },
-  header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
-  uploadButton: { marginLeft: 'auto', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
-  uploadLabel: { ...Typography.headline, color: Palette.foreground },
-  body: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 12 },
-  scroll: { flex: 1, width: '100%' },
   scrollContent: { flexGrow: 1, paddingTop: 8, paddingBottom: 20 },
+  uploadButton: { flexShrink: 0, marginTop: 8 },
   summary: { marginBottom: 16, alignItems: 'flex-end' },
   mutedCaption: { ...Typography.caption1, color: Palette.mutedForeground },
   loading: { alignItems: 'center', paddingVertical: 16 },

@@ -31,7 +31,7 @@ export function FamilyTopicCard({ prompt, stacked, onRecord }: { prompt: FamilyP
       />
       <View style={styles.cardContent}>
         <View style={styles.metadata}>
-          <Text dynamicTypeRamp="caption1" style={styles.tag}>家人点题</Text>
+          <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.familyTag]}>家人点题</Text>
           <Text dynamicTypeRamp="caption1" style={styles.caption}>{prompt.author}</Text>
         </View>
         <Text dynamicTypeRamp="headline" style={styles.title}>{prompt.title}</Text>
@@ -57,7 +57,7 @@ export function InspirationTopicCard({ topic, stacked, opening, onRecord }: { to
       <View style={styles.cardContent}>
         <View style={styles.metadata}>
           <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
-          <Text dynamicTypeRamp="caption1" style={styles.tag}>灵感</Text>
+          <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.inspirationTag]}>灵感</Text>
         </View>
         {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
         <Text dynamicTypeRamp="caption1" style={styles.caption}>{participants}</Text>
@@ -76,7 +76,9 @@ const styles = StyleSheet.create({
   widePhoto: { width: '100%', height: 144 },
   cardContent: { flex: 1, minWidth: 0, gap: 5 },
   metadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  tag: { ...Typography.caption1Emphasized, color: Palette.mutedForeground, backgroundColor: Palette.muted, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, flexShrink: 1 },
+  tag: { ...Typography.caption1Emphasized, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, flexShrink: 1, overflow: 'hidden' },
+  familyTag: { color: Palette.warm, backgroundColor: Palette.warmSurface },
+  inspirationTag: { color: Palette.selection, backgroundColor: Palette.selectionSurface },
   title: { ...Typography.headline, color: Palette.foreground, flexShrink: 1 },
   description: { ...Typography.subhead, color: Palette.mutedForeground },
   caption: { ...Typography.caption1, color: Palette.mutedForeground, flexShrink: 1 },
