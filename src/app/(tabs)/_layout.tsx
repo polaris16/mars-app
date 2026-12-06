@@ -1,12 +1,12 @@
 
+import { GlassSurface } from '@/components/glass-surface';
+import IOSTabs from '@/components/ios-tabs';
+import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { Typography } from '@/constants/typography';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GlassSurface } from '@/components/glass-surface';
-import IOSTabs from '@/components/ios-tabs';
-import { Typography } from '@/constants/typography';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
 
 const INACTIVE_COLOR = Palette.mutedForeground;
 
@@ -27,7 +27,7 @@ function GlassTabs() {
 
         tabBarActiveTintColor: Palette.accent,
         tabBarInactiveTintColor: INACTIVE_COLOR,
-        tabBarActiveBackgroundColor: 'rgba(245,245,245,0.9)',
+        tabBarActiveBackgroundColor: 'rgba(128,128,128,0.2)',
         tabBarHideOnKeyboard: true,
         tabBarBackground: () => <GlassSurface style={styles.tabBarBackground} />,
 
@@ -37,9 +37,11 @@ function GlassTabs() {
           left: 20,
           right: 20,
           height: 68,
-          borderRadius: 30,
-          paddingTop: 8,
-          paddingBottom: 8,
+          borderRadius: 25,
+          paddingTop: 4,
+          paddingBottom: 4,
+          paddingLeft: 4,
+          paddingRight: 4,
           backgroundColor: 'transparent',
           borderTopWidth: 0,
           elevation: 0,
@@ -52,10 +54,8 @@ function GlassTabs() {
         },
 
         tabBarItemStyle: {
-          paddingVertical: 0,
-          borderRadius: 24,
-          marginHorizontal: 4,
-          marginVertical: 3,
+            borderRadius: 25,
+            overflow: 'hidden',
         },
       }}
     >
