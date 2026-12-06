@@ -36,12 +36,14 @@ function GlassTabs() {
           bottom: Math.max(insets.bottom, 12),
           left: 20,
           right: 20,
-          height: 68,
+          height: 58,
           borderRadius: 25,
           paddingTop: 4,
           paddingBottom: 4,
           paddingLeft: 4,
           paddingRight: 4,
+          marginLeft: 12,
+          marginRight: 12,
           backgroundColor: 'transparent',
           borderTopWidth: 0,
           elevation: 0,
@@ -50,7 +52,7 @@ function GlassTabs() {
 
         tabBarLabelStyle: {
           ...Typography.caption2,
-          marginTop: 2,
+          marginTop: 0,
         },
 
         tabBarItemStyle: {
