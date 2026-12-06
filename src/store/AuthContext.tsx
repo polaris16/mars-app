@@ -70,6 +70,7 @@ function normalizeUser(user?: Partial<User> | null): User | null {
     avatar: user.avatar ?? '',
     gender: user.gender,
     birthday: user.birthday,
+    identity: user.identity,
     interests: user.interests ?? [],
     profileCompleted: Boolean(user.profileCompleted),
     interestsCompleted: Boolean(user.interestsCompleted),

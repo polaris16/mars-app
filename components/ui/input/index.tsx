@@ -104,6 +104,8 @@ const InputField = React.forwardRef<
   return (
     <UIInput.Input
       ref={ref}
+      // gluestack defaults aria-label to "Input Field", and React Native reads aria-label before accessibilityLabel.
+      aria-label={props['aria-label'] ?? props.accessibilityLabel}
       {...props}
       style={[Typography.body, style]}
       className={inputFieldStyle({

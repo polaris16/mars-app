@@ -4,6 +4,8 @@ export interface UserRole {
   description?: string;
 }
 
+export type RegistrationIdentity = 'senior' | 'junior' | 'enterprise';
+
 /** User shape used by the app after mapping the API response. */
 export interface User {
   id: string;
@@ -11,6 +13,8 @@ export interface User {
   avatar?: string;
   gender?: 'male' | 'female';
   birthday?: string;
+  /** Kept on the device only: the profile API has no field for it yet. */
+  identity?: RegistrationIdentity;
   profileCompleted: boolean;
   interestsCompleted: boolean;
   interests?: string[];

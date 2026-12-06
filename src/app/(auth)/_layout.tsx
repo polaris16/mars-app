@@ -13,6 +13,7 @@ export default function AuthLayout() {
         animation: 'slide_from_right',
       }}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="identity" />
         <Stack.Screen name="basic-info" />
         <Stack.Screen name="interests" />
         <Stack.Screen name="role-select" />

@@ -29,7 +29,7 @@ export default function Index() {
     }
 
     if (!user.profileCompleted) {
-      router.replace('/(auth)/basic-info');
+      router.replace(user.identity ? '/(auth)/basic-info' : '/(auth)/identity');
       return;
     }
 

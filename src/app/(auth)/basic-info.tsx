@@ -36,6 +36,14 @@ type Gender = 'male' | 'female';
 const MAX_NICKNAME_LENGTH = 20;
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
 
+// The picker already limits the range; this guards a birthday prefilled from the profile.
+function getBirthdayError(date: Date) {
+  if (Number.isNaN(date.getTime())) return '请选择出生日期';
+  if (date.getFullYear() < MIN_BIRTHDAY_YEAR) return `出生日期不能早于${MIN_BIRTHDAY_YEAR}年`;
+  if (date.getTime() > Date.now()) return '出生日期不能晚于今天';
+  return undefined;
+}
+
 export default function BasicInfoScreen() {
   const inputHeight = useInputHeight();
   const { user, completeBasicInfo } = useAuth();
@@ -52,11 +60,12 @@ export default function BasicInfoScreen() {
 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{
-    nickname?: string;
-    gender?: string;
-    birthday?: string;
-  }>({});
+  const [nicknameTouched, setNicknameTouched] = useState(false);
+
+  const trimmedNickname = nickname.trim();
+  const nicknameError = nicknameTouched && !trimmedNickname ? '请输入姓名或昵称' : undefined;
+  const birthdayError = birthday ? getBirthdayError(birthday) : undefined;
+  const formValid = trimmedNickname.length > 0 && gender !== undefined && birthday !== undefined && !birthdayError;
 
   // 选择头像
   async function handleChooseAvatar() {
@@ -98,72 +107,27 @@ export default function BasicInfoScreen() {
   function handleDateConfirm(selectedDate: Date) {
     setBirthday(selectedDate);
     setShowDatePicker(false);
-    setErrors(prev => ({
-      ...prev,
-      birthday: undefined,
-    }));
-  }
-
-  // 性别选择
-  function handleSelectGender(value: Gender) {
-    setGender(value);
-
-    setErrors(prev => ({
-      ...prev,
-      gender: undefined,
-    }));
-  }
-
-  // 表单验证
-  function validateForm() {
-    const nextErrors: typeof errors = {};
-
-    if (!nickname.trim()) {
-      nextErrors.nickname = '请输入姓名或昵称';
-    } else if (nickname.trim().length > MAX_NICKNAME_LENGTH) {
-      nextErrors.nickname = '昵称最多20个字符';
-    }
-
-    if (gender !== 'male' && gender !== 'female') {
-      nextErrors.gender = '请选择性别';
-    }
-
-    if (!birthday || Number.isNaN(birthday.getTime())) {
-      nextErrors.birthday = '请选择出生日期';
-    } else if (birthday.getFullYear() < MIN_BIRTHDAY_YEAR) {
-      nextErrors.birthday = `出生日期不能早于${MIN_BIRTHDAY_YEAR}年`;
-    } else if (birthday.getTime() > Date.now()) {
-      nextErrors.birthday = '出生日期不能晚于今天';
-    }
-
-    setErrors(nextErrors);
-
-    return Object.keys(nextErrors).length === 0;
   }
 
   // 提交资料
   async function handleNextStep() {
-    if (submitting) return;
+    if (submitting || !formValid || !birthday) return;
     Keyboard.dismiss();
-
-    if (!validateForm()) {
-      return;
-    }
 
     try {
       setSubmitting(true);
 
       await updateMyProfile({
-        display_name: nickname.trim(),
+        display_name: trimmedNickname,
         sex: gender === 'male' ? 1 : 2,
-        birth_date: formatDate(birthday!),
+        birth_date: formatDate(birthday),
       });
 
       completeBasicInfo({
-        nickname: nickname.trim(),
+        nickname: trimmedNickname,
         avatar,
         gender,
-        birthday: birthday ? formatDate(birthday) : undefined,
+        birthday: formatDate(birthday),
       });
 
       router.replace('/(auth)/interests');
@@ -247,28 +211,20 @@ export default function BasicInfoScreen() {
                     </Text>
                   </View>
 
-                  <TextInput style={[styles.textField, errors.nickname && styles.fieldError, { minHeight: inputHeight }]}
+                  <TextInput style={[styles.textField, nicknameError && styles.fieldError, { minHeight: inputHeight }]}
                     accessibilityLabel="姓名或昵称，必填"
                     value={nickname}
-                    onChangeText={value => {
-                      setNickname(
-                        value.slice(0, MAX_NICKNAME_LENGTH)
-                      );
-
-                      setErrors(prev => ({
-                        ...prev,
-                        nickname: undefined,
-                      }));
-                    }}
+                    onChangeText={value => setNickname(value.slice(0, MAX_NICKNAME_LENGTH))}
+                    onBlur={() => setNicknameTouched(true)}
                     placeholder="请输入你的名字或好记的昵称"
                     placeholderTextColor={Palette.placeholder}
                     maxLength={MAX_NICKNAME_LENGTH}
                     returnKeyType="done"
                   />
 
-                  {errors.nickname && (
-                    <Text dynamicTypeRamp="footnote" style={styles.error}>
-                      {errors.nickname}
+                  {nicknameError && (
+                    <Text dynamicTypeRamp="footnote" style={styles.error} accessibilityLiveRegion="polite">
+                      {nicknameError}
                     </Text>
                   )}
                 </View>
@@ -292,7 +248,7 @@ export default function BasicInfoScreen() {
                           key={item.value}
                           accessibilityRole="radio"
                           accessibilityState={{ checked: selected }}
-                          onPress={() => handleSelectGender(item.value)}
+                          onPress={() => setGender(item.value)}
                           style={({ pressed }) => [styles.genderOption, selected && styles.genderOptionSelected, pressed && styles.pressed]}
                         >
                           <Text dynamicTypeRamp="title3"
@@ -310,12 +266,6 @@ export default function BasicInfoScreen() {
                       );
                     })}
                   </View>
-
-                  {errors.gender && (
-                    <Text dynamicTypeRamp="footnote" style={styles.error} accessibilityLiveRegion="polite">
-                      {errors.gender}
-                    </Text>
-                  )}
                 </View>
 
                 {/* 出生日期 */}
@@ -329,7 +279,7 @@ export default function BasicInfoScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={birthday ? `出生日期：${formatDate(birthday)}` : '选择出生日期'}
                     onPress={() => { Keyboard.dismiss(); setShowDatePicker(true); }}
-                    style={({ pressed }) => [styles.dateField, errors.birthday && styles.fieldError, { minHeight: inputHeight }, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.dateField, birthdayError && styles.fieldError, { minHeight: inputHeight }, pressed && styles.pressed]}
                   >
                     <Text dynamicTypeRamp="body"
                       style={[styles.dateValue, !birthday && styles.datePlaceholder]}
@@ -342,9 +292,9 @@ export default function BasicInfoScreen() {
                     <Ionicons name="calendar-outline" size={16} color={Palette.mutedForeground} />
                   </Pressable>
 
-                  {errors.birthday && (
+                  {birthdayError && (
                     <Text dynamicTypeRamp="footnote" style={styles.error} accessibilityLiveRegion="polite">
-                      {errors.birthday}
+                      {birthdayError}
                     </Text>
                   )}
 
@@ -356,9 +306,9 @@ export default function BasicInfoScreen() {
             <OnboardingActionBar>
               <DarkButton
                 size="large"
-                label={submitting ? '保存中...' : '下一步 →'}
+                label="下一步"
                 onPress={handleNextStep}
-                disabled={submitting}
+                disabled={submitting || !formValid}
               />
             </OnboardingActionBar>
           </View>

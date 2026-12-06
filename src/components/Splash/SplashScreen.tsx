@@ -66,7 +66,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
                 <Image
                   source={require('@/assets/images/splash-logo.png')}
                   style={styles.logo}
-                  contentFit="contain"
+                  contentFit="cover"
                   accessible={false}
                 />
               </View>
@@ -75,8 +75,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
 
             <View style={styles.copyGroup}>
               <Text dynamicTypeRamp="title3" style={styles.subtitle}>此刻，即美好</Text>
-              <Text dynamicTypeRamp="subheadline" style={styles.description}>M · 陪伴 · 温暖 · 喜悦
-              </Text>
+              <Text dynamicTypeRamp="subheadline" style={styles.description}>M · 陪伴 · 温暖 · 喜悦</Text>
             </View>
           </Animated.View>
         </ScrollView>
@@ -97,10 +96,11 @@ const styles = StyleSheet.create({
     paddingBottom: 52,
   },
   brandGroup: { width: '100%', alignItems: 'center' },
-  artwork: { width: 200, height: 160, alignItems: 'center', justifyContent: 'center' },
+  // The square PNG has transparent margins; `cover` trims 20pt above and below the mark.
+  artwork: { width: 160, height: 120, alignItems: 'center', justifyContent: 'center' },
   logo: { width: '100%', height: '100%' },
   brandName: { ...Typography.largeTitle, width: '100%', textAlign: 'center', color: Palette.foreground },
-  copyGroup: { width: '100%', alignItems: 'center', gap: 8, marginTop: 24 },
+  copyGroup: { width: '100%', alignItems: 'center', gap: 12, marginTop: 32 },
   subtitle: { ...Typography.title3, fontWeight: '400', width: '100%', textAlign: 'center', color: Palette.subtleForeground },
   description: { ...Typography.subhead, width: '100%', textAlign: 'center', color: Palette.mutedForeground },
 });

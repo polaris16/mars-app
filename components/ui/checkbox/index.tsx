@@ -77,6 +77,8 @@ const Checkbox = React.forwardRef<
   return (
     <UICheckbox
       className={checkboxStyle({ class: className })}
+      // gluestack only reads aria-label, falling back to `value`.
+      aria-label={props['aria-label'] ?? props.accessibilityLabel}
       {...props}
       context={{}}
       ref={ref}

@@ -37,7 +37,6 @@ export const FeatureColors = {
   ratingStar: '#FFC107',
   aiSparkle: '#8A5300',
   availability: { today: '#6EE7B7', tomorrow: '#FCD34D', thisWeek: '#7DD3FC' },
-  brandLogoGradient: ['#FFF5DF', '#F7EAE5', '#EBF2E9'],
   tryOnArtwork: {
     surface: '#F5F1FB',
     glow: '#E9DFF8',

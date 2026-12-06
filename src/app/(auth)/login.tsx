@@ -1,12 +1,13 @@
+import { ContentSurface } from '@/components/content-surface';
+import { GlassScreen } from '@/components/glass-surface';
 import { Palette } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import { GlassScreen } from '@/components/glass-surface';
-import { ContentSurface } from '@/components/content-surface';
-import { useAuth } from '@/store/AuthContext';
-import { loginWithPhoneCode, sendPhoneCode } from '@/services/authService';
-import { router } from 'expo-router';
 import { useInputHeight } from '@/hooks/use-input-height';
+import { loginWithPhoneCode, sendPhoneCode } from '@/services/authService';
+import { useAuth } from '@/store/AuthContext';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
 
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
@@ -15,12 +16,11 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { DarkButton } from '@/components/dark-button';
 import { Checkbox, CheckboxIcon, CheckboxIndicator } from '@/components/ui/checkbox';
 import { CheckIcon } from '@/components/ui/icon';
 import { Input, InputField } from '@/components/ui/input';
 import { Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/modal';
-import { BrandLogo } from '@/components/brand-logo';
-import { DarkButton } from '@/components/dark-button';
 
 const CODE_LENGTH = 6;
 const POLICIES = ['用户协议', '隐私政策', '登录政策'] as const;
@@ -54,6 +54,11 @@ export default function LoginScreen() {
     return () => clearTimeout(timer);
   }, [secondsLeft]);
 
+  // A non-editable field can't take focus, so focus once the field has become editable.
+  useEffect(() => {
+    if (codeRequested) codeInput.current?.focus();
+  }, [codeRequested]);
+
   function validatePhone() {
     if (phoneValid) return true;
     setFeedback({ message: '请输入有效的中国大陆手机号码', field: 'phone', error: true });
@@ -71,7 +76,6 @@ export default function LoginScreen() {
       setCode('');
       setSecondsLeft(response.expires_in);
       setFeedback({ message: response.message });
-      codeInput.current?.focus();
     } catch (error) {
       setFeedback({
         message: error instanceof Error ? error.message : '验证码发送失败，请稍后重试',
@@ -133,7 +137,7 @@ export default function LoginScreen() {
         roles: [],
       });
 
-      router.replace(response.onboarding_completed ? '/(tabs)' : '/(auth)/basic-info');
+      router.replace(response.onboarding_completed ? '/(tabs)' : '/(auth)/identity');
 
     } catch (error) {
       console.error('登录失败:', error);
@@ -152,6 +156,11 @@ export default function LoginScreen() {
       title: '登录帮助',
       message: '请确认手机号码填写正确后获取短信验证码。如未收到，请检查短信拦截设置，并在倒计时结束后重试。',
     });
+  }
+
+  function changeAgreement(checked: boolean) {
+    setAgreed(checked);
+    if (feedback?.field === 'agreement') setFeedback(undefined);
   }
 
   function changePhone(value: string) {
@@ -183,9 +192,9 @@ export default function LoginScreen() {
               </View>
 
               <View style={styles.brand}>
-                <View style={styles.logo}><BrandLogo /></View>
+                <Image source={require('@/assets/images/splash-logo.png')} style={styles.logo} contentFit="contain" accessible={false} />
                 <Text dynamicTypeRamp="title1" style={styles.title} accessibilityRole="header">美刻</Text>
-                <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>尽享精彩生活</Text>
+                <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>此刻，即美好</Text>
               </View>
 
               <ContentSurface style={styles.form}>
@@ -218,20 +227,17 @@ export default function LoginScreen() {
                 </View>
 
                 <View style={styles.field}>
-                  <View style={styles.codeLabelRow}>
-                    <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>短信验证码</Text>
-                    <Pressable accessibilityRole="button" onPress={showHelp} style={({ pressed }) => [styles.codeHelpButton, pressed && styles.linkPressed]}>
-                      <Text dynamicTypeRamp="footnote" style={styles.codeHelpLabel}>收不到验证码？</Text>
-                    </Pressable>
-                  </View>
+                  <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>短信验证码</Text>
                   <Input style={[styles.codeInput, { height: inputHeight }]} isInvalid={feedback?.field === 'code'}>
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Palette.placeholder} strokeWidth={1.8} accessible={false}>
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Palette.placeholder} strokeWidth={1.8} accessible={false} style={!codeRequested && styles.codeDisabled}>
                       <Path d="M12 3 3.5 6.5V12c0 5 4.5 8 8.5 9 4-1 8.5-4 8.5-9V6.5L12 3Z" strokeLinejoin="round" />
                       <Rect x={8.5} y={10} width={7} height={6} rx={1.5} /><Path d="M10 10V8a2 2 0 0 1 4 0v2" />
                     </Svg>
-                    <InputField style={styles.codeField}
+                    <InputField style={[styles.codeField, !codeRequested && styles.codeDisabled]}
                       ref={(input) => { codeInput.current = input as unknown as TextInputInstance | null; }}
                       accessibilityLabel="短信验证码"
+                      accessibilityState={{ disabled: !codeRequested }}
+                      editable={codeRequested}
                       autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
                       placeholderTextColor={Palette.placeholder}
                       keyboardType="number-pad"
@@ -241,7 +247,7 @@ export default function LoginScreen() {
                         setFeedback(undefined);
                       }}
                       onSubmitEditing={submit}
-                      placeholder="请输入6位验证码"
+                      placeholder={codeRequested ? '请输入6位验证码' : '请先获取验证码'}
                       value={code}
                     />
                     {!stackedCodeButton && codeRequestButton}
@@ -252,7 +258,6 @@ export default function LoginScreen() {
                 <DarkButton
                   size="large"
                   label={submitting ? '登录中...' : '立即登录'}
-                  trailingIcon={submitting ? undefined : 'arrow-forward'}
                   style={styles.submitButton}
                   onPress={submit}
                   disabled={submitting || code.length !== CODE_LENGTH}
@@ -263,22 +268,23 @@ export default function LoginScreen() {
               </ContentSurface>
 
               <View style={styles.agreement}>
-                <View style={styles.agreementRow}>
-                  <Checkbox accessibilityLabel="我已阅读并同意用户协议、隐私政策及登录政策" style={styles.checkbox} isInvalid={feedback?.field === 'agreement'} isChecked={agreed} value="agreement" onChange={(checked) => { setAgreed(checked); if (feedback?.field === 'agreement') setFeedback(undefined); }}>
-                    <CheckboxIndicator style={styles.checkboxIndicator}><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-                  </Checkbox>
-                  <View style={styles.agreementText}>
+                <Checkbox accessibilityLabel="我已阅读并同意用户协议、隐私政策及登录政策" style={styles.checkbox} isInvalid={feedback?.field === 'agreement'} isChecked={agreed} value="agreement" onChange={changeAgreement}>
+                  <CheckboxIndicator style={styles.checkboxIndicator}><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+                </Checkbox>
+                <View style={styles.agreementText}>
+                  {/* Tapping the sentence also toggles the checkbox; VoiceOver uses the labelled checkbox instead. */}
+                  <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={() => changeAgreement(!agreed)} style={({ pressed }) => [styles.agreementItem, pressed && styles.linkPressed]}>
                     <Text dynamicTypeRamp="footnote" style={styles.agreementLabel}>我已阅读并同意</Text>
-                    <View style={styles.policies}>
-                      {POLICIES.map(policy => (
-                        <Pressable key={policy} accessibilityRole="button" accessibilityLabel={`查看${policy}`} style={({ pressed }) => [styles.policy, pressed && styles.linkPressed]} onPress={() => setDialog({ title: policy, message: `当前为登录页面演示，正式《${policy}》尚未配置。上线前需接入完整的政策正文。` })}>
-                          <Text dynamicTypeRamp="footnote" style={styles.policyLabel}>《{policy}》</Text>
-                        </Pressable>
-                      ))}
-                    </View>
+                  </Pressable>
+                  <View style={styles.policies}>
+                    {POLICIES.map(policy => (
+                      <Pressable key={policy} accessibilityRole="button" accessibilityLabel={`查看${policy}`} style={({ pressed }) => [styles.agreementItem, pressed && styles.linkPressed]} onPress={() => setDialog({ title: policy, message: `当前为登录页面演示，正式《${policy}》尚未配置。上线前需接入完整的政策正文。` })}>
+                        <Text dynamicTypeRamp="footnote" style={styles.policyLabel}>《{policy}》</Text>
+                      </Pressable>
+                    ))}
                   </View>
+                  {feedback?.field === 'agreement' && <Text dynamicTypeRamp="footnote" style={styles.agreementError} accessibilityLiveRegion="polite">{feedback.message}</Text>}
                 </View>
-                {feedback?.field === 'agreement' && <Text dynamicTypeRamp="footnote" style={styles.agreementError} accessibilityLiveRegion="polite">{feedback.message}</Text>}
               </View>
             </View>
           </ScrollView>
@@ -300,14 +306,14 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scrollContent: { flexGrow: 1 },
-  page: { width: '100%', maxWidth: 440, minHeight: 620, flex: 1, alignSelf: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 32 },
+  page: { width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32 },
   toolbar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   helpButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8 },
   helpLabel: { ...Typography.subheadEmphasized, color: Palette.mutedForeground },
   linkPressed: { opacity: DIMMED_OPACITY },
-  brand: { alignItems: 'center', paddingVertical: 16 },
-  logo: { marginBottom: 16 },
-  title: { ...Typography.title1, marginBottom: 4, color: Palette.foreground },
+  brand: { alignItems: 'center', paddingTop: 8, paddingBottom: 32 },
+  logo: { width: 128, height: 128 },
+  title: { ...Typography.title1, marginBottom: 6, color: Palette.foreground },
   mutedSubhead: { ...Typography.subhead, color: Palette.mutedForeground },
   form: { gap: 16, padding: 20, borderRadius: 28 },
   field: { gap: 4 },
@@ -319,27 +325,26 @@ const styles = StyleSheet.create({
   inputDivider: { height: 20, width: 1, backgroundColor: Palette.border },
   phoneField: { ...Typography.body, minWidth: 0, paddingInline: 12 },
   clearButton: { height: '100%', minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  codeLabelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
-  codeHelpButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
-  codeHelpLabel: { ...Typography.footnoteEmphasized, color: Palette.mutedForeground },
   codeInput: { gap: 0, borderRadius: 16, paddingLeft: 12, paddingRight: 4 },
   codeField: { ...Typography.body, minWidth: 0, paddingInline: 8 },
-  codeRequestButton: { minHeight: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Palette.muted },
+  codeDisabled: { opacity: DIMMED_OPACITY },
+  // Concentric with the 16pt input corners, inset by about 4pt.
+  codeRequestButton: { minHeight: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Palette.muted },
   codeRequestDimmed: { opacity: DIMMED_OPACITY },
   codeRequestLabel: { ...Typography.footnoteEmphasized, color: Palette.foreground },
   submitButton: { marginTop: 8, boxShadow: '0 1px 3px rgba(23, 23, 23, 0.1)' },
   feedback: { ...Typography.footnote, color: Palette.mutedForeground },
   feedbackError: { color: Palette.destructive },
-  agreement: { marginTop: 32, alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingBottom: 12, paddingTop: 16 },
-  agreementRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 8 },
-  checkbox: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  // 6pt + the checkbox's 14pt padding lines the box up with the form's 20pt content inset.
+  agreement: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 8, paddingHorizontal: 6 },
+  checkbox: { minHeight: 44, paddingHorizontal: 14 },
   checkboxIndicator: { boxShadow: 'none' },
   agreementText: { minWidth: 0, flex: 1 },
-  agreementLabel: { ...Typography.footnote, minHeight: 44, paddingVertical: 12, color: Palette.mutedForeground },
-  policies: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
-  policy: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
-  policyLabel: { ...Typography.footnoteEmphasized, color: Palette.foreground, textDecorationLine: 'underline' },
-  agreementError: { ...Typography.footnote, textAlign: 'center', color: Palette.destructive },
+  policies: { flexDirection: 'row', flexWrap: 'wrap' },
+  agreementItem: { minHeight: 44, justifyContent: 'center' },
+  agreementLabel: { ...Typography.footnote, color: Palette.mutedForeground },
+  policyLabel: { ...Typography.footnote, color: Palette.selection },
+  agreementError: { ...Typography.footnote, paddingBottom: 8, color: Palette.destructive },
   dialog: { width: '90%', maxWidth: 360, borderRadius: 16 },
   dialogTitle: { ...Typography.headline, color: Palette.foreground },
   dialogMessage: { ...Typography.body, color: Palette.mutedForeground },
