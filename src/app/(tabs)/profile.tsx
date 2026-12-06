@@ -1,5 +1,5 @@
 import { ContentPressable, ContentSurface } from '@/components/content-surface';
-import { GlassScreen } from '@/components/glass-surface';
+import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
 import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
@@ -16,16 +16,18 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: 110 + insets.bottom }]}>
         <View style={styles.titleRow}>
-          <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>我的</Text>
-          <ContentPressable
+          <View style={styles.titleCopy}>
+            <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>我的</Text>
+            <Text dynamicTypeRamp="subheadline" style={styles.subtitle}>管理你的个人资料</Text>
+          </View>
+          <GlassPressable
             accessibilityLabel="设置"
             onPress={() => router.push('/settings')}
             surfaceStyle={styles.settingsButton}
           >
-            <Ionicons name="settings-outline" size={21} color={Palette.foreground} accessible={false} />
-          </ContentPressable>
+            <Ionicons name="settings-outline" size={20} color={Palette.subtleForeground} accessible={false} />
+          </GlassPressable>
         </View>
-        <Text dynamicTypeRamp="subheadline" style={styles.subtitle}>管理你的个人资料</Text>
         <ContentSurface style={styles.profile}>
           <View style={styles.avatar}>
             <Image source={user?.avatar ? { uri: user.avatar } : DEFAULT_AVATAR_SOURCE} style={styles.avatarImage} />
@@ -71,11 +73,12 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { paddingHorizontal: 24, paddingTop: 16, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  content: { paddingHorizontal: 20, paddingTop: 16, maxWidth: 640, width: '100%', alignSelf: 'center' },
   title: { ...Typography.largeTitle, color: Palette.foreground },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  settingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.surface },
-  subtitle: { ...Typography.subhead, marginTop: 6, marginBottom: 28, color: Palette.mutedForeground },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
+  titleCopy: { flex: 1, minWidth: 0 },
+  settingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  subtitle: { ...Typography.subhead, marginTop: 6, color: Palette.mutedForeground },
   profile: { padding: 28, alignItems: 'center', marginBottom: 30, borderRadius: 28 },
   avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: Palette.surface, backgroundColor: Palette.accentSubtle },
   avatarImage: { width: 80, height: 80 },

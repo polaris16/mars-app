@@ -1,11 +1,11 @@
+import { ContentSurface } from '@/components/content-surface';
+import { GlassScreen } from '@/components/glass-surface';
 import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GlassScreen } from '@/components/glass-surface';
-import { ContentSurface } from '@/components/content-surface';
 
 export function GlassEmptyTab({ title, subtitle, icon, message }: {
   title: string;
@@ -28,9 +28,9 @@ export function GlassEmptyTab({ title, subtitle, icon, message }: {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  content: { paddingHorizontal: 20, paddingTop: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   title: { ...Typography.largeTitle, color: Palette.foreground },
-  subtitle: { ...Typography.subhead, color: Palette.mutedForeground, marginTop: 6, marginBottom: 36 },
+  subtitle: { ...Typography.subhead, color: Palette.mutedForeground, marginTop: 6, marginBottom: 28 },
   empty: { alignItems: 'center', justifyContent: 'center', minHeight: 300, padding: 28, gap: 24, borderRadius: 28 },
   icon: { width: 80, height: 80, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.muted },
   message: { ...Typography.body, color: Palette.mutedForeground, textAlign: 'center' },

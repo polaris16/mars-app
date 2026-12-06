@@ -51,7 +51,7 @@ export default function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
-  content: { padding: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
   title: { ...Typography.largeTitle, color: Palette.foreground },
   subtitle: { ...Typography.subhead, color: Palette.mutedForeground, marginTop: 6, marginBottom: 28 },
   card: { padding: 20, borderRadius: 28, overflow: 'hidden' },
