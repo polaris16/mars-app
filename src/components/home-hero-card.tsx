@@ -19,40 +19,32 @@ import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
 
 const WAVE_HEIGHTS = [12, 23, 16, 32, 20, 42, 28, 18, 34, 48, 30, 20, 38, 26, 16, 30, 44, 24, 14, 26, 18, 10];
-const FLOAT_DISTANCE = 4;
 
 /** Stays an opaque content surface; only the motion, rim light and shadow borrow from Liquid Glass. */
 export function HomeHeroCard({ onRecord }: { onRecord: () => void }) {
   const { reduceMotion, highContrast } = useGlassAccessibility();
   const animate = useIsFocused() && !reduceMotion;
-  const lift = useSharedValue(0);
   const phase = useSharedValue(0);
   const energy = useSharedValue(0);
   const press = useSharedValue(0);
 
   useEffect(() => {
     if (!animate) {
-      cancelAnimation(lift);
       cancelAnimation(phase);
       cancelAnimation(energy);
-      lift.set(0);
       energy.set(0);
       return;
     }
-    lift.set(withRepeat(withTiming(1, { duration: 3600, easing: Easing.inOut(Easing.sin) }), -1, true));
     phase.set(withRepeat(withTiming(phase.get() + 1, { duration: 2800, easing: Easing.linear }), -1, false));
     energy.set(withTiming(1, { duration: 800 }));
-  }, [animate, lift, phase, energy]);
+  }, [animate, phase, energy]);
 
   const cardStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: -FLOAT_DISTANCE * lift.get() + 2 * press.get() },
-      { scale: 1 - 0.015 * press.get() },
-    ],
+    transform: [{ scale: 1 - 0.015 * press.get() }],
   }));
   const shadowStyle = useAnimatedStyle(() => ({
-    opacity: 1 - 0.35 * lift.get(),
-    transform: [{ scaleX: 1 - 0.04 * lift.get() - 0.03 * press.get() }],
+    opacity: 1,
+    transform: [{ scaleX: 1 - 0.03 * press.get() }],
   }));
 
   return (

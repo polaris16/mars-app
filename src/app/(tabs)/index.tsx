@@ -4,7 +4,6 @@ import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { HomeHeroCard } from '@/components/home-hero-card';
 import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
 import { Palette } from '@/constants/colors';
-import { familyPrompts, type FamilyPrompt } from '@/constants/home-family-prompts';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { createRecordingSession } from '@/services/recordingService';
@@ -27,7 +26,9 @@ const recommendationFilters = [
 ] as const;
 
 type RecommendationFilter = (typeof recommendationFilters)[number]['id'];
-type Recommendation = FamilyPrompt | { kind: 'idea'; topic: TopicItem };
+
+const isFamilyTopic = (topic: TopicItem) =>
+  topic.category === 'family_prompt' || topic.source_kind === 'family_prompt';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -69,15 +70,11 @@ export default function HomeScreen() {
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const onEndReachedCalledDuringMomentum = useRef(true);
 
-  const ideas = topics.map(topic => ({ kind: 'idea' as const, topic }));
-  const allRecommendations = [
-    ...familyPrompts.flatMap((prompt, index): Recommendation[] => {
-      const idea = ideas[index];
-      return idea ? [prompt, idea] : [prompt];
-    }),
-    ...ideas.slice(familyPrompts.length),
-  ];
-  const recommendations = { all: allRecommendations, family: familyPrompts, idea: ideas };
+  const recommendations: Record<RecommendationFilter, TopicItem[]> = {
+    all: topics,
+    family: topics.filter(isFamilyTopic),
+    idea: topics.filter(topic => !isFamilyTopic(topic)),
+  };
 
   const fetchTopics = useCallback(
     (targetPage: number) => getRecommendedTopics(targetPage, PAGE_SIZE)
@@ -151,7 +148,6 @@ export default function HomeScreen() {
       return;
     }
     if (
-      filter === 'family' ||
       isLoading ||
       isLoadingMore ||
       isRefreshing ||
@@ -163,7 +159,6 @@ export default function HomeScreen() {
     onEndReachedCalledDuringMomentum.current = true;
     loadTopics(page + 1);
   }, [
-    filter,
     isLoading,
     isLoadingMore,
     isRefreshing,
@@ -204,7 +199,6 @@ export default function HomeScreen() {
   };
 
   const renderFooter = () => {
-    if (filter === 'family') return null;
     if (filter === 'all' && topics.length === 0) return renderEmpty();
 
     if (isLoadingMore) {
@@ -236,23 +230,36 @@ export default function HomeScreen() {
     return null;
   };
 
-  const renderItem = ({ item }: { item: Recommendation }) => {
-    if (item.kind === 'family') {
-      return <FamilyTopicCard prompt={item} stacked={stackTopics} onRecord={() => void openRecorder(item.title)} />;
+  const renderItem = ({ item }: { item: TopicItem }) => {
+    if (isFamilyTopic(item)) {
+      return (
+        <FamilyTopicCard
+          topic={item}
+          stacked={stackTopics}
+          opening={openingTopicId === item.id}
+          onRecord={() => void openRecorder(item.title, item.id)}
+        />
+      );
     }
 
-    const { topic } = item;
-    return <InspirationTopicCard topic={topic} stacked={stackTopics} opening={openingTopicId === topic.id} onRecord={() => void openRecorder(topic.title, topic.id)} />;
+    return (
+      <InspirationTopicCard
+        topic={item}
+        stacked={stackTopics}
+        opening={openingTopicId === item.id}
+        onRecord={() => void openRecorder(item.title, item.id)}
+      />
+    );
   };
 
   return (
     <GlassScreen>
       <StatusBar style="dark" />
       <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
-        <FlatList<Recommendation>
+        <FlatList<TopicItem>
           data={recommendations[filter]}
           extraData={openingTopicId}
-          keyExtractor={item => item.kind === 'family' ? `family-${item.id}` : `idea-${item.topic.id}`}
+          keyExtractor={item => `${isFamilyTopic(item) ? 'family' : 'idea'}-${item.id}`}
           renderItem={renderItem}
           ItemSeparatorComponent={TopicSeparator}
           ListFooterComponent={renderFooter}

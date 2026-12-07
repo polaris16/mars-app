@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { ContentPressable } from '@/components/content-surface';
 import { Palette } from '@/constants/colors';
-import type { FamilyPrompt } from '@/constants/home-family-prompts';
 import { Typography } from '@/constants/typography';
 import type { TopicItem } from '@/types/topic';
 
@@ -14,35 +13,53 @@ function formatParticipantCount(count: number) {
   if (count >= 1000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')} 千人聊`;
   return `${count} 人聊`;
 }
+const resized = (url: string) => `${url}?x-oss-process=image/resize,w_1080/quality,q_80`;
 
-export function FamilyTopicCard({ prompt, stacked, onRecord }: { prompt: FamilyPrompt; stacked: boolean; onRecord: () => void }) {
+export function FamilyTopicCard({ topic, stacked, opening, onRecord }: {
+  topic: TopicItem;
+  stacked: boolean;
+  opening: boolean;
+  onRecord: () => void;
+}) {
+  const description = topic.summary || topic.prompt;
+
   return (
     <ContentPressable
-      accessibilityLabel={`家人点题，${prompt.title}，${prompt.author}，${prompt.prompt}，${prompt.imageDescription}`}
+      accessibilityLabel={`家人点题，${topic.title}，${description}`}
       accessibilityHint="打开录音页面"
+      accessibilityState={{ busy: opening }}
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
-      <Image
-        source={prompt.image}
-        contentFit="cover"
-        style={[styles.photo, stacked && styles.widePhoto]}
-        accessible={false}
-      />
+      {topic.icon_key ? (
+        <Image
+          source={resized(topic.icon_key)}
+          contentFit="cover"
+          style={[styles.photo, stacked && styles.widePhoto]}
+          accessible={false}
+        />
+      ) : null}
       <View style={styles.cardContent}>
         <View style={styles.metadata}>
           <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.familyTag]}>家人点题</Text>
-          <Text dynamicTypeRamp="caption1" style={styles.caption}>{prompt.author}</Text>
         </View>
-        <Text dynamicTypeRamp="headline" style={styles.title}>{prompt.title}</Text>
-        <Text dynamicTypeRamp="subheadline" style={styles.description}>{prompt.prompt}</Text>
+        <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
+        {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
+        <Text dynamicTypeRamp="caption1" style={styles.caption}>{formatParticipantCount(topic.participant_count)}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />
+      {opening
+        ? <ActivityIndicator size="small" color={Palette.mutedForeground} style={stacked && styles.stackedChevron} />
+        : <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
     </ContentPressable>
   );
 }
 
-export function InspirationTopicCard({ topic, stacked, opening, onRecord }: { topic: TopicItem; stacked: boolean; opening: boolean; onRecord: () => void }) {
+export function InspirationTopicCard({ topic, stacked, opening, onRecord }: {
+  topic: TopicItem;
+  stacked: boolean;
+  opening: boolean;
+  onRecord: () => void;
+}) {
   const description = topic.summary || topic.prompt;
   const participants = formatParticipantCount(topic.participant_count);
 
@@ -54,6 +71,14 @@ export function InspirationTopicCard({ topic, stacked, opening, onRecord }: { to
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
+      {topic.icon_key ? (
+        <Image
+          source={resized(topic.icon_key)}
+          contentFit="cover"
+          style={[styles.photo, stacked && styles.widePhoto]}
+          accessible={false}
+        />
+      ) : null}
       <View style={styles.cardContent}>
         <View style={styles.metadata}>
           <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>

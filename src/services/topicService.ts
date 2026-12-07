@@ -6,6 +6,6 @@ export function getRecommendedTopics(
   pageSize: number = 10
 ): Promise<RecommendedTopicsResponse> {
   return get<RecommendedTopicsResponse>(
-    `/api/topics/recommended?page=${page}&page_size=${pageSize}`
+    `/api/topics/recommended?page=${page}&page_size=${pageSize}&mode=catalog`
   );
 }
