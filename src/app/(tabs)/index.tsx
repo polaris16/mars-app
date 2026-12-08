@@ -192,7 +192,6 @@ export default function HomeScreen() {
       <View style={styles.emptyState}>
         <Text dynamicTypeRamp="body" style={styles.emptyLabel}>暂无灵感话题</Text>
         <Pressable onPress={() => loadTopics(1)} accessibilityRole="button" style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed]}>
-          <Text dynamicTypeRamp="body" style={styles.refreshLabel}>刷新试试</Text>
         </Pressable>
       </View>
     );
@@ -346,7 +345,6 @@ const styles = StyleSheet.create({
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
   emptyLabel: { ...Typography.body, color: Palette.mutedForeground },
   refreshAction: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
-  refreshLabel: { ...Typography.body, color: Palette.selection },
   footerAction: { alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
   loadMoreError: { ...Typography.footnote, color: Palette.destructive },
 });

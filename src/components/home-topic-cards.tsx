@@ -44,8 +44,7 @@ export function FamilyTopicCard({ topic, stacked, opening, onRecord }: {
           <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.familyTag]}>家人点题</Text>
         </View>
         <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
-        {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
-        <Text dynamicTypeRamp="caption1" style={styles.caption}>{formatParticipantCount(topic.participant_count)}</Text>
+        {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
       </View>
       {opening
         ? <ActivityIndicator size="small" color={Palette.mutedForeground} style={stacked && styles.stackedChevron} />
@@ -84,7 +83,7 @@ export function InspirationTopicCard({ topic, stacked, opening, onRecord }: {
           <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
           <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.inspirationTag]}>灵感</Text>
         </View>
-        {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
+        {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
         <Text dynamicTypeRamp="caption1" style={styles.caption}>{participants}</Text>
       </View>
       {opening
