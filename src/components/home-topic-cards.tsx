@@ -31,9 +31,9 @@ export function FamilyTopicCard({ topic, stacked, opening, onRecord }: {
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
-      {topic.icon_key ? (
+      {topic.preview_url ? (
         <Image
-          source={resized(topic.icon_key)}
+          source={topic.preview_url }
           contentFit="cover"
           style={[styles.photo, stacked && styles.widePhoto]}
           accessible={false}
@@ -71,9 +71,9 @@ export function InspirationTopicCard({ topic, stacked, opening, onRecord }: {
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
-      {topic.icon_key ? (
+      {topic.preview_url ? (
         <Image
-          source={resized(topic.icon_key)}
+          source={topic.preview_url}
           contentFit="cover"
           style={[styles.photo, stacked && styles.widePhoto]}
           accessible={false}

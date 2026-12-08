@@ -1,7 +1,10 @@
 export interface TopicItem {
   id: number;
   title: string;
-  icon_key: string;
+  media_url: string | null;
+  media_url_expires_at: string | null;
+  preview_url: string | null;
+  preview_url_expires_at: string | null;
   summary: string;
   prompt: string;
   category: string;
