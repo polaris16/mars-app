@@ -13,7 +13,6 @@ import type {
   AttachmentUploadAuthorizationResponse,
   CompleteRecordingSourceUploadRequest,
   CreateRecordingFragmentRequest,
-  CreateRecordingSessionRequest,
   RecordingAttachment,
   RecordingFragment,
   RecordingSession,
@@ -21,7 +20,7 @@ import type {
   RecordingSessionsResponse,
   RecordingSourceUploadAuthorization,
   RecordingSourceUploadCompleteResponse,
-  RecordingSourceUploadRequest,
+  RecordingSourceUploadRequest
 } from '@/types/recording';
 import { delete as deleteRequest, get, post } from '@/utils';
 import * as Crypto from 'expo-crypto';
@@ -387,8 +386,8 @@ export async function deleteRecordingAttachment(sessionId: number | string, atta
   await deleteRequest(`/api/recording-sessions/${encodeURIComponent(String(sessionId))}/attachments/${attachmentId}`);
 }
 
-export function createRecordingSession(payload: CreateRecordingSessionRequest): Promise<RecordingSession> {
-  return post<RecordingSession>('/api/recording-sessions', payload);
+export function createRecordingSession( sessionId: number | string): Promise<RecordingSession> {
+  return post<RecordingSession>(`/api/topics/${encodeURIComponent(String(sessionId))}/start-recording`);
 }
 
 export function getRecordingSessions(

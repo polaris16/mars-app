@@ -1,19 +1,21 @@
 export interface RecordingSession {
-  id: number;
+  session_id: number;
+  session_kind: string;
   topic_id: number;
-  topic_title: string | null;
-  title: string;
+  topic_title?: string | null;
+  title?: string | null;
   is_favorite: boolean;
-  last_recorded_at: string | null;
-  created_at: string;
+  visibility?: string | null;
+  last_recorded_at?: string | null;
+  created_at?: string | null;
   fragment_count: number;
   attachment_count: number;
   duration_ms: number;
-  transcript_excerpt: string | null;
+  transcript_excerpt?: string | null;
 }
 
 export interface RecordingAsset {
-  id: number;
+  asset_id: number;
   purpose: string;
   media_type: string;
   filename: string;
@@ -28,10 +30,14 @@ export interface RecordingAsset {
 }
 
 export interface RecordingAttachment {
-  id: number;
-  session_id?: number;
-  asset?: RecordingAsset | null;
-  [key: string]: unknown;
+  attachment_id: number;
+  session_id: number;
+  fragment_id: number | null;
+  contributor_id: number;
+  asset: RecordingAsset | null;
+  caption: string | null;
+  sort_order: number;
+  created_at: string;
 }
 
 export interface RecordingSTSAuthorization {
@@ -70,28 +76,40 @@ export interface AttachmentUploadAuthorizationResponse {
 }
 
 export interface RecordingFragment {
-  id: number;
+  fragment_id: number;
   session_id: number;
   sequence_no: number;
   contributor_id: number;
   source_type: string;
+  is_private: boolean;
   source_asset: RecordingAsset | null;
-  content_text: string | null;
-  transcript_raw: string | null;
-  transcript_edited: string | null;
-  recorded_at: string | null;
+  content_text?: string | null;
+  transcript_raw?: string | null;
+  transcript_edited?: string | null;
+  recorded_at: string ;
   attachments: RecordingAttachment[];
 }
 
+
 export interface RecordingSessionDetail extends RecordingSession {
-  visibility: string | null;
+  session_id: number;
+  session_kind: string;
+  topic_id: number;
+  topic_title?: string | null;
+  title?: string | null;
+  is_favorite: boolean;
+  visibility?: string | null;
+  last_recorded_at?: string | null;
+  created_at?: string | null;
+  fragment_count: number;
+  attachment_count: number;
+  duration_ms: number;
+  transcript_excerpt?: string | null;
   fragments: RecordingFragment[];
 }
 
 export interface CreateRecordingSessionRequest {
   topic_id: number;
-  title: string;
-  visibility: string;
 }
 
 export interface RecordingSourceUploadRequest {
@@ -145,4 +163,28 @@ export interface RecordingSessionsResponse {
   page_size: number;
   total: number;
   items: RecordingSession[];
+}
+
+export interface RecordingItem {
+  local_id: string;
+  fragment_id: number | null;
+  session_id: number | null;
+  sequence_no: number | null;
+  contributor_id: number | null;
+  source_type: 'audio' | string;
+  is_private: boolean;
+  source_asset: RecordingAsset | null;
+  content_text: string | null;
+  transcript_raw: string | null;
+  transcript_edited: string | null;
+  recorded_at: string;
+  attachments: RecordingAttachment[];
+  title: string;
+  time: string;
+  recordedAt: string;
+  duration: string;
+  durationMillis: number;
+  uri: string;
+  waveform: number[];
+  uploadStatus?: 'uploading';
 }

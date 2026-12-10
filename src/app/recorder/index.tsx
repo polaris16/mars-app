@@ -7,16 +7,16 @@ import { useGlassAccessibility } from '@/components/ui/liquid-glass';
 import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import { getRecordingSessionDetail, processPendingRecordingUpload } from '@/services/recordingService';
 import {
+  getPendingRecordingPlaybackUri,
   loadPendingRecordings,
   removePendingRecording,
   savePendingRecording,
-  getPendingRecordingPlaybackUri,
   type PendingRecordingEntry,
 } from '@/services/pending-recordings';
+import { getRecordingSessionDetail, processPendingRecordingUpload } from '@/services/recordingService';
 
-import type { RecordingSessionDetail } from '@/types/recording';
+import type { RecordingItem, RecordingSessionDetail } from '@/types/recording';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,22 +44,6 @@ import {
 } from 'expo-audio';
 
 import * as Sharing from 'expo-sharing';
-
-interface RecordingItem {
-  id: string;
-  title: string;
-  time: string;
-  recordedAt: string;
-  duration: string;
-  durationMillis: number;
-  uri: string;
-  waveform: number[];
-  uploadStatus?: 'uploading';
-}
-
-type SessionLoadState =
-  | { sessionId: string; status: 'loading' | 'loaded' }
-  | { sessionId: string; status: 'error'; message: string };
 
 const REST_WAVE = [
   8, 12, 8, 16, 8, 14, 20, 10, 16, 24,
@@ -123,11 +107,24 @@ function mapSessionToRecordings(session: RecordingSessionDetail): RecordingItem[
 function mapFragmentToRecording(fragment: RecordingSessionDetail['fragments'][number], fallbackTitle: string): RecordingItem {
   const asset = fragment.source_asset;
   const durationMillis = asset?.duration_ms ?? 0;
+  const recordedAt = fragment.recorded_at ?? asset?.created_at ?? new Date().toISOString();
   return {
-    id: String(fragment.id),
+    local_id: `fragment-${fragment.fragment_id}`,
+    fragment_id: fragment.fragment_id,
+    session_id: fragment.session_id,
+    sequence_no: fragment.sequence_no,
+    contributor_id: fragment.contributor_id,
+    source_type: fragment.source_type,
+    is_private: fragment.is_private,
+    source_asset: asset,
+    content_text: fragment.content_text ?? null,
+    transcript_raw: fragment.transcript_raw ?? null,
+    transcript_edited: fragment.transcript_edited ?? null,
+    recorded_at: recordedAt,
+    attachments: fragment.attachments ?? [],
     title: asset?.filename || fallbackTitle,
-    time: formatRecordedAt(fragment.recorded_at ?? asset?.created_at ?? null),
-    recordedAt: fragment.recorded_at ?? asset?.created_at ?? new Date().toISOString(),
+    time: formatRecordedAt(recordedAt),
+    recordedAt,
     duration: formatDuration(durationMillis),
     durationMillis,
     uri: asset?.download_url ?? '',
@@ -137,7 +134,19 @@ function mapFragmentToRecording(fragment: RecordingSessionDetail['fragments'][nu
 
 function mapPendingEntry(entry: PendingRecordingEntry): RecordingItem {
   return {
-    id: entry.id,
+    local_id: entry.id,
+    fragment_id: null,
+    session_id: entry.sessionId,
+    sequence_no: null,
+    contributor_id: null,
+    source_type: 'audio',
+    is_private: false,
+    source_asset: null,
+    content_text: null,
+    transcript_raw: null,
+    transcript_edited: null,
+    recorded_at: entry.recordedAt,
+    attachments: [],
     title: entry.title,
     time: formatRecordedAt(entry.recordedAt),
     recordedAt: entry.recordedAt,
@@ -151,8 +160,8 @@ function mapPendingEntry(entry: PendingRecordingEntry): RecordingItem {
 
 function mergeServerAndPendingRecordings(serverItems: RecordingItem[], currentItems: RecordingItem[]) {
   const pendingItems = currentItems.filter(item => item.uploadStatus);
-  const serverIds = new Set(serverItems.map(item => item.id));
-  return [...pendingItems.filter(item => !serverIds.has(item.id)), ...serverItems];
+  const serverIds = new Set(serverItems.map(item => item.fragment_id));
+  return [...pendingItems.filter(item => item.fragment_id === null || !serverIds.has(item.fragment_id)), ...serverItems];
 }
 
 // =====================================================
@@ -433,7 +442,7 @@ export default function RecordingPage() {
       .then(([session, pendingEntries]) => {
         if (!active) return;
         if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
-        setNoteCreatedAt(session.created_at);
+        setNoteCreatedAt(session.created_at ?? session.last_recorded_at ?? new Date().toISOString());
         const serverItems = mapSessionToRecordings(session);
         const pendingItems = pendingEntries.map(mapPendingEntry);
         setRecordings(current => mergeServerAndPendingRecordings(
@@ -498,17 +507,17 @@ export default function RecordingPage() {
 
   const uploadRecording = useCallback(async (item: RecordingItem) => {
     if (!recordingSessionId) return;
-    if (uploadsInFlightRef.current.has(item.id)) return;
-    uploadsInFlightRef.current.add(item.id);
+    if (uploadsInFlightRef.current.has(item.local_id)) return;
+    uploadsInFlightRef.current.add(item.local_id);
 
     try {
       while (true) {
         try {
           const entries = await loadPendingRecordings(recordingSessionId);
-          let entry = entries.find(pending => pending.id === item.id);
+          let entry = entries.find(pending => pending.id === item.local_id);
           if (!entry) {
             entry = {
-              id: item.id,
+              id: item.local_id,
               sessionId: recordingSessionId,
               title: item.title,
               recordedAt: item.recordedAt,
@@ -519,11 +528,11 @@ export default function RecordingPage() {
           }
           const result = await processPendingRecordingUpload(entry);
           if (!result.fragment) throw new Error('上传流程未返回录音片段。');
-          await removePendingRecording(item.id, item.uri);
+          await removePendingRecording(item.local_id, item.uri);
           const serverItem = mapFragmentToRecording(result.fragment, topic);
           setRecordings(current => {
-            const remainingServerItems = current.filter(recording => !recording.uploadStatus && recording.id !== serverItem.id);
-            const remainingPendingItems = current.filter(recording => recording.uploadStatus && recording.id !== item.id);
+            const remainingServerItems = current.filter(recording => !recording.uploadStatus && recording.fragment_id !== serverItem.fragment_id);
+            const remainingPendingItems = current.filter(recording => recording.uploadStatus && recording.local_id !== item.local_id);
             return [...remainingPendingItems, serverItem, ...remainingServerItems];
           });
           try {
@@ -538,7 +547,7 @@ export default function RecordingPage() {
         }
       }
     } finally {
-      uploadsInFlightRef.current.delete(item.id);
+      uploadsInFlightRef.current.delete(item.local_id);
     }
   }, [recordingSessionId, refreshSessionRecordings, topic]);
 
@@ -574,7 +583,19 @@ export default function RecordingPage() {
         const recordedAt = new Date().toISOString();
         const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const newRecording: RecordingItem = {
-          id: localId,
+          local_id: localId,
+          fragment_id: null,
+          session_id: recordingSessionId,
+          sequence_no: null,
+          contributor_id: null,
+          source_type: 'audio',
+          is_private: false,
+          source_asset: null,
+          content_text: null,
+          transcript_raw: null,
+          transcript_edited: null,
+          recorded_at: recordedAt,
+          attachments: [],
           title: topic,
           time: formatRecordedAt(recordedAt),
           recordedAt,

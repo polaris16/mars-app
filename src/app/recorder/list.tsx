@@ -84,8 +84,8 @@ export default function RecordingListPage() {
       const response = await getRecordingSessions(pageRef.current + 1, PAGE_SIZE);
       if (requestId !== requestIdRef.current) return;
       setRecordings(current => {
-        const existingIds = new Set(current.map(item => item.id));
-        return [...current, ...response.items.filter(item => !existingIds.has(item.id))];
+        const existingIds = new Set(current.map(item => item.session_id));
+        return [...current, ...response.items.filter(item => !existingIds.has(item.session_id))];
       });
       setTotal(response.total);
       totalRef.current = response.total;
@@ -140,10 +140,10 @@ export default function RecordingListPage() {
 
         {recordings.map(recording => (
           <Pressable
-            key={recording.id}
+            key={recording.session_id}
             accessibilityRole="button"
             accessibilityLabel={`打开录音：${recording.title}`}
-            onPress={() => router.push({ pathname: '/recorder', params: { topic: recording.topic_title ?? recording.title, recordingId: String(recording.id) } })}
+            onPress={() => router.push({ pathname: '/recorder', params: { topic: recording.topic_title ?? recording.title, recordingId: String(recording.session_id) } })}
             style={({ pressed }) => [styles.recordingItem, pressed && styles.pressed]}
           >
             <ContentSurface style={styles.recordingCard}>

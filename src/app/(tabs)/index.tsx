@@ -36,22 +36,34 @@ export default function HomeScreen() {
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
   const [openingTopicId, setOpeningTopicId] = useState<number | null>(null);
   const creatingSession = useRef(false);
-  const openRecorder = async (topic: string, topicId?: number) => {
+  const openRecorder = async (topic: string, topicId?: number, sessionId?: number | null) => {
     if (creatingSession.current) return;
-    if (!topicId) {
+
+    if (topicId == null) {
       router.push({ pathname: '/recorder', params: { topic } });
+      return;
+    }
+
+    if (sessionId != null) {
+      router.push({
+        pathname: '/recorder',
+        params: { topic, recordingId: String(sessionId) },
+      });
       return;
     }
 
     creatingSession.current = true;
     setOpeningTopicId(topicId);
     try {
-      const session = await createRecordingSession({
-        topic_id: topicId,
-        title: '未命名',
-        visibility: 'public',
+      const session = await createRecordingSession(topicId);
+      router.push({
+        pathname: '/recorder',
+        params: {
+          topic,
+          recordingId: String(session.session_id),
+          newSession: '1',
+        },
       });
-      router.push({ pathname: '/recorder', params: { topic, recordingId: String(session.id), newSession: '1' } });
     } catch (error) {
       Alert.alert('无法开始录音', error instanceof Error ? error.message : '创建录音会话失败，请稍后重试。');
     } finally {
@@ -92,8 +104,8 @@ export default function HomeScreen() {
           setHasMore(!reachedEnd);
         } else {
           setTopics((prev) => {
-            const existingIds = new Set(prev.map((i) => i.id));
-            const uniqueNew = newItems.filter((i) => !existingIds.has(i.id));
+            const existingIds = new Set(prev.map((i) => i.topic_id));
+            const uniqueNew = newItems.filter((i) => !existingIds.has(i.topic_id));
             const updated = [...prev, ...uniqueNew];
             const reachedEnd =
               newItems.length === 0 ||
@@ -173,7 +185,6 @@ export default function HomeScreen() {
       return (
         <View style={styles.loadingState}>
           <ActivityIndicator size="large" color={Palette.primary} />
-          <Text dynamicTypeRamp="caption1" style={styles.statusCaption}>正在获取灵感话题...</Text>
         </View>
       );
     }
@@ -198,7 +209,7 @@ export default function HomeScreen() {
   };
 
   const renderFooter = () => {
-    if (topics.length === 0) return renderEmpty();
+    if (topics.length === 0) return null;
 
     if (isLoadingMore) {
       return (
@@ -236,7 +247,7 @@ export default function HomeScreen() {
           topic={item}
           stacked={stackTopics}
           opening={openingTopicId === item.topic_id}
-          onRecord={() => void openRecorder(item.title, item.topic_id)}
+          onRecord={() => void openRecorder(item.title, item.topic_id, item.session_id)}
         />
       );
     }
@@ -246,7 +257,7 @@ export default function HomeScreen() {
         topic={item}
         stacked={stackTopics}
         opening={openingTopicId === item.topic_id}
-        onRecord={() => void openRecorder(item.title, item.topic_id)}
+        onRecord={() => void openRecorder(item.title, item.topic_id, item.session_id)}
       />
     );
   };

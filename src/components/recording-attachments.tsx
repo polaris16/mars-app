@@ -1,26 +1,9 @@
-import { Typography } from '@/constants/typography';
 import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { Palette } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
-import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import { useEffect, useState } from 'react';
-import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
-import {
-  Alert,
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Typography } from '@/constants/typography';
+import { sha256File, uploadFileToOss } from '@/services/oss-utils';
 import {
   completeAndAttachRecordingAssets,
   deleteRecordingAttachment,
@@ -28,7 +11,23 @@ import {
   requestAttachmentUploadAuthorizations,
 } from '@/services/recordingService';
 import type { AttachmentUploadAuthorizationItem, RecordingAttachment } from '@/types/recording';
-import { sha256File, uploadFileToOss } from '@/services/oss-utils';
+import { Ionicons } from '@expo/vector-icons';
+import { File } from 'expo-file-system';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 type MediaItem = ImagePicker.ImagePickerAsset & { localId: string; contentType: string; mediaType: 'image' | 'video' | 'audio' };
 
@@ -66,7 +65,7 @@ function UploadedAttachmentTile({
       <Pressable
         onPress={mediaType === 'video' ? onPlayVideo : onSelect}
         accessibilityRole="button"
-        accessibilityLabel={`${mediaType === 'video' ? '播放视频' : '附件'}：${attachment.asset?.filename ?? `附件 ${attachment.id}`}`}
+        accessibilityLabel={`${mediaType === 'video' ? '播放视频' : '附件'}：${attachment.asset?.filename ?? `附件 ${attachment.attachment_id}`}`}
         style={({ pressed }) => [styles.fill, pressed && styles.pressedDim]}
       >
         {mediaType === 'image' && downloadUrl
@@ -75,7 +74,7 @@ function UploadedAttachmentTile({
             ? <Image source={thumbnail} style={styles.fullSize} contentFit="cover" />
             : <View style={styles.tileIcon}><Ionicons name={mediaType === 'video' ? 'videocam-outline' : mediaType === 'audio' ? 'musical-notes-outline' : 'attach-outline'} size={38} color={Palette.subtleForeground} /></View>}
         {mediaType === 'video' && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playBadge}><Ionicons name="play" size={18} color={Palette.primaryForeground} /></View></View>}
-        <View pointerEvents="none" style={styles.filenameBar}><Text dynamicTypeRamp="caption1" style={styles.filenameLabel} numberOfLines={1}>{attachment.asset?.filename ?? `附件 ${attachment.id}`}</Text></View>
+        <View pointerEvents="none" style={styles.filenameBar}><Text dynamicTypeRamp="caption1" style={styles.filenameLabel} numberOfLines={1}>{attachment.asset?.filename ?? `附件 ${attachment.attachment_id}`}</Text></View>
       </Pressable>
       {selected && <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`删除${attachment.asset?.filename ?? '附件'}`} style={({ pressed }) => [styles.removeButton, pressed && styles.pressedDim]}><View style={styles.removeBadge}><Ionicons name="trash-outline" size={17} color={Palette.primaryForeground} /></View></Pressable>}
       {mediaType === 'video' && downloadUrl && <VideoView player={player} style={styles.hiddenVideo} />}
@@ -127,7 +126,7 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
   const [saving, setSaving] = useState(false);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [playingVideo, setPlayingVideo] = useState<RecordingAttachment | null>(null);
-  const visibleAttachments = attachments.filter(item => !removedAttachmentIds.includes(item.id));
+  const visibleAttachments = attachments.filter(item => !removedAttachmentIds.includes(item.attachment_id));
   const hasChanges = media.length > 0 || removedAttachmentIds.length > 0;
   // 已上传的素材直接显示在网格里，这里只说明还没上传的改动。
   const pendingSummary = [
@@ -174,35 +173,6 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
     }
   };
 
-  const addFiles = async () => {
-    setSelectedMediaId(null);
-    if (media.length + attachments.length - removedAttachmentIds.length >= 9) {
-      Alert.alert('已达到上限', '最多可添加 9 项附件。');
-      return;
-    }
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['image/*', 'video/*', 'audio/*'],
-      multiple: true,
-      copyToCacheDirectory: true,
-    });
-    if (result.canceled) return;
-    const remaining = Math.max(0, 9 - media.length - attachments.length + removedAttachmentIds.length);
-    const picked = result.assets.slice(0, remaining).map(asset => {
-      const contentType = contentTypeFor(asset.mimeType, asset.name);
-      return {
-        uri: asset.uri,
-        fileName: asset.name,
-        fileSize: asset.size,
-        mimeType: contentType,
-        type: mediaTypeFor(contentType, asset.name),
-        localId: createClientFileId(),
-        contentType,
-        mediaType: mediaTypeFor(contentType, asset.name),
-      } as MediaItem;
-    });
-    setMedia(current => [...current, ...picked]);
-  };
-
   const saveAttachments = async () => {
     if (!sessionId) {
       Alert.alert('无法上传', '这段录音没有关联录音会话，暂时不能上传附件。');
@@ -217,12 +187,12 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
           if (!file.exists || file.size <= 0) throw new Error(`无法读取文件：${item.fileName ?? '未命名附件'}`);
           const filename = item.fileName || file.name || `attachment-${Date.now()}`;
           const contentType = contentTypeFor(item.contentType || item.mimeType, filename);
-          return { item, file, filename, contentType };
+          return { item, file, filename, contentType, mediaType: mediaTypeFor(contentType, filename) };
         });
-        const requestItems: AttachmentUploadAuthorizationItem[] = await Promise.all(localFiles.map(async ({ item, filename, contentType, file }) => ({
+        const requestItems: AttachmentUploadAuthorizationItem[] = await Promise.all(localFiles.map(async ({ item, file, filename, contentType, mediaType }) => ({
           client_file_id: item.localId,
           filename,
-          media_type: mediaTypeFor(contentType, filename),
+          media_type: mediaType,
           content_type: contentType,
           size_bytes: file.size,
           sha256: await sha256File(file),
@@ -295,9 +265,9 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
           </View>
         )}
 
-        {loadingAttachments && <View style={styles.loading}><ActivityIndicator color={Palette.mutedForeground} /></View>}
-
-        {media.length === 0 && visibleAttachments.length === 0 ? (
+        {loadingAttachments ? (
+          <View style={styles.loading}><ActivityIndicator color={Palette.mutedForeground} /></View>
+        ) : media.length === 0 && visibleAttachments.length === 0 ? (
           <ContentSurface style={styles.emptyCard}>
             <Pressable
               onPress={addMedia}
@@ -313,22 +283,21 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
             </Pressable>
             <View style={styles.emptyHint}>
               <Ionicons name="shield-checkmark-outline" size={15} color={Palette.placeholder} />
-              <Text dynamicTypeRamp="footnote" style={styles.emptyHintLabel}>最多可添加 9 项 · 支持图片、视频和音频</Text>
+              <Text dynamicTypeRamp="footnote" style={styles.emptyHintLabel}>最多可添加 9 项 · 支持图片和视频</Text>
             </View>
-            <Pressable onPress={addFiles} accessibilityRole="button" style={({ pressed }) => [styles.emptyFileButton, pressed && styles.pressedDim]}><Ionicons name="document-attach-outline" size={18} color={Palette.foreground} /><Text dynamicTypeRamp="footnote" style={styles.emptyFileLabel}>从文件中选择</Text></Pressable>
           </ContentSurface>
         ) : (
           <View style={styles.grid}>
             {visibleAttachments.map(item => (
               <UploadedAttachmentTile
-                key={`attachment-${item.id}`}
+                key={`attachment-${item.attachment_id}`}
                 attachment={item}
                 width={tileWidth}
-                selected={selectedMediaId === `attachment-${item.id}`}
-                onSelect={() => setSelectedMediaId(current => current === `attachment-${item.id}` ? null : `attachment-${item.id}`)}
+                selected={selectedMediaId === `attachment-${item.attachment_id}`}
+                onSelect={() => setSelectedMediaId(current => current === `attachment-${item.attachment_id}` ? null : `attachment-${item.attachment_id}`)}
                 onPlayVideo={() => setPlayingVideo(item)}
                 onRemove={() => {
-                  setRemovedAttachmentIds(current => [...current, item.id]);
+                  setRemovedAttachmentIds(current => [...current, item.attachment_id]);
                   setSelectedMediaId(null);
                 }}
               />
@@ -364,7 +333,7 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
                 )}
               </View>
             ))}
-            {media.length + visibleAttachments.length < 9 && <View style={[styles.addTile, { width: tileWidth }]}><Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="添加照片或视频" style={({ pressed }) => [styles.addMediaButton, pressed && styles.pressedDim]}><View style={[styles.addIcon, { width: addIconSize, height: addIconSize, borderRadius: addIconSize / 2 }]}><Ionicons name="add" size={21 * Math.max(1, fontScale)} color={Palette.subtleForeground} /></View><Text dynamicTypeRamp="caption1" style={styles.addMediaLabel}>添加照片/视频</Text></Pressable><Pressable onPress={addFiles} accessibilityRole="button" accessibilityLabel="从文件中选择附件" style={({ pressed }) => [styles.addFileButton, pressed && styles.pressedDim]}><Ionicons name="document-attach-outline" size={16} color={Palette.subtleForeground} /><Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>文件</Text></Pressable></View>}
+            {media.length + visibleAttachments.length < 9 && <View style={[styles.addTile, { width: tileWidth }]}><Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="添加照片或视频" style={({ pressed }) => [styles.addMediaButton, pressed && styles.pressedDim]}><View style={[styles.addIcon, { width: addIconSize, height: addIconSize, borderRadius: addIconSize / 2 }]}><Ionicons name="add" size={21 * Math.max(1, fontScale)} color={Palette.subtleForeground} /></View><Text dynamicTypeRamp="caption1" style={styles.addMediaLabel}>添加照片/视频</Text></Pressable></View>}
           </View>
         )}
       </ScrollView>
@@ -382,7 +351,7 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
       <Modal visible={Boolean(playingVideo)} transparent animationType="fade" onRequestClose={() => setPlayingVideo(null)}>
         <View style={styles.videoModal}>
           <Pressable onPress={() => setPlayingVideo(null)} accessibilityRole="button" accessibilityLabel="关闭视频" style={({ pressed }) => [styles.videoClose, pressed && styles.pressedDim]}><Ionicons name="close" size={28} color={Palette.primaryForeground} /></Pressable>
-          {playingVideo?.asset?.download_url && <AttachmentVideoPlayer key={playingVideo.id} uri={playingVideo.asset.download_url} />}
+          {playingVideo?.asset?.download_url && <AttachmentVideoPlayer key={playingVideo.attachment_id} uri={playingVideo.asset.download_url} />}
         </View>
       </Modal>
     </View>
@@ -410,8 +379,6 @@ const styles = StyleSheet.create({
   emptyTitle: { ...Typography.headline, marginTop: 4, color: Palette.foreground },
   emptyHint: { marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   emptyHintLabel: { ...Typography.footnote, color: Palette.mutedForeground, flexShrink: 1 },
-  emptyFileButton: { marginTop: 20, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, backgroundColor: Palette.muted, paddingHorizontal: 16 },
-  emptyFileLabel: { ...Typography.footnote, color: Palette.foreground },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { aspectRatio: 1, overflow: 'hidden', borderRadius: 12, backgroundColor: Palette.muted },
   tileIcon: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
@@ -426,7 +393,6 @@ const styles = StyleSheet.create({
   addMediaButton: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Palette.surface },
   addIcon: { backgroundColor: Palette.muted, alignItems: 'center', justifyContent: 'center' },
   addMediaLabel: { ...Typography.caption1Emphasized, marginTop: 6, color: Palette.mutedForeground },
-  addFileButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 8, backgroundColor: Palette.surface },
   videoModal: { flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.92)', padding: 16 },
   videoClose: { alignSelf: 'flex-end', padding: 12 },
   videoPlayer: { width: '100%', aspectRatio: 16 / 9 },
