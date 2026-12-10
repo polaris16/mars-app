@@ -150,7 +150,7 @@ export default function RecordingListPage() {
             <View style={styles.recordingRow}>
               <View style={styles.fill}>
                 <View style={styles.titleRow}>
-                  <Text dynamicTypeRamp="headline" style={styles.recordingTitle}>{recording.title + " . " + recording.topic_title}</Text>
+                  <Text dynamicTypeRamp="headline" style={styles.recordingTitle}>{recording.title || recording.topic_title}</Text>
                   <View style={styles.fragmentBadge}><Text dynamicTypeRamp="caption1" style={styles.mutedCaption}>{recording.fragment_count} 段</Text></View>
                 </View>
                 <Text dynamicTypeRamp="footnote" style={styles.recordingMeta}>{formatRecordingDate(recording.last_recorded_at ?? recording.created_at)} · {formatRecordingDuration(recording.duration_ms)}</Text>

@@ -2,12 +2,12 @@ export interface RecordingSession {
   session_id: number;
   session_kind: string;
   topic_id: number;
-  topic_title?: string | null;
-  title?: string | null;
+  topic_title: string | null;
+  title: string | null;
   is_favorite: boolean;
-  visibility?: string | null;
-  last_recorded_at?: string | null;
-  created_at?: string | null;
+  visibility: string | null;
+  last_recorded_at: string | null;
+  created_at: string | null;
   fragment_count: number;
   attachment_count: number;
   duration_ms: number;
@@ -63,11 +63,11 @@ export interface AttachmentUploadAuthorizationResult {
   client_file_id: string;
   status: 'upload_required' | 'reused' | string;
   asset_id: number;
-  provider?: string;
-  region?: string;
-  bucket?: string;
-  object_key?: string;
-  expires_at?: string | null;
+  provider: string;
+  region: string;
+  bucket: string;
+  object_key: string;
+  expires_at: string | null;
   authorization?: RecordingSTSAuthorization;
 }
 
@@ -83,9 +83,9 @@ export interface RecordingFragment {
   source_type: string;
   is_private: boolean;
   source_asset: RecordingAsset | null;
-  content_text?: string | null;
-  transcript_raw?: string | null;
-  transcript_edited?: string | null;
+  content_text: string | null;
+  transcript_raw: string | null;
+  transcript_edited: string | null;
   recorded_at: string ;
   attachments: RecordingAttachment[];
 }
@@ -95,16 +95,16 @@ export interface RecordingSessionDetail extends RecordingSession {
   session_id: number;
   session_kind: string;
   topic_id: number;
-  topic_title?: string | null;
-  title?: string | null;
+  topic_title: string | null;
+  title: string | null;
   is_favorite: boolean;
-  visibility?: string | null;
-  last_recorded_at?: string | null;
-  created_at?: string | null;
+  visibility: string | null;
+  last_recorded_at: string | null;
+  created_at: string | null;
   fragment_count: number;
   attachment_count: number;
   duration_ms: number;
-  transcript_excerpt?: string | null;
+  transcript_excerpt: string | null;
   fragments: RecordingFragment[];
 }
 
@@ -120,7 +120,7 @@ export interface RecordingSourceUploadRequest {
   content_type: string;
   size_bytes: number;
   sha256: string;
-  preferred_region?: string;
+  preferred_region: string;
 }
 
 export interface RecordingSourceUploadAuthorization {

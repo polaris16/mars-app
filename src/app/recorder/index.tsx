@@ -655,7 +655,7 @@ export default function RecordingPage() {
   // 播放与暂停
   const playRecording = async (item: RecordingItem) => {
     try {
-      if (playingId === item.id && playerRef.current) {
+      if (playingId === item.local_id && playerRef.current) {
         playerRef.current.pause();
         setPlayingId(null);
         return;
@@ -678,7 +678,7 @@ export default function RecordingPage() {
       });
 
       player.play();
-      setPlayingId(item.id);
+      setPlayingId(item.local_id);
     } catch (error) {
       console.error('播放录音失败：', error);
       Alert.alert('播放失败', '无法播放该录音文件。');
@@ -707,13 +707,13 @@ export default function RecordingPage() {
 
   const removeRecording = (item: RecordingItem) => {
     if (item.uploadStatus === 'uploading') return;
-    if (playingId === item.id) {
+    if (playingId === item.local_id) {
       playerRef.current?.remove();
       playerRef.current = null;
       setPlayingId(null);
     }
 
-    setRecordings(previous => previous.filter(record => record.id !== item.id));
+    setRecordings(previous => previous.filter(record => record.local_id !== item.local_id));
   };
 
   // 更多操作：同步中的录音还不能删除，不显示删除项
@@ -848,10 +848,10 @@ export default function RecordingPage() {
                     const title = `录音 ${sortedRecordings.length - index}`;
                     return (
                       <RecordingCard
-                        key={item.id}
+                        key={item.local_id}
                         item={item}
                         title={title}
-                        playing={playingId === item.id}
+                        playing={playingId === item.local_id}
                         onPlay={() => playRecording(item)}
                         onMore={() => showMoreActions(item, title)}
                       />
@@ -1020,3 +1020,7 @@ const styles = StyleSheet.create({
   recordSlot: { height: 96, width: '100%', alignItems: 'center', justifyContent: 'center' },
   recordButton: { height: 80, width: 80, alignItems: 'center', justifyContent: 'center', borderRadius: 40 },
 });
+
+type SessionLoadState =
+  | { sessionId: string; status: 'loading' | 'loaded' }
+  | { sessionId: string; status: 'error'; message: string };
