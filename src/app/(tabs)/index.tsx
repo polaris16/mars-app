@@ -198,7 +198,7 @@ export default function HomeScreen() {
   };
 
   const renderFooter = () => {
-    if (filter === 'all' && topics.length === 0) return renderEmpty();
+    if (topics.length === 0) return renderEmpty();
 
     if (isLoadingMore) {
       return (
@@ -235,8 +235,8 @@ export default function HomeScreen() {
         <FamilyTopicCard
           topic={item}
           stacked={stackTopics}
-          opening={openingTopicId === item.id}
-          onRecord={() => void openRecorder(item.title, item.id)}
+          opening={openingTopicId === item.topic_id}
+          onRecord={() => void openRecorder(item.title, item.topic_id)}
         />
       );
     }
@@ -245,8 +245,8 @@ export default function HomeScreen() {
       <InspirationTopicCard
         topic={item}
         stacked={stackTopics}
-        opening={openingTopicId === item.id}
-        onRecord={() => void openRecorder(item.title, item.id)}
+        opening={openingTopicId === item.topic_id}
+        onRecord={() => void openRecorder(item.title, item.topic_id)}
       />
     );
   };
@@ -258,7 +258,7 @@ export default function HomeScreen() {
         <FlatList<TopicItem>
           data={recommendations[filter]}
           extraData={openingTopicId}
-          keyExtractor={item => `${isFamilyTopic(item) ? 'family' : 'idea'}-${item.id}`}
+          keyExtractor={item => `${isFamilyTopic(item) ? 'family' : 'idea'}-${item.topic_id}`}
           renderItem={renderItem}
           ItemSeparatorComponent={TopicSeparator}
           ListFooterComponent={renderFooter}

@@ -1,5 +1,6 @@
 export interface TopicItem {
-  id: number;
+  topic_id: number;
+  session_id: number | null;
   title: string;
   media_url: string | null;
   media_url_expires_at: string | null;
