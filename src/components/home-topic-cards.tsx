@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { ContentPressable } from '@/components/content-surface';
 import { Palette } from '@/constants/colors';
@@ -15,10 +15,9 @@ function formatParticipantCount(count: number) {
 }
 const resized = (url: string) => `${url}?x-oss-process=image/resize,w_1080/quality,q_80`;
 
-export function FamilyTopicCard({ topic, stacked, opening, onRecord }: {
+export function FamilyTopicCard({ topic, stacked, onRecord }: {
   topic: TopicItem;
   stacked: boolean;
-  opening: boolean;
   onRecord: () => void;
 }) {
   const description = topic.summary || topic.prompt;
@@ -27,7 +26,6 @@ export function FamilyTopicCard({ topic, stacked, opening, onRecord }: {
     <ContentPressable
       accessibilityLabel={`家人点题，${topic.title}，${description}`}
       accessibilityHint="打开录音页面"
-      accessibilityState={{ busy: opening }}
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
@@ -46,17 +44,14 @@ export function FamilyTopicCard({ topic, stacked, opening, onRecord }: {
         <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
         {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
       </View>
-      {opening
-        ? <ActivityIndicator size="small" color={Palette.mutedForeground} style={stacked && styles.stackedChevron} />
-        : <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
+      { <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
     </ContentPressable>
   );
 }
 
-export function InspirationTopicCard({ topic, stacked, opening, onRecord }: {
+export function InspirationTopicCard({ topic, stacked, onRecord }: {
   topic: TopicItem;
   stacked: boolean;
-  opening: boolean;
   onRecord: () => void;
 }) {
   const description = topic.summary || topic.prompt;
@@ -66,7 +61,6 @@ export function InspirationTopicCard({ topic, stacked, opening, onRecord }: {
     <ContentPressable
       accessibilityLabel={[topic.title, description, participants].filter(Boolean).join('，')}
       accessibilityHint="打开录音页面"
-      accessibilityState={{ busy: opening }}
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
     >
@@ -86,9 +80,7 @@ export function InspirationTopicCard({ topic, stacked, opening, onRecord }: {
         {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
         <Text dynamicTypeRamp="caption1" style={styles.caption}>{participants}</Text>
       </View>
-      {opening
-        ? <ActivityIndicator size="small" color={Palette.mutedForeground} style={stacked && styles.stackedChevron} />
-        : <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
+      { <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
     </ContentPressable>
   );
 }

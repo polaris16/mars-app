@@ -347,6 +347,7 @@ export default function RecordingPage() {
 
   const params = useLocalSearchParams<{
     topic?: string;
+    topicId?: string | string[];
     recordingId?: string | string[];
     /** Set when the session was just created, so there is nothing to load yet. */
     newSession?: string;
@@ -356,8 +357,15 @@ export default function RecordingPage() {
   const topic =
     typeof params.topic === 'string' ? params.topic : '语音记录';
   const recordingIdParam = Array.isArray(params.recordingId) ? params.recordingId[0] : params.recordingId;
+  const topicIdParam = Array.isArray(params.topicId) ? params.topicId[0] : params.topicId;
+  const topicId = topicIdParam && /^\d+$/.test(topicIdParam) ? Number(topicIdParam) : null;
   const recordingId = recordingIdParam?.trim();
-  const recordingSessionId = recordingId && /^\d+$/.test(recordingId) ? Number(recordingId) : null;
+  const routedRecordingSessionId = recordingId && /^\d+$/.test(recordingId) ? Number(recordingId) : null;
+  const [recordingSessionId, setRecordingSessionId] = useState<number | null>(routedRecordingSessionId);
+
+  useEffect(() => {
+    setRecordingSessionId(routedRecordingSessionId);
+  }, [routedRecordingSessionId]);
 
   // Expo Audio 录音器
   const recorder = useAudioRecorder({
@@ -423,7 +431,33 @@ export default function RecordingPage() {
     };
   }, []);
 
-  const refreshSessionRecordings = useCallback(async () => {
+  const refreshSessionRecordings = useCallback(async (
+    sessionId: number,
+    completedLocalId?: string,
+    completedAssetId?: number,
+  ): Promise<boolean> => {
+    const session = await getRecordingSessionDetail(sessionId);
+    if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
+    const serverItems = mapSessionToRecordings(session);
+
+    if (completedAssetId != null) {
+      const completedItemExists = serverItems.some(
+        item => item.source_asset?.asset_id === completedAssetId,
+      );
+      if (!completedItemExists) return false;
+    }
+
+    setRecordings(current => mergeServerAndPendingRecordings(
+      serverItems,
+      completedLocalId
+        ? current.filter(item => item.local_id !== completedLocalId)
+        : current,
+    ));
+    setSessionLoadState({ sessionId: String(sessionId), status: 'loaded' });
+    return true;
+  }, []);
+
+  const refreshSessionRecordingsById = useCallback(async () => {
     if (!recordingId) return;
     const session = await getRecordingSessionDetail(recordingId);
     if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
@@ -506,7 +540,6 @@ export default function RecordingPage() {
   };
 
   const uploadRecording = useCallback(async (item: RecordingItem) => {
-    if (!recordingSessionId) return;
     if (uploadsInFlightRef.current.has(item.local_id)) return;
     uploadsInFlightRef.current.add(item.local_id);
 
@@ -519,6 +552,7 @@ export default function RecordingPage() {
             entry = {
               id: item.local_id,
               sessionId: recordingSessionId,
+              topicId,
               title: item.title,
               recordedAt: item.recordedAt,
               durationMillis: item.durationMillis,
@@ -527,19 +561,37 @@ export default function RecordingPage() {
             };
           }
           const result = await processPendingRecordingUpload(entry);
-          if (!result.fragment) throw new Error('上传流程未返回录音片段。');
-          await removePendingRecording(item.local_id, item.uri);
+          const effectiveSessionId = result.session_id
+            ?? result.effective_session_id
+            ?? entry.sessionId;
+          if (effectiveSessionId != null) {
+            setRecordingSessionId(effectiveSessionId);
+          }
+          if (!result.fragment) {
+            if (effectiveSessionId != null) {
+              try {
+                const replaced = await refreshSessionRecordings(
+                  effectiveSessionId,
+                  item.local_id,
+                  result.asset_id,
+                );
+                if (replaced) {
+                  await removePendingRecording(item.local_id, item.uri);
+                }
+              } catch (refreshError) {
+                console.error('录音上传成功后刷新会话详情失败：', refreshError);
+              }
+            }
+            break;
+          }
+
           const serverItem = mapFragmentToRecording(result.fragment, topic);
+          await removePendingRecording(item.local_id, item.uri);
           setRecordings(current => {
             const remainingServerItems = current.filter(recording => !recording.uploadStatus && recording.fragment_id !== serverItem.fragment_id);
             const remainingPendingItems = current.filter(recording => recording.uploadStatus && recording.local_id !== item.local_id);
             return [...remainingPendingItems, serverItem, ...remainingServerItems];
           });
-          try {
-            await refreshSessionRecordings();
-          } catch (refreshError) {
-            console.error('录音上传成功后刷新会话详情失败：', refreshError);
-          }
           break;
         } catch (error) {
           console.warn('录音后台任务暂时无法继续，将自动重试。', error);
@@ -549,7 +601,7 @@ export default function RecordingPage() {
     } finally {
       uploadsInFlightRef.current.delete(item.local_id);
     }
-  }, [recordingSessionId, refreshSessionRecordings, topic]);
+  }, [recordingSessionId, refreshSessionRecordings, topic, topicId]);
 
   useEffect(() => {
     if (!recordingSessionId) return;
@@ -603,23 +655,22 @@ export default function RecordingPage() {
           durationMillis,
           uri,
           waveform: CARD_WAVE,
-          uploadStatus: recordingSessionId ? 'uploading' : undefined,
+          uploadStatus: 'uploading',
         };
 
-        if (recordingSessionId) {
-          try {
-            await savePendingRecording({
-              id: localId,
-              sessionId: recordingSessionId,
-              title: topic,
-              recordedAt,
-              durationMillis,
-              sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
-              uri,
-            }, uri);
-          } catch (storageError) {
-            console.error('保存待上传录音队列失败：', storageError);
-          }
+        try {
+          await savePendingRecording({
+            id: localId,
+            sessionId: recordingSessionId,
+            topicId,
+            title: topic,
+            recordedAt,
+            durationMillis,
+            sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
+            uri,
+          }, uri);
+        } catch (storageError) {
+          console.error('保存待上传录音队列失败：', storageError);
         }
         setRecordings(previous => [
           newRecording,
@@ -628,9 +679,7 @@ export default function RecordingPage() {
         setRecordingPhase('idle');
         setWaveHeights(REST_WAVE);
         stopInProgressRef.current = false;
-        if (recordingSessionId) {
-          void uploadRecording({ ...newRecording, uploadStatus: 'uploading' });
-        }
+        void uploadRecording({ ...newRecording, uploadStatus: 'uploading' });
       } else {
         setRecordingPhase('idle');
         setWaveHeights(REST_WAVE);
@@ -642,7 +691,7 @@ export default function RecordingPage() {
       console.error('保存录音失败：', error);
       Alert.alert('保存失败', error instanceof Error ? error.message : '音频文件未能成功保存。');
     }
-  }, [recordingPhase, recorder, recorderState.durationMillis, recordingSessionId, topic, uploadRecording]);
+  }, [recordingPhase, recorder, recorderState.durationMillis, recordingSessionId, topic, topicId, uploadRecording]);
 
   useEffect(() => {
     if (recordingPhase === 'active' && recorderState.durationMillis >= MAX_RECORDING_DURATION_MS) {

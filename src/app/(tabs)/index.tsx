@@ -6,14 +6,13 @@ import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-c
 import { Palette } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import { createRecordingSession } from '@/services/recordingService';
 import { getRecommendedTopics } from '@/services/topicService';
 import type { TopicItem } from '@/types/topic';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type { TopicItem };
@@ -34,42 +33,20 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
-  const [openingTopicId, setOpeningTopicId] = useState<number | null>(null);
-  const creatingSession = useRef(false);
+
   const openRecorder = async (topic: string, topicId?: number, sessionId?: number | null) => {
-    if (creatingSession.current) return;
 
-    if (topicId == null) {
-      router.push({ pathname: '/recorder', params: { topic } });
-      return;
-    }
+    router.push({
+      pathname: '/recorder',
+      params: {
+        topic,
+        ...(topicId != null ? { topicId: String(topicId) } : {}),
+        ...(sessionId != null
+          ? { recordingId: String(sessionId) }
+          : { newSession: '1' }),
+      },
+    });
 
-    if (sessionId != null) {
-      router.push({
-        pathname: '/recorder',
-        params: { topic, recordingId: String(sessionId) },
-      });
-      return;
-    }
-
-    creatingSession.current = true;
-    setOpeningTopicId(topicId);
-    try {
-      const session = await createRecordingSession(topicId);
-      router.push({
-        pathname: '/recorder',
-        params: {
-          topic,
-          recordingId: String(session.session_id),
-          newSession: '1',
-        },
-      });
-    } catch (error) {
-      Alert.alert('无法开始录音', error instanceof Error ? error.message : '创建录音会话失败，请稍后重试。');
-    } finally {
-      creatingSession.current = false;
-      setOpeningTopicId(null);
-    }
   };
   const [filter, setFilter] = useState<RecommendationFilter>('all');
   const [topics, setTopics] = useState<TopicItem[]>([]);
@@ -246,7 +223,6 @@ export default function HomeScreen() {
         <FamilyTopicCard
           topic={item}
           stacked={stackTopics}
-          opening={openingTopicId === item.topic_id}
           onRecord={() => void openRecorder(item.title, item.topic_id, item.session_id)}
         />
       );
@@ -256,7 +232,6 @@ export default function HomeScreen() {
       <InspirationTopicCard
         topic={item}
         stacked={stackTopics}
-        opening={openingTopicId === item.topic_id}
         onRecord={() => void openRecorder(item.title, item.topic_id, item.session_id)}
       />
     );
@@ -268,7 +243,6 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
         <FlatList<TopicItem>
           data={recommendations[filter]}
-          extraData={openingTopicId}
           keyExtractor={item => `${isFamilyTopic(item) ? 'family' : 'idea'}-${item.topic_id}`}
           renderItem={renderItem}
           ItemSeparatorComponent={TopicSeparator}

@@ -120,7 +120,32 @@ export interface RecordingSourceUploadRequest {
   content_type: string;
   size_bytes: number;
   sha256: string;
-  preferred_region: string;
+  preferred_region?: string;
+}
+
+export interface MaterialUploadAuthorizationRequest {
+  items: RecordingSourceUploadRequest[];
+  session_id?: number;
+  topic_id?: number;
+  duplicate_mode: 'ask';
+}
+
+export interface MaterialUploadAuthorizationItem {
+  status: 'upload_required' | 'reused' | string;
+  client_file_id: string;
+  asset_id: number;
+  provider: string;
+  region: string;
+  bucket: string;
+  object_key: string;
+  expires_at: string;
+  authorization?: RecordingSTSAuthorization;
+}
+
+export interface MaterialUploadAuthorizationResponse {
+  items: MaterialUploadAuthorizationItem[];
+  session_id: number;
+  topic_id: number | null;
 }
 
 export interface RecordingSourceUploadAuthorization {
@@ -135,19 +160,22 @@ export interface RecordingSourceUploadAuthorization {
   authorization: RecordingSTSAuthorization;
 }
 
-export interface CompleteRecordingSourceUploadRequest {
+export interface MaterialUploadBatchCompleteItem {
   upload_url: string;
   etag: string;
   version_id: string;
   duration_ms: number;
   sample_rate_hz: number;
   client_file_id: string;
+  purpose: 'recording';
+  asset_id: number;
 }
 
-export interface CreateRecordingFragmentRequest {
-  source_type: 'audio';
-  source_asset_id: number;
-  recorded_at: string;
+export interface MaterialUploadBatchCompleteRequest {
+  items: MaterialUploadBatchCompleteItem[];
+  duplicate_mode: 'ask';
+  session_id?: number;
+  topic_id?: number;
 }
 
 export interface RecordingSourceUploadCompleteResponse {
@@ -155,6 +183,16 @@ export interface RecordingSourceUploadCompleteResponse {
   asset_id?: number;
   client_file_id?: string;
   fragment?: RecordingFragment;
+  session_id?: number;
+  effective_session_id?: number;
+  topic_id?: number | null;
+  items?: Array<{
+    status?: string;
+    asset_id?: number;
+    client_file_id?: string;
+    fragment?: RecordingFragment;
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 

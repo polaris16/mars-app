@@ -11,10 +11,10 @@ import {
 import type {
   AttachmentUploadAuthorizationItem,
   AttachmentUploadAuthorizationResponse,
-  CompleteRecordingSourceUploadRequest,
-  CreateRecordingFragmentRequest,
+  MaterialUploadAuthorizationRequest,
+  MaterialUploadAuthorizationResponse,
+  MaterialUploadBatchCompleteRequest,
   RecordingAttachment,
-  RecordingFragment,
   RecordingSession,
   RecordingSessionDetail,
   RecordingSessionsResponse,
@@ -179,8 +179,6 @@ async function runPendingRecordingUpload(
     entry = { ...entry, nextAttemptAt: undefined };
   }
 
-  // STS credentials are intentionally not persisted. After an app restart, renew
-  // the grant before resuming a stage that needs an OSS upload.
   if (entry.stage === 'upload') {
     entry = {
       ...entry,
@@ -195,7 +193,7 @@ async function runPendingRecordingUpload(
 
   while (true) {
     if (entry.stage === 'authorize') {
-      const request: RecordingSourceUploadRequest = {
+      const item: RecordingSourceUploadRequest = {
         client_file_id: entry.clientFileId!,
         purpose: 'recording',
         filename: localFile.filename,
@@ -203,17 +201,56 @@ async function runPendingRecordingUpload(
         content_type: localFile.contentType,
         size_bytes: localFile.sizeBytes,
         sha256: localFile.sha256,
+        preferred_region: 'cn-beijing',
+      };
+      const request: MaterialUploadAuthorizationRequest = {
+        items: [item],
+        ...(entry.sessionId != null ? { session_id: entry.sessionId } : {}),
+        ...(entry.topicId != null ? { topic_id: entry.topicId } : {}),
+        duplicate_mode: 'ask',
       };
       try {
-        const response = await post<RecordingSourceUploadAuthorization>(
-          `/api/v2/recording-sessions/${entry.sessionId}/source-uploads`,
+        const response = await post<MaterialUploadAuthorizationResponse>(
+          '/api/v2/recording-sessions/material-uploads/batch',
           request
         );
-        if (!response.authorization || response.authorization.type !== 'sts' || !response.asset_id) {
+        if (!Number.isFinite(response.session_id)) {
+          throw new Error('服务器未返回有效的录音会话 ID。');
+        }
+
+        const result = response.items.find(current => current.client_file_id === entry.clientFileId);
+        if (!result || !Number.isFinite(result.asset_id)) {
           throw new Error('服务器返回的录音上传授权信息无效。');
         }
-        authorization = response;
-        const returnedExpirations = [response.expires_at, response.authorization.Expiration]
+
+        entry = { ...entry, sessionId: response.session_id };
+
+        if (result.status === 'reused') {
+          await updatePendingRecording(entry);
+          return {
+            status: 'reused',
+            asset_id: result.asset_id,
+            client_file_id: entry.clientFileId,
+            session_id: response.session_id,
+          };
+        }
+
+        if (result.status !== 'upload_required' || !result.authorization || result.authorization.type !== 'sts') {
+          throw new Error('服务器返回的录音上传授权信息无效。');
+        }
+
+        authorization = {
+          status: result.status,
+          client_file_id: result.client_file_id,
+          asset_id: result.asset_id,
+          provider: result.provider,
+          region: result.region,
+          bucket: result.bucket,
+          object_key: result.object_key,
+          expires_at: result.expires_at,
+          authorization: result.authorization,
+        };
+        const returnedExpirations = [result.expires_at, result.authorization.Expiration]
           .map(value => Date.parse(value))
           .filter(value => Number.isFinite(value));
         const serverExpiry = returnedExpirations.length ? Math.min(...returnedExpirations) : Number.POSITIVE_INFINITY;
@@ -222,7 +259,7 @@ async function runPendingRecordingUpload(
         entry = {
           ...entry,
           stage: 'upload',
-          assetId: response.asset_id,
+          assetId: result.asset_id,
           uploadRetryCount: 0,
           authorizationExpiresAt: expiresAt,
           uploadReceipt: undefined,
@@ -230,8 +267,6 @@ async function runPendingRecordingUpload(
         };
         await updatePendingRecording(entry);
       } catch {
-        // Authorization failures use a shorter fixed cadence and never surface
-        // to the user. Keep the local recording queued until authorization works.
         entry = await waitForPendingRetry(entry, AUTHORIZATION_RETRY_INTERVAL_MS);
       }
       continue;
@@ -240,13 +275,7 @@ async function runPendingRecordingUpload(
     if (entry.stage === 'upload') {
       const expiration = entry.authorizationExpiresAt ? Date.parse(entry.authorizationExpiresAt) : 0;
       if (!authorization || !entry.assetId || expiration <= Date.now() + TOKEN_EXPIRY_SAFETY_MS) {
-        entry = {
-          ...entry,
-          stage: 'authorize',
-          assetId: undefined,
-          uploadRetryCount: 0,
-          authorizationExpiresAt: undefined,
-        };
+        entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0, authorizationExpiresAt: undefined };
         await updatePendingRecording(entry);
         authorization = null;
         continue;
@@ -259,14 +288,7 @@ async function runPendingRecordingUpload(
       } catch {
         const retryCount = entry.uploadRetryCount ?? 0;
         if (retryCount >= MAX_UPLOAD_RETRIES_PER_AUTHORIZATION) {
-          entry = {
-            ...entry,
-            stage: 'authorize',
-            assetId: undefined,
-            uploadRetryCount: 0,
-            authorizationExpiresAt: undefined,
-            uploadReceipt: undefined,
-          };
+          entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0, authorizationExpiresAt: undefined, uploadReceipt: undefined };
           authorization = null;
           await updatePendingRecording(entry);
           continue;
@@ -279,62 +301,68 @@ async function runPendingRecordingUpload(
     }
 
     if (entry.stage === 'complete') {
-      if (!entry.assetId || !entry.uploadReceipt) {
+      if (entry.sessionId == null || !entry.assetId || !entry.uploadReceipt) {
         entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0 };
         await updatePendingRecording(entry);
         authorization = null;
         continue;
       }
-      const completeRequest: CompleteRecordingSourceUploadRequest = {
-        upload_url: entry.uploadReceipt.uploadUrl,
-        etag: entry.uploadReceipt.etag,
-        version_id: entry.uploadReceipt.versionId,
-        duration_ms: Math.max(0, Math.round(entry.durationMillis)),
-        sample_rate_hz: entry.sampleRateHz,
-        client_file_id: entry.clientFileId!,
+      const completeRequest: MaterialUploadBatchCompleteRequest = {
+        items: [
+          {
+            upload_url: entry.uploadReceipt.uploadUrl,
+            etag: entry.uploadReceipt.etag,
+            version_id: entry.uploadReceipt.versionId,
+            duration_ms: Math.max(0, Math.round(entry.durationMillis)),
+            sample_rate_hz: entry.sampleRateHz,
+            client_file_id: entry.clientFileId!,
+            purpose: 'recording',
+            asset_id: entry.assetId,
+          },
+        ],
+        duplicate_mode: 'ask',
+        ...(entry.sessionId != null ? { session_id: entry.sessionId } : {}),
+        ...(entry.topicId != null ? { topic_id: entry.topicId } : {}),
       };
       try {
-        await post<RecordingSourceUploadCompleteResponse>(
-          `/api/v2/recording-sessions/${entry.sessionId}/source-uploads/${entry.assetId}/complete`,
+        const response = await post<RecordingSourceUploadCompleteResponse>(
+          '/api/v2/recording-sessions/material-uploads/batch-complete',
           completeRequest
         );
-        entry = { ...entry, stage: 'fragment' };
+        const effectiveSessionId = response.session_id
+          ?? response.effective_session_id
+          ?? entry.sessionId;
+        const responseFragment = response.fragment
+          ?? response.items?.find(item => item.fragment)?.fragment;
+
+        entry = {
+          ...entry,
+          sessionId: effectiveSessionId,
+          stage: 'fragment',
+        };
         await updatePendingRecording(entry);
+
+        if (effectiveSessionId != null && responseFragment) {
+          return { fragment: responseFragment, session_id: effectiveSessionId };
+        }
+
+        return {
+          status: 'completed',
+          asset_id: entry.assetId,
+          client_file_id: entry.clientFileId,
+          session_id: effectiveSessionId,
+        };
       } catch {
         entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
       }
       continue;
     }
 
-    if (!entry.assetId) {
+    if (entry.sessionId == null || !entry.assetId) {
       entry = { ...entry, stage: 'authorize', uploadRetryCount: 0 };
       await updatePendingRecording(entry);
       authorization = null;
       continue;
-    }
-
-    try {
-      const session = await getRecordingSessionDetail(entry.sessionId);
-      const existingFragment = session.fragments?.find(fragment => fragment.source_asset?.id === entry.assetId);
-      if (existingFragment) return { fragment: existingFragment };
-    } catch {
-      entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
-      continue;
-    }
-
-    const fragmentRequest: CreateRecordingFragmentRequest = {
-      source_type: 'audio',
-      source_asset_id: entry.assetId,
-      recorded_at: entry.recordedAt,
-    };
-    try {
-      const fragment = await post<RecordingFragment>(
-        `/api/recording-sessions/${entry.sessionId}/fragments`,
-        fragmentRequest
-      );
-      return { fragment };
-    } catch {
-      entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
     }
   }
 }
@@ -376,7 +404,7 @@ export function completeAndAttachRecordingAssets(
   sessionId: number | string,
   items: { client_file_id: string; asset_id: number }[]
 ): Promise<unknown> {
-  return post(`/api/v2/recording-sessions/${encodeURIComponent(String(sessionId))}/attachment-uploads/batch-complete-and-attach`, {               
+  return post(`/api/v2/recording-sessions/${encodeURIComponent(String(sessionId))}/attachment-uploads/batch-complete-and-attach`, {
     items,
     duplicate_mode: 'ask',
   });
@@ -386,7 +414,7 @@ export async function deleteRecordingAttachment(sessionId: number | string, atta
   await deleteRequest(`/api/recording-sessions/${encodeURIComponent(String(sessionId))}/attachments/${attachmentId}`);
 }
 
-export function createRecordingSession( sessionId: number | string): Promise<RecordingSession> {
+export function createRecordingSession(sessionId: number | string): Promise<RecordingSession> {
   return post<RecordingSession>(`/api/topics/${encodeURIComponent(String(sessionId))}/start-recording`);
 }
 

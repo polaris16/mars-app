@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 
 export interface PendingRecordingEntry {
   id: string;
-  sessionId: number;
+  sessionId: number | null;
+  topicId?: number | null;
   title: string;
   recordedAt: string;
   durationMillis: number;
@@ -116,14 +117,17 @@ export async function updatePendingRecording(entry: PendingRecordingEntry) {
   });
 }
 
-export async function loadPendingRecordings(sessionId: number): Promise<PendingRecordingEntry[]> {
+export async function loadPendingRecordings(sessionId?: number | null): Promise<PendingRecordingEntry[]> {
   if (Platform.OS === 'web') {
     const entries = await webTransaction<(PendingRecordingEntry & { blob: Blob })[]>('readonly', store => store.getAll());
     return entries
-      .filter(entry => entry.sessionId === sessionId)
+      .filter(entry => sessionId == null || entry.sessionId === sessionId)
       .map(({ blob: _blob, ...entry }) => ({ ...entry, uri: `pending-recording://${entry.id}` }));
   }
-  return (await readNativeEntries()).filter(entry => entry.sessionId === sessionId);
+  const entries = await readNativeEntries();
+  return sessionId == null
+    ? entries
+    : entries.filter(entry => entry.sessionId === sessionId);
 }
 
 export async function getPendingRecordingBlob(id: string): Promise<Blob | null> {
