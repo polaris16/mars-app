@@ -1,7 +1,7 @@
 import { get, post } from '@/utils';
 
 type Page<T> = { items: T[]; page: number; page_size: number; total: number };
-type ApiUser = { id: number; display_name: string | null; avatar_url: string | null };
+export type ApiUser = { user_id: number; display_name: string | null; avatar_url: string | null };
 export type ContactRequest = {
   request_id: number;
   contact_user: ApiUser;
@@ -11,7 +11,7 @@ export type ContactRequest = {
   resolved_at: string | null;
 };
 export type ApiContact = {
-  id: number;
+  relationship_id: number;
   relationship_label: string | null;
   contact_user: ApiUser;
 };

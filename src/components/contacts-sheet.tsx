@@ -125,13 +125,13 @@ function ContactForm({ onSearch, onSendRequest, busy, saveError }: {
       {searching ? <ActivityIndicator color={Palette.accent} /> : null}
       {results?.length === 0 ? <Text dynamicTypeRamp="subheadline" style={styles.note}>没有找到该手机号对应的用户。</Text> : null}
       {results?.map(user => (
-        <View key={user.id} style={styles.result}>
-          <View style={styles.requestInfo}><Text dynamicTypeRamp="headline" style={styles.name}>{user.display_name || `用户 ${user.id}`}</Text><Text dynamicTypeRamp="subheadline" style={styles.note}>手机号匹配</Text></View>
+        <View key={user.user_id} style={styles.result}>
+          <View style={styles.requestInfo}><Text dynamicTypeRamp="headline" style={styles.name}>{user.display_name || `用户 ${user.user_id}`}</Text><Text dynamicTypeRamp="subheadline" style={styles.note}>手机号匹配</Text></View>
           <DarkButton
-            label={sendingId === user.id ? '发送中' : '添加'}
-            accessibilityLabel={`添加 ${user.display_name || user.id}`}
-            disabled={busy || sendingId === user.id}
-            onPress={async () => { setSendingId(user.id); await onSendRequest(user, message.trim()); setSendingId(null); }}
+            label={sendingId === user.user_id ? '发送中' : '添加'}
+            accessibilityLabel={`添加 ${user.display_name || user.user_id}`}
+            disabled={busy || sendingId === user.user_id}
+            onPress={async () => { setSendingId(user.user_id); await onSendRequest(user, message.trim()); setSendingId(null); }}
           />
         </View>
       ))}

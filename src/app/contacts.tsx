@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -69,8 +69,8 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
   const loadDirectory = useCallback(async () => {
     const [apiContacts, apiRequests] = await Promise.all([fetchContacts(), fetchIncomingRequests()]);
     const contacts: Contact[] = apiContacts.map(item => ({
-      id: String(item.id),
-      name: item.contact_user.display_name || `用户 ${item.contact_user.id}`,
+      id: String(item.relationship_id),
+      name: item.contact_user.display_name || `用户 ${item.contact_user.user_id}`,
       note: '',
       tag: item.relationship_label || '好友',
       ...(item.contact_user.avatar_url ? { avatarUrl: item.contact_user.avatar_url } : {}),
@@ -133,7 +133,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
     setBusy(true);
     setSaveError('');
     try {
-      await sendContactRequest(target.id, message);
+      await sendContactRequest(target.user_id, message);
       setSaveError('好友申请已发送。');
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : '发送好友申请失败。');
@@ -310,7 +310,7 @@ function mapRequest(request: ContactRequest): ContactRequestItem {
   return {
     id: String(request.request_id),
     requestId: request.request_id,
-    name: contactUser.display_name || `用户 ${contactUser.id}`,
+    name: contactUser.display_name || `用户 ${contactUser.user_id}`,
     note: request.message || '',
     ...(contactUser.avatar_url ? { avatarUrl: contactUser.avatar_url } : {}),
   };
