@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 export type BenefitEnterprise = {
-  id: number;
+  enterprise_id: number;
   code: string;
   display_name: string;
   icon_url: string | null;
@@ -35,7 +35,7 @@ export type BenefitCard = {
 };
 
 export type BenefitContact = {
-  id: number;
+  enterprise_member_id: number;
   work_display_name: string;
   work_title: string;
   work_phone: string;

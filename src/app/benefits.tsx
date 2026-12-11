@@ -68,7 +68,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
   const loading = authenticated && (requestState.authenticated !== authenticated || requestState.loading);
 
   const visiblePlans = hasBinding ? [...plans, {
-    enterprise: { id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
+    enterprise: { enterprise_id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
     card_count: demoCodePlan.cards.length,
     packages: [demoCodePlan],
   }] : plans;
@@ -307,7 +307,7 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
         </View>
         {plan.contacts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.secondary}>暂未分配客户经理</Text>}
         {plan.contacts.map(manager => (
-          <View key={manager.id} style={[styles.item, styles.manager]}>
+          <View key={manager.enterprise_member_id} style={[styles.item, styles.manager]}>
             <View style={[styles.smallIcon, styles.smallIconAccent]}>
               <Ionicons name="person-outline" size={18} color={Palette.accent} accessible={false} />
             </View>
