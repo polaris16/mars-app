@@ -5,54 +5,193 @@ import { GlassScreen } from '@/components/glass-surface';
 import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import {
+  createTryOnIdempotencyKey,
+  createTryOnPreview,
+  getTryOnCategories,
+  getTryOnPreview,
+  getTryOnProducts,
+  TRY_ON_PAGE_SIZE,
+  uploadTryOnPhoto,
+} from '@/services/productService';
+import type { Product, ProductCategory } from '@/types/product';
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-const garments = [
-  { name: '极简落肩纯白 T 恤', detail: '重磅全棉 · 挺括日常', price: '¥199', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBUNYUob3dqUrl_15oN_Fho6KhsQEwpdydZH_FJ6j3tTf5HcH_kUZjIpfIsMKbv3BdrGRsvPjRwUgrymRvYQ2PlQzzp01mgxwmUDrQM9F_wNPaQWJUexX5XjnyYDHITHB-9gZjLz0iLGbsCjofvAFS9wB5uY0uBUONe4Jh8Q3h02jH3ipT9HtCq8IM4kY3mCdkNUQUMI_7sCVIYQoM6a5EWsDdOOzMnRdbSb39GHqO' },
-  { name: '黑白条纹针织', detail: '柔软微弹 · 轻松有型', price: '¥289', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCqyPdN98BAeSCUpFW3E0PlphzihqIrznokxn5PbAernx8scBz8XmC7Xx_kNTObMm0b_o5yMZhVSsstIN9VWPEVIYUVnkG49U_Trdf4TF3DVsKWv81PysvhgQQJsRy19NHSU3hSLvGxOdjvQZQbtOBzgFmmvfJoDBzK3Si06x-SRCjOP7IsPF2jw9h9jTURoqYWsNl5aH5DmCbSbDFt1nXfdqQj9zx5WWOr9wtDvxQs' },
-  { name: '燕麦灰连帽卫衣', detail: '宽松廓形 · 柔软毛圈', price: '¥349', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuArydng_e1ZIhkaVkDB3CUJXF0DpzDS1eJUKIp4SbqlcMUiM-Vh7vmwWHVCYhD_O3D5iGpV9fi1XwL8E_u3AjsmIK8NeiQmGBW1ufBvqpzWdw8oIAgX2vate-AajOYcFKSp668BDEs9KwBrr9yCP79ZNaDE0ujZYTjrLb06UIeGfKdLNesqHJMmZt45JUMMphAR2jY2kWFSG2Lf_9OwSPSrSNMMPN0cdZ68atesvKGx' },
-  { name: '薄荷绿轻薄开衫', detail: '凉感透气 · 轻盈防晒', price: '¥239', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAT2g5K__5rIB5pYHLcOuVHzbK7za0Qr1110zSl5QYBLPWuCUUUlhxV6eb_8KWLi61L6omxE7avEK5zX33wJtK_sgNuyqSgxs_tlNCj8UZtx3WsCDA2CxQDWmECFD9lZnYpJqiSUZ_kzKm35PotCn_2DH4Y2YTWrVY6nxk5Fq8KnKIX6QFqPjAaOgMZDNOPP2ZXXqCH9fcRJggQvGdpzLjdi1nKNoWk5vjLu3l7n2m7' },
-  { name: '浅蓝阔腿牛仔裤', detail: '经典水洗 · 修饰腿型', price: '¥329', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBPJdvdXECP3LoQoiN9OEYqk03v_DlsfcF7j27eFGBmE1mfHuPIAeud4VLC9QnRda1mObpf17yu2_OVemutRxo7u8az_rF5zrg4v2dj79s3dxOZtJnpepCW7gIVV_1x04v9gQw3xc0Zz4Stciw5X3KB3S29bO6ofT7Vy6KAMS8u6qeyOt3hviJbtoNZI1_WZP_RZiNt2Zmwj9qSfu-yUfM3R1ATAfUqttdtdLFsdNSp' },
-  { name: '米白百褶短裙', detail: '学院风褶裥 · 轻盈百搭', price: '¥219', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBF3sns0y86DoaCTaHm-_0fO8nacarOmTmYv6Yvw2E4G9BpYoxSQxxB9xLcZokHjEUr0CB91W7jjSExn9y1qSc_wXWcxB0bBopYI8VtZSkF6huPE6Hq3zUB7yzVj4gQDf7t_MuOElkbRdeKkp0a963VsL8AV1xyQqnKPT4tPW4HyovpwsrZOCWpRp37KoWRIK2jtb7eiKCUyBrpPAcrYFgUaASx1X-RFGnwFr8JaVrC' },
-];
-
-const categories = ['精选上装', '潮流外套', '下装裤裙', '鞋履配饰', '整套搭配'];
 
 export default function TryOnScreen() {
   const { width, fontScale } = useWindowDimensions();
   const [photo, setPhoto] = useState<string | null>(null);
-  const [category, setCategory] = useState(categories[0]);
+  const [originalPhoto, setOriginalPhoto] = useState<string | null>(null);
+  const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadedCount, setLoadedCount] = useState(0);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const requestInFlight = useRef(false);
+  const loadedCountRef = useRef(0);
+  const totalRef = useRef<number | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
   const [size, setSize] = useState('S');
-  const [selectedGarment, setSelectedGarment] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const [isCreatingPreview, setIsCreatingPreview] = useState(false);
+  const [previewStatus, setPreviewStatus] = useState<string | null>(null);
+  const pollingRef = useRef(false);
+  const [showOriginal, setShowOriginal] = useState(false);
   const gap = 12;
   const useSingleColumn = fontScale >= 1.5 || width < 340;
   const cardWidth = useSingleColumn ? Math.min(width - 32, 560) : (Math.min(width - 32, 560) - gap) / 2;
 
+  useEffect(() => {
+    let active = true;
+    getTryOnCategories()
+      .then(response => {
+        if (!active) return;
+        const enabled = response.items.filter(item => item.is_enabled).sort((a, b) => a.sort_order - b.sort_order);
+        setCategories(enabled);
+        setCategoryId(null);
+      })
+      .catch(error => { if (active) setRequestError(error instanceof Error ? error.message : '分类加载失败'); });
+    return () => { active = false; };
+  }, []);
+
+  const loadPage = useCallback(async (pageToLoad: number, replace: boolean) => {
+    if (requestInFlight.current) return;
+    if (!replace && totalRef.current !== null && loadedCountRef.current >= totalRef.current) return;
+
+    requestInFlight.current = true;
+    if (replace) setLoading(true);
+    else setLoadingMore(true);
+    setRequestError(null);
+    try {
+      const response = await getTryOnProducts(pageToLoad, TRY_ON_PAGE_SIZE);
+      setProducts(current => replace ? response.items : [...current, ...response.items]);
+      setPage(response.page);
+      setTotal(response.total);
+      totalRef.current = response.total;
+
+      const nextLoadedCount = response.items.length === 0
+        ? response.total
+        : replace
+          ? response.items.length
+          : loadedCountRef.current + response.items.length;
+      loadedCountRef.current = nextLoadedCount;
+      setLoadedCount(nextLoadedCount);
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : '商品加载失败');
+    } finally {
+      requestInFlight.current = false;
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void loadPage(1, true); }, 0);
+    return () => clearTimeout(timer);
+  }, [loadPage]);
+
+  const visibleProducts = useMemo(() => {
+    const tryOnProducts = products.filter(product => product.generation_modes?.includes('try_on'));
+    return categoryId === null ? tryOnProducts : tryOnProducts.filter(product => product.category_id === categoryId);
+  }, [products, categoryId]);
+  const hasMore = total === null || loadedCount < total;
+
+  const loadMore = () => {
+    if (!loading && !loadingMore && hasMore) void loadPage(page + 1, false);
+  };
+
+  const selectCategory = (nextCategoryId: number | null) => {
+    setCategoryId(nextCategoryId);
+    setSelectedProductId(null);
+  };
+
   const pickPhoto = async () => {
+    if (!selectedProductId) {
+      Alert.alert('请先选择商品', '选择一件商品后，再上传照片开始换装。');
+      return;
+    }
     if (isPickingPhoto) return;
     setIsPickingPhoto(true);
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('需要访问权限', '请允许访问照片图库后上传试装照片。');
+        return;
+      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
         quality: 0.8,
       });
-      if (!result.canceled) setPhoto(result.assets[0]?.uri ?? null);
+      if (!result.canceled) {
+        const asset = result.assets[0];
+        if (asset?.uri) {
+          setPhoto(asset.uri);
+          setOriginalPhoto(asset.uri);
+          setPreviewStatus(null);
+          void runTryOn(asset.uri, asset.fileName, asset.mimeType);
+        }
+      }
     } catch {
       Alert.alert('无法打开照片', '请稍后重试。');
     } finally {
       setIsPickingPhoto(false);
     }
   };
+
+  const runTryOn = async (uri: string, filename?: string | null, mimeType?: string | null) => {
+    if (!selectedProduct || isCreatingPreview) return;
+    setIsCreatingPreview(true);
+    setPreviewStatus('正在上传照片…');
+    try {
+      const uploadedPhoto = await uploadTryOnPhoto(uri, filename, mimeType);
+      setPreviewStatus('正在生成试穿效果…');
+      const created = await createTryOnPreview(
+        uploadedPhoto.photo_id,
+        selectedProduct.product_id,
+        selectedProduct.product_version_id,
+        createTryOnIdempotencyKey()
+      );
+      const previewId = created.preview_id;
+      pollingRef.current = true;
+      let preview = created;
+      for (let attempt = 0; attempt < 60 && pollingRef.current; attempt += 1) {
+        if (preview.status === 'succeeded' && preview.preview_url) {
+          setPhoto(preview.preview_url);
+          setPreviewStatus(null);
+          return;
+        }
+        if (preview.status === 'failed') {
+          throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
+        }
+        setPreviewStatus(preview.status === 'queued' ? '正在排队生成…' : '正在生成试穿效果…');
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!pollingRef.current) return;
+        preview = await getTryOnPreview(previewId);
+      }
+      if (pollingRef.current) setPreviewStatus('生成时间较长，请稍后重试。');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '换装失败，请稍后重试。';
+      setPreviewStatus(null);
+      Alert.alert('换装未完成', message);
+    } finally {
+      pollingRef.current = false;
+      setIsCreatingPreview(false);
+    }
+  };
+
+  const selectedProduct = products.find(item => item.product_id === selectedProductId);
 
   return (
     <GlassScreen>
@@ -63,7 +202,7 @@ export default function TryOnScreen() {
           <ContentPressable
             accessibilityLabel="还原搭配"
             onPress={() => {
-              setSelectedGarment(0);
+              setSelectedProductId(null);
               setSize('S');
               setFlipped(false);
               setZoomed(false);
@@ -73,30 +212,34 @@ export default function TryOnScreen() {
             <Ionicons name="refresh-outline" size={22} color={Palette.subtleForeground} accessible={false} />
           </ContentPressable>
         </View>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => {
+          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 240) loadMore();
+        }} scrollEventThrottle={250}>
           <View style={styles.modelCard}>
             <View style={[styles.modelCanvas, { height: Math.min(width * 1.05, 440) }]}>
               {photo ? (
-                <Image source={{ uri: photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+                <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
               ) : (
                 <Image source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3CSqh-z98QFINpSJO5D1ZzABS4Ovb6u0ONA99jIKJ4Puw2KD2rtkW4GsPoizy8m_HlIvFzGnT614nIBXbaiIYxDU7TGwWDHOs2DtEufbIuNMVyvZpwBV8jRPbMTyJvcitnRndDbOjwvc_InEqrzlpraTArITDkjGWikgbQBkiIeNF2lsJYAsf5yMwP1BqhK6iid0aSQKJJNZW_c2aHePK9TjpHqIyCZpBkUIlhEev' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
               )}
-              <View style={styles.readyBadge}><View style={styles.readyDot} /><Text dynamicTypeRamp="caption1" style={styles.readyText}>{photo ? '已选择照片' : '示例模特'}</Text></View>
+              <View style={styles.readyBadge}><View style={styles.readyDot} /><Text dynamicTypeRamp="caption1" style={styles.readyText}>{previewStatus ?? (originalPhoto ? '试穿预览' : '示例模特')}</Text></View>
               <View style={styles.canvasControls}>
-                <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => Alert.alert('原图对比', '选择个人照片后可预览对比。')} />
+                <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
                 <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
                 <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
               </View>
             </View>
             <View style={styles.bodyInfo}>
               <View style={styles.bodyIcon}><Ionicons name="body-outline" size={17} color={Palette.subtleForeground} /></View>
-              <View style={styles.bodyCopy}><Text dynamicTypeRamp="footnote" style={styles.bodyTitle}>选择个人照片进行试穿</Text></View>
-              <DarkButton label={isPickingPhoto ? '正在打开…' : photo ? '更换照片' : '上传照片'} disabled={isPickingPhoto} onPress={pickPhoto} />
+              <View style={styles.bodyCopy}><Text dynamicTypeRamp="footnote" style={styles.bodyTitle}>{selectedProduct ? `已选择：${selectedProduct.name}` : '先选择单品，再上传照片'}</Text></View>
+              <DarkButton label={isPickingPhoto ? '正在打开…' : isCreatingPreview ? '生成中…' : originalPhoto ? '更换照片' : '上传照片'} disabled={isPickingPhoto || isCreatingPreview || !selectedProduct} onPress={pickPhoto} />
             </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
-            {categories.map(item => <Pill key={item} label={item} active={category === item} onPress={() => setCategory(item)} />)}
+            <Pill label="全部" active={categoryId === null} onPress={() => selectCategory(null)} />
+            {categories.map(item => <Pill key={item.category_id} label={item.name} active={categoryId === item.category_id} onPress={() => selectCategory(item.category_id)} />)}
           </ScrollView>
 
           <View style={styles.sizePanel}>
@@ -106,13 +249,20 @@ export default function TryOnScreen() {
 
           <View style={styles.catalogHeading}><Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.catalogTitle}>单品试穿库</Text><Text dynamicTypeRamp="footnote" style={styles.catalogNote}>选择单品预览搭配</Text></View>
           <View style={styles.grid}>
-            {garments.map((item, index) => <View key={item.name} style={[styles.garmentCard, { width: cardWidth }]}>
-              <Image source={{ uri: item.image }} resizeMode="contain" style={styles.garmentImage} />
-              <Text dynamicTypeRamp="footnote" style={styles.garmentName}>{item.name}</Text>
-              <Text dynamicTypeRamp="footnote" style={styles.garmentDetail}>{item.detail}</Text>
-              <View style={styles.garmentBottom}><Text dynamicTypeRamp="caption1" style={styles.price}>{item.price}</Text><Pressable onPress={() => setSelectedGarment(index)} accessibilityRole="button" accessibilityState={{ selected: selectedGarment === index }} accessibilityLabel={`${selectedGarment === index ? '已选择' : '选择'}${item.name}`} style={({ pressed }) => [styles.tryButton, selectedGarment === index && styles.tryButtonActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.tryButtonText, selectedGarment === index && styles.tryButtonTextActive]}>{selectedGarment === index ? '已选择' : '选择'}</Text></Pressable></View>
-            </View>)}
+            {visibleProducts.map(item => {
+              const selected = selectedProductId === item.product_id;
+              return <View key={item.product_id} style={[styles.garmentCard, { width: cardWidth }]}>
+              {item.cover?.image_url ? <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={styles.garmentImage} /> : <View style={styles.garmentImage} />}
+                <Text dynamicTypeRamp="footnote" style={styles.garmentName}>{item.name}</Text>
+              <Text dynamicTypeRamp="footnote" style={styles.garmentDetail}>{item.currency === 'CNY' ? '人民币' : item.currency} · 商品试穿</Text>
+              <View style={styles.garmentBottom}><Text dynamicTypeRamp="caption1" style={styles.price}>{formatPrice(item.price_minor, item.currency)}</Text><Pressable onPress={() => { pollingRef.current = false; setSelectedProductId(item.product_id); setPreviewStatus(null); setShowOriginal(false); if (originalPhoto) setPhoto(originalPhoto); }} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${selected ? '已选择' : '选择'}${item.name}`} style={({ pressed }) => [styles.tryButton, selected && styles.tryButtonActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.tryButtonText, selected && styles.tryButtonTextActive]}>{selected ? '已选择' : '选择'}</Text></Pressable></View>
+            </View>})}
           </View>
+          {loading && <ActivityIndicator color={Palette.primary} />}
+          {requestError && <View style={styles.listMessage}><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>{requestError}</Text><Pressable onPress={() => void loadPage(products.length ? page + 1 : 1, products.length === 0)}><Text dynamicTypeRamp="footnote" style={styles.retryText}>重试</Text></Pressable></View>}
+          {!loading && !requestError && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
+          {loadingMore && <View style={styles.listMessage}><ActivityIndicator color={Palette.primary} /><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>正在加载更多…</Text></View>}
+          {!loading && !loadingMore && !hasMore && products.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>没有更多商品了</Text>}
         </ScrollView>
       </SafeAreaView>
     </GlassScreen>
@@ -125,6 +275,12 @@ function RoundControl({ label, icon, onPress }: { label: string; icon: React.Com
 
 function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={({ pressed }) => [styles.pill, active && styles.pillActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text></Pressable>;
+}
+
+function formatPrice(priceMinor: number, currency: string) {
+  const amount = (priceMinor / 100).toFixed(2).replace(/\.00$/, '');
+  const symbol = currency === 'CNY' ? '¥' : `${currency} `;
+  return `${symbol}${amount}`;
 }
 
 const styles = StyleSheet.create({
@@ -164,6 +320,9 @@ const styles = StyleSheet.create({
   catalogTitle: { ...Typography.headline, color: Palette.foreground },
   catalogNote: { ...Typography.footnote, color: Palette.mutedForeground },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  listMessage: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  listMessageText: { ...Typography.footnote, color: Palette.mutedForeground, textAlign: 'center' },
+  retryText: { ...Typography.footnoteEmphasized, color: Palette.primary },
   garmentCard: { overflow: 'hidden', padding: 10, borderWidth: 1, borderColor: Palette.border, borderRadius: 16, backgroundColor: Palette.surface },
   garmentImage: { width: '100%', height: 150, borderRadius: 11, backgroundColor: Palette.muted },
   garmentName: { ...Typography.footnoteEmphasized, color: Palette.foreground, marginTop: 9 },
