@@ -219,9 +219,9 @@ export default function TryOnScreen() {
           <View style={styles.modelCard}>
             <View style={[styles.modelCanvas, { height: Math.min(width * 1.05, 440) }]}>
               {photo ? (
-                <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+                <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="contain" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
               ) : (
-                <Image source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3CSqh-z98QFINpSJO5D1ZzABS4Ovb6u0ONA99jIKJ4Puw2KD2rtkW4GsPoizy8m_HlIvFzGnT614nIBXbaiIYxDU7TGwWDHOs2DtEufbIuNMVyvZpwBV8jRPbMTyJvcitnRndDbOjwvc_InEqrzlpraTArITDkjGWikgbQBkiIeNF2lsJYAsf5yMwP1BqhK6iid0aSQKJJNZW_c2aHePK9TjpHqIyCZpBkUIlhEev' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+                <Image source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3CSqh-z98QFINpSJO5D1ZzABS4Ovb6u0ONA99jIKJ4Puw2KD2rtkW4GsPoizy8m_HlIvFzGnT614nIBXbaiIYxDU7TGwWDHOs2DtEufbIuNMVyvZpwBV8jRPbMTyJvcitnRndDbOjwvc_InEqrzlpraTArITDkjGWikgbQBkiIeNF2lsJYAsf5yMwP1BqhK6iid0aSQKJJNZW_c2aHePK9TjpHqIyCZpBkUIlhEev' }} resizeMode="contain" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
               )}
               <View style={styles.readyBadge}><View style={styles.readyDot} /><Text dynamicTypeRamp="caption1" style={styles.readyText}>{previewStatus ?? (originalPhoto ? '试穿预览' : '示例模特')}</Text></View>
               <View style={styles.canvasControls}>

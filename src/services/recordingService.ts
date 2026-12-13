@@ -1,26 +1,26 @@
 import { sha256File, uploadFileToOss } from '@/services/oss-utils';
 import {
-  getPendingRecordingBlob,
-  updatePendingRecording,
-  type PendingRecordingEntry,
+    getPendingRecordingBlob,
+    updatePendingRecording,
+    type PendingRecordingEntry,
 } from '@/services/pending-recordings';
 import {
-  RECORDING_STS_TOKEN_VALIDITY_MS,
-  RECORDING_UPLOAD_RETRY_INTERVAL_MS,
+    RECORDING_STS_TOKEN_VALIDITY_MS,
+    RECORDING_UPLOAD_RETRY_INTERVAL_MS,
 } from '@/services/recording-upload-config';
 import type {
-  AttachmentUploadAuthorizationItem,
-  AttachmentUploadAuthorizationResponse,
-  MaterialUploadAuthorizationRequest,
-  MaterialUploadAuthorizationResponse,
-  MaterialUploadBatchCompleteRequest,
-  RecordingAttachment,
-  RecordingSession,
-  RecordingSessionDetail,
-  RecordingSessionsResponse,
-  RecordingSourceUploadAuthorization,
-  RecordingSourceUploadCompleteResponse,
-  RecordingSourceUploadRequest
+    AttachmentUploadAuthorizationItem,
+    AttachmentUploadAuthorizationResponse,
+    MaterialUploadAuthorizationRequest,
+    MaterialUploadAuthorizationResponse,
+    MaterialUploadBatchCompleteRequest,
+    RecordingAttachment,
+    RecordingSession,
+    RecordingSessionDetail,
+    RecordingSessionsResponse,
+    RecordingSourceUploadAuthorization,
+    RecordingSourceUploadCompleteResponse,
+    RecordingSourceUploadRequest
 } from '@/types/recording';
 import { delete as deleteRequest, get, post } from '@/utils';
 import * as Crypto from 'expo-crypto';
@@ -412,6 +412,12 @@ export function completeAndAttachRecordingAssets(
 
 export async function deleteRecordingAttachment(sessionId: number | string, attachmentId: number): Promise<void> {
   await deleteRequest(`/api/recording-sessions/${encodeURIComponent(String(sessionId))}/attachments/${attachmentId}`);
+}
+
+export async function deleteRecordingFragment(sessionId: number | string, fragmentId: number): Promise<void> {
+  await deleteRequest(
+    `/api/recording-sessions/${encodeURIComponent(String(sessionId))}/fragments/${encodeURIComponent(String(fragmentId))}`,
+  );
 }
 
 export function createRecordingSession(sessionId: number | string): Promise<RecordingSession> {

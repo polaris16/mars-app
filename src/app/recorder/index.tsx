@@ -14,7 +14,11 @@ import {
   savePendingRecording,
   type PendingRecordingEntry,
 } from '@/services/pending-recordings';
-import { getRecordingSessionDetail, processPendingRecordingUpload } from '@/services/recordingService';
+import {
+  deleteRecordingFragment,
+  getRecordingSessionDetail,
+  processPendingRecordingUpload,
+} from '@/services/recordingService';
 
 import type { RecordingItem, RecordingSessionDetail } from '@/types/recording';
 import { Ionicons } from '@expo/vector-icons';
@@ -198,12 +202,14 @@ function RecordingCard({
   onPlay,
   onMore,
   playing,
+  deleting,
 }: {
   item: RecordingItem;
   title: string;
   onPlay: () => void;
   onMore: () => void;
   playing: boolean;
+  deleting: boolean;
 }) {
   return (
     <View style={styles.card}>
@@ -218,6 +224,11 @@ function RecordingCard({
             {item.uploadStatus && (
               <View style={styles.statusBadge}>
                 <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>同步中</Text>
+              </View>
+            )}
+            {deleting && (
+              <View style={styles.statusBadge}>
+                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>删除中…</Text>
               </View>
             )}
           </View>
@@ -237,9 +248,10 @@ function RecordingCard({
 
         <Pressable
           onPress={onMore}
+          disabled={deleting}
           accessibilityRole="button"
           accessibilityLabel={`${title}的更多操作`}
-          style={({ pressed }) => [styles.moreButton, pressed && styles.moreButtonPressed]}
+          style={({ pressed }) => [styles.moreButton, (pressed || deleting) && styles.moreButtonPressed]}
         >
           <Ionicons
             name="ellipsis-horizontal"
@@ -390,6 +402,7 @@ export default function RecordingPage() {
   const sessionLoadError = currentSessionLoadState?.status === 'error' ? currentSessionLoadState.message : null;
   const [waveHeights, setWaveHeights] = useState(REST_WAVE);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [recordingControlsHeight, setRecordingControlsHeight] = useState(160);
   // 新建的会话或没有会话时没有要加载的详情，日期直接用今天。
   const [noteCreatedAt, setNoteCreatedAt] = useState<string | null>(
@@ -754,15 +767,57 @@ export default function RecordingPage() {
     }
   };
 
-  const removeRecording = (item: RecordingItem) => {
-    if (item.uploadStatus === 'uploading') return;
-    if (playingId === item.local_id) {
-      playerRef.current?.remove();
-      playerRef.current = null;
-      setPlayingId(null);
+  const removeRecording = async (item: RecordingItem) => {
+    console.log('[recording-delete] removing recording', { localId: item.local_id, fragmentId: item.fragment_id, sessionId: item.session_id });
+    if (item.uploadStatus === 'uploading') {
+      Alert.alert('删除失败', '录音正在上传，请上传完成后再删除。');
+      return;
+    }
+    if (deletingIds.has(item.local_id)) return;
+
+    const rawSessionId = item.session_id ?? recordingSessionId;
+    const sessionId = typeof rawSessionId === 'number'
+      ? rawSessionId
+      : Number(String(rawSessionId ?? '').trim());
+    const fragmentId = typeof item.fragment_id === 'number'
+      ? item.fragment_id
+      : Number(String(item.fragment_id ?? '').trim());
+
+    if (!Number.isFinite(sessionId) || !Number.isFinite(fragmentId) || fragmentId <= 0) {
+      console.warn('删除录音片段参数无效：', {
+        localId: item.local_id,
+        rawSessionId,
+        fragmentId: item.fragment_id,
+      });
+      Alert.alert('删除失败', '无法获取录音片段或会话信息。');
+      return;
     }
 
-    setRecordings(previous => previous.filter(record => record.local_id !== item.local_id));
+    setDeletingIds(previous => {
+      const next = new Set(previous);
+      next.add(item.local_id);
+      return next;
+    });
+
+    try {
+      console.log('[recording-delete] deleting fragment', { sessionId, fragmentId, localId: item.local_id });
+      await deleteRecordingFragment(sessionId, fragmentId);
+      if (playingId === item.local_id) {
+        playerRef.current?.remove();
+        playerRef.current = null;
+        setPlayingId(null);
+      }
+      setRecordings(previous => previous.filter(record => record.local_id !== item.local_id));
+    } catch (error) {
+      console.error('删除录音片段失败：', error);
+      Alert.alert('删除失败', error instanceof Error ? error.message : '无法删除该录音片段，请稍后重试。');
+    } finally {
+      setDeletingIds(previous => {
+        const next = new Set(previous);
+        next.delete(item.local_id);
+        return next;
+      });
+    }
   };
 
   // 更多操作：同步中的录音还不能删除，不显示删除项
@@ -901,6 +956,7 @@ export default function RecordingPage() {
                         item={item}
                         title={title}
                         playing={playingId === item.local_id}
+                        deleting={deletingIds.has(item.local_id)}
                         onPlay={() => playRecording(item)}
                         onMore={() => showMoreActions(item, title)}
                       />
