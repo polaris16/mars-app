@@ -1,8 +1,9 @@
+import { BottomSheet, BottomSheetScrollView } from '@/components/bottom-sheet';
 import { ContentPressable } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassScreen } from '@/components/glass-surface';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { GlassScreen, GlassToolbar } from '@/components/glass-surface';
+import { Palette } from '@/constants/colors';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import {
@@ -21,10 +22,16 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+/** 底部玻璃胶囊距屏幕侧边的距离。 */
+const FOOTER_SIDE_MARGIN = 20;
+/** 共享 BottomSheet 内容区的左右内边距。 */
+const SHEET_PADDING = 20;
 
 export default function TryOnScreen() {
   const { width, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [photo, setPhoto] = useState<string | null>(null);
   const [originalPhoto, setOriginalPhoto] = useState<string | null>(null);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
@@ -40,17 +47,24 @@ export default function TryOnScreen() {
   const loadedCountRef = useRef(0);
   const totalRef = useRef<number | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
-  const [size, setSize] = useState('S');
   const [flipped, setFlipped] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  // 照片上传成功后服务端返回的 ID；为 null 时不能打扮。
+  const [uploadedPhotoId, setUploadedPhotoId] = useState<number | null>(null);
   const [isCreatingPreview, setIsCreatingPreview] = useState(false);
   const [previewStatus, setPreviewStatus] = useState<string | null>(null);
   const pollingRef = useRef(false);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [garmentSheetVisible, setGarmentSheetVisible] = useState(false);
   const gap = 12;
   const useSingleColumn = fontScale >= 1.5 || width < 340;
-  const cardWidth = useSingleColumn ? Math.min(width - 32, 560) : (Math.min(width - 32, 560) - gap) / 2;
+  // 服装列表在弹窗内：弹窗最宽 540，左右各留 SHEET_PADDING 内边距。
+  const sheetContentWidth = Math.min(width, 540) - SHEET_PADDING * 2;
+  const cardWidth = useSingleColumn ? sheetContentWidth : (sheetContentWidth - gap) / 2;
+  // 服装多为竖向，图片区取 4:5；单列时卡片很宽，限制高度避免一张图占满一屏。
+  const garmentImageHeight = Math.min(cardWidth * 1.25, 240);
 
   useEffect(() => {
     let active = true;
@@ -117,11 +131,7 @@ export default function TryOnScreen() {
   };
 
   const pickPhoto = async () => {
-    if (!selectedProductId) {
-      Alert.alert('请先选择商品', '选择一件商品后，再上传照片开始换装。');
-      return;
-    }
-    if (isPickingPhoto) return;
+    if (isPickingPhoto || isUploadingPhoto || isCreatingPreview) return;
     setIsPickingPhoto(true);
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -136,12 +146,7 @@ export default function TryOnScreen() {
       });
       if (!result.canceled) {
         const asset = result.assets[0];
-        if (asset?.uri) {
-          setPhoto(asset.uri);
-          setOriginalPhoto(asset.uri);
-          setPreviewStatus(null);
-          void runTryOn(asset.uri, asset.fileName, asset.mimeType);
-        }
+        if (asset?.uri) void uploadPhoto(asset.uri, asset.fileName, asset.mimeType);
       }
     } catch {
       Alert.alert('无法打开照片', '请稍后重试。');
@@ -150,15 +155,39 @@ export default function TryOnScreen() {
     }
   };
 
-  const runTryOn = async (uri: string, filename?: string | null, mimeType?: string | null) => {
-    if (!selectedProduct || isCreatingPreview) return;
-    setIsCreatingPreview(true);
-    setPreviewStatus('正在上传照片…');
+  const uploadPhoto = async (uri: string, filename?: string | null, mimeType?: string | null) => {
+    // 上传失败时回到上一张已上传成功的照片，避免画面与可用的 photo_id 不一致。
+    const previous = { photo, originalPhoto, uploadedPhotoId };
+    setIsUploadingPhoto(true);
+    setUploadedPhotoId(null);
+    setPhoto(uri);
+    setOriginalPhoto(uri);
+    setShowOriginal(false);
+    // 上传进度只在底部按钮上显示「上传中…」；这里清掉上一次生成留下的状态文字。
+    setPreviewStatus(null);
     try {
       const uploadedPhoto = await uploadTryOnPhoto(uri, filename, mimeType);
-      setPreviewStatus('正在生成试穿效果…');
+      setUploadedPhotoId(uploadedPhoto.photo_id);
+    } catch (error) {
+      setPhoto(previous.photo);
+      setOriginalPhoto(previous.originalPhoto);
+      setUploadedPhotoId(previous.uploadedPhotoId);
+      Alert.alert('照片上传失败', error instanceof Error ? error.message : '请稍后重试。');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const startTryOn = async () => {
+    if (!selectedProduct || uploadedPhotoId === null || isCreatingPreview) return;
+    setGarmentSheetVisible(false);
+    setIsCreatingPreview(true);
+    setShowOriginal(false);
+    if (originalPhoto) setPhoto(originalPhoto);
+    setPreviewStatus(null);
+    try {
       const created = await createTryOnPreview(
-        uploadedPhoto.photo_id,
+        uploadedPhotoId,
         selectedProduct.product_id,
         selectedProduct.product_version_id,
         createTryOnIdempotencyKey()
@@ -175,7 +204,6 @@ export default function TryOnScreen() {
         if (preview.status === 'failed') {
           throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
         }
-        setPreviewStatus(preview.status === 'queued' ? '正在排队生成…' : '正在生成试穿效果…');
         await new Promise(resolve => setTimeout(resolve, 2000));
         if (!pollingRef.current) return;
         preview = await getTryOnPreview(previewId);
@@ -192,79 +220,123 @@ export default function TryOnScreen() {
   };
 
   const selectedProduct = products.find(item => item.product_id === selectedProductId);
+  const canDressUp = uploadedPhotoId !== null && !isUploadingPhoto && !isCreatingPreview;
+  // 已上传、尚未生成试穿效果时不显示状态标签。
+  const canvasStatus = previewStatus ?? (!originalPhoto ? '示例模特' : showOriginal || photo === originalPhoto ? null : '试穿预览');
 
   return (
     <GlassScreen>
-      <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-        <StatusBar barStyle="dark-content" />
-        <View style={styles.header}>
-          <GlassBackToolbar title="打扮" onBack={() => router.back()} />
-          <ContentPressable
-            accessibilityLabel="还原搭配"
-            onPress={() => {
-              setSelectedProductId(null);
-              setSize('S');
-              setFlipped(false);
-              setZoomed(false);
-            }}
-            surfaceStyle={styles.resetButton}
-          >
-            <Ionicons name="refresh-outline" size={22} color={Palette.subtleForeground} accessible={false} />
-          </ContentPressable>
+      <StatusBar barStyle="dark-content" />
+      {/* 图片从屏幕最顶端铺起，标题栏与控件浮在图片上。 */}
+      <View style={styles.modelCanvas}>
+        {photo ? (
+          <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+        ) : (
+            <Image source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3CSqh-z98QFINpSJO5D1ZzABS4Ovb6u0ONA99jIKJ4Puw2KD2rtkW4GsPoizy8m_HlIvFzGnT614nIBXbaiIYxDU7TGwWDHOs2DtEufbIuNMVyvZpwBV8jRPbMTyJvcitnRndDbOjwvc_InEqrzlpraTArITDkjGWikgbQBkiIeNF2lsJYAsf5yMwP1BqhK6iid0aSQKJJNZW_c2aHePK9TjpHqIyCZpBkUIlhEev' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+        )}
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <View style={styles.header}>
+            <GlassBackToolbar title="" onBack={() => router.back()} />
+            <ContentPressable
+              accessibilityLabel="还原搭配"
+              onPress={() => {
+                setSelectedProductId(null);
+                setFlipped(false);
+                setZoomed(false);
+              }}
+              surfaceStyle={styles.resetButton}
+            >
+              <Ionicons name="refresh-outline" size={22} color={Palette.subtleForeground} accessible={false} />
+            </ContentPressable>
+          </View>
+          <View style={styles.canvasOverlay}>
+            {canvasStatus && <View style={styles.readyBadge}><View style={styles.readyDot} /><Text dynamicTypeRamp="caption1" style={styles.readyText}>{canvasStatus}</Text></View>}
+            <View style={styles.canvasControls}>
+              <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
+              <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
+              <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
+            </View>
+          </View>
+        </SafeAreaView>
+        {/* 底部操作栏：与首页 TabBar 同一风格的悬浮玻璃胶囊，靠右悬浮。 */}
+        <View
+          style={[styles.footer, {
+            paddingBottom: Math.max(insets.bottom, 12),
+            paddingLeft: insets.left + FOOTER_SIDE_MARGIN,
+            paddingRight: insets.right + FOOTER_SIDE_MARGIN,
+          }]}
+        >
+          <GlassToolbar accessibilityLabel="打扮操作栏" style={styles.footerBar}>
+            <BarAction
+              icon="image-outline"
+              label={isPickingPhoto ? '正在打开…' : isUploadingPhoto ? '上传中…' : originalPhoto ? '更换照片' : '上传照片'}
+              disabled={isPickingPhoto || isUploadingPhoto || isCreatingPreview}
+              onPress={pickPhoto}
+            />
+            <BarAction
+              icon="shirt-outline"
+              label={isCreatingPreview ? '生成中…' : '打扮'}
+              accessibilityLabel={isCreatingPreview ? '正在生成试穿效果' : '打扮，选择服装'}
+              disabled={!canDressUp}
+              onPress={() => setGarmentSheetVisible(true)}
+            />
+          </GlassToolbar>
         </View>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => {
+      </View>
+
+      <BottomSheet
+        visible={garmentSheetVisible}
+        title="单品试穿库"
+        onClose={() => setGarmentSheetVisible(false)}
+        closeVariant="glass-icon"
+        dismissOnBackdropPress
+        expanded
+      >
+        {/* 分类筛选固定在列表上方，横向滚动时一直滑到弹窗边缘。 */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroller} contentContainerStyle={styles.categoryList}>
+          <Pill label="全部" active={categoryId === null} onPress={() => selectCategory(null)} />
+          {categories.map(item => <Pill key={item.category_id} label={item.name} active={categoryId === item.category_id} onPress={() => selectCategory(item.category_id)} />)}
+        </ScrollView>
+        <BottomSheetScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => {
           const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
           if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 240) loadMore();
         }} scrollEventThrottle={250}>
-          <View style={styles.modelCard}>
-            <View style={[styles.modelCanvas, { height: Math.min(width * 1.05, 440) }]}>
-              {photo ? (
-                <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="contain" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
-              ) : (
-                <Image source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3CSqh-z98QFINpSJO5D1ZzABS4Ovb6u0ONA99jIKJ4Puw2KD2rtkW4GsPoizy8m_HlIvFzGnT614nIBXbaiIYxDU7TGwWDHOs2DtEufbIuNMVyvZpwBV8jRPbMTyJvcitnRndDbOjwvc_InEqrzlpraTArITDkjGWikgbQBkiIeNF2lsJYAsf5yMwP1BqhK6iid0aSQKJJNZW_c2aHePK9TjpHqIyCZpBkUIlhEev' }} resizeMode="contain" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
-              )}
-              <View style={styles.readyBadge}><View style={styles.readyDot} /><Text dynamicTypeRamp="caption1" style={styles.readyText}>{previewStatus ?? (originalPhoto ? '试穿预览' : '示例模特')}</Text></View>
-              <View style={styles.canvasControls}>
-                <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
-                <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
-                <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
-              </View>
-            </View>
-            <View style={styles.bodyInfo}>
-              <View style={styles.bodyIcon}><Ionicons name="body-outline" size={17} color={Palette.subtleForeground} /></View>
-              <View style={styles.bodyCopy}><Text dynamicTypeRamp="footnote" style={styles.bodyTitle}>{selectedProduct ? `已选择：${selectedProduct.name}` : '先选择单品，再上传照片'}</Text></View>
-              <DarkButton label={isPickingPhoto ? '正在打开…' : isCreatingPreview ? '生成中…' : originalPhoto ? '更换照片' : '上传照片'} disabled={isPickingPhoto || isCreatingPreview || !selectedProduct} onPress={pickPhoto} />
-            </View>
-          </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
-            <Pill label="全部" active={categoryId === null} onPress={() => selectCategory(null)} />
-            {categories.map(item => <Pill key={item.category_id} label={item.name} active={categoryId === item.category_id} onPress={() => selectCategory(item.category_id)} />)}
-          </ScrollView>
-
-          <View style={styles.sizePanel}>
-            <View style={styles.sizeTitle}><Ionicons name="color-palette-outline" size={16} color={Palette.mutedForeground} /><Text dynamicTypeRamp="footnote" style={styles.sizeCaption}>搭配尺码</Text></View>
-            <View style={styles.sizes}>{['XS', 'S', 'M', 'L'].map(value => <Pressable key={value} onPress={() => setSize(value)} accessibilityRole="button" accessibilityLabel={`尺码 ${value}`} accessibilityState={{ selected: size === value }} style={({ pressed }) => [styles.sizeButton, size === value && styles.sizeButtonSelected, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.sizeText, size === value && styles.sizeTextSelected]}>{value}</Text></Pressable>)}</View>
-          </View>
-
-          <View style={styles.catalogHeading}><Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.catalogTitle}>单品试穿库</Text><Text dynamicTypeRamp="footnote" style={styles.catalogNote}>选择单品预览搭配</Text></View>
           <View style={styles.grid}>
             {visibleProducts.map(item => {
               const selected = selectedProductId === item.product_id;
-              return <View key={item.product_id} style={[styles.garmentCard, { width: cardWidth }]}>
-              {item.cover?.image_url ? <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={styles.garmentImage} /> : <View style={styles.garmentImage} />}
-                <Text dynamicTypeRamp="footnote" style={styles.garmentName}>{item.name}</Text>
-              <Text dynamicTypeRamp="footnote" style={styles.garmentDetail}>{item.currency === 'CNY' ? '人民币' : item.currency} · 商品试穿</Text>
-              <View style={styles.garmentBottom}><Text dynamicTypeRamp="caption1" style={styles.price}>{formatPrice(item.price_minor, item.currency)}</Text><Pressable onPress={() => { pollingRef.current = false; setSelectedProductId(item.product_id); setPreviewStatus(null); setShowOriginal(false); if (originalPhoto) setPhoto(originalPhoto); }} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${selected ? '已选择' : '选择'}${item.name}`} style={({ pressed }) => [styles.tryButton, selected && styles.tryButtonActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.tryButtonText, selected && styles.tryButtonTextActive]}>{selected ? '已选择' : '选择'}</Text></Pressable></View>
-            </View>})}
+              return (
+                <Pressable
+                  key={item.product_id}
+                  onPress={() => setSelectedProductId(item.product_id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={item.name}
+                  style={({ pressed }) => [styles.garmentCard, { width: cardWidth }, selected && styles.garmentCardSelected, pressed && styles.pressed]}
+                >
+                  {item.cover?.image_url ? (
+                    <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={[styles.garmentImage, { height: garmentImageHeight }]} />
+                  ) : (
+                    <View style={[styles.garmentImage, styles.garmentImagePlaceholder, { height: garmentImageHeight }]}>
+                      <Ionicons name="shirt-outline" size={32} color={Palette.disabledForeground} accessible={false} />
+                    </View>
+                  )}
+                  {/* 选中不只靠边框颜色，同时给一个勾选标记。 */}
+                  {selected && <View style={styles.selectedBadge}><Ionicons name="checkmark" size={16} color={Palette.primaryForeground} accessible={false} /></View>}
+                  <Text dynamicTypeRamp="subheadline" style={styles.garmentName}>{item.name}</Text>
+                </Pressable>
+              );
+            })}
           </View>
           {loading && <ActivityIndicator color={Palette.primary} />}
-          {requestError && <View style={styles.listMessage}><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>{requestError}</Text><Pressable onPress={() => void loadPage(products.length ? page + 1 : 1, products.length === 0)}><Text dynamicTypeRamp="footnote" style={styles.retryText}>重试</Text></Pressable></View>}
+          {requestError && <View style={styles.listMessage}><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>{requestError}</Text><Pressable onPress={() => void loadPage(products.length ? page + 1 : 1, products.length === 0)} accessibilityRole="button" style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>重试</Text></Pressable></View>}
           {!loading && !requestError && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
           {loadingMore && <View style={styles.listMessage}><ActivityIndicator color={Palette.primary} /><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>正在加载更多…</Text></View>}
+          {/* 筛选后列表可能不足一屏而无法滚动触发加载，保留一个可点击的入口。 */}
+          {!loading && !loadingMore && !requestError && hasMore && <Pressable onPress={loadMore} accessibilityRole="button" style={({ pressed }) => [styles.listMessage, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>加载更多</Text></Pressable>}
           {!loading && !loadingMore && !hasMore && products.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>没有更多商品了</Text>}
-        </ScrollView>
-      </SafeAreaView>
+        </BottomSheetScrollView>
+        <DarkButton size="large" label="确定" disabled={!selectedProduct} onPress={() => void startTryOn()} style={styles.sheetSubmit} />
+      </BottomSheet>
     </GlassScreen>
   );
 }
@@ -273,64 +345,68 @@ function RoundControl({ label, icon, onPress }: { label: string; icon: React.Com
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.roundControl, pressed && styles.pressed]}><Ionicons name={icon} size={18} color={Palette.foreground} accessible={false} /></Pressable>;
 }
 
+/** 玻璃操作栏里的一项：图标在上、文字在下，和 TabBar 的项同样的排布。 */
+function BarAction({ label, accessibilityLabel, icon, disabled, onPress }: { label: string; accessibilityLabel?: string; icon: React.ComponentProps<typeof Ionicons>['name']; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={({ pressed }) => [styles.barAction, pressed && styles.barActionPressed, disabled && styles.pressed]}
+    >
+      <Ionicons name={icon} size={22} color={Palette.foreground} accessible={false} />
+      <Text dynamicTypeRamp="caption1" style={styles.barActionLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={({ pressed }) => [styles.pill, active && styles.pillActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text></Pressable>;
 }
 
-function formatPrice(priceMinor: number, currency: string) {
-  const amount = (priceMinor / 100).toFixed(2).replace(/\.00$/, '');
-  const symbol = currency === 'CNY' ? '¥' : `${currency} `;
-  return `${symbol}${amount}`;
-}
-
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
   header: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, gap: 8 },
   resetButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  content: { width: '100%', maxWidth: 592, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 14 },
-  modelCard: { overflow: 'hidden', borderWidth: 1, borderColor: Palette.border, borderRadius: 22, backgroundColor: Palette.surface },
-  modelCanvas: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.fill },
-  modelImage: { width: '100%', height: '100%' },
+  modelCanvas: { flex: 1, overflow: 'hidden', justifyContent: 'space-between' },
+  canvasOverlay: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingTop: 4 },
+  // 胶囊靠右悬浮，宽度随内容收紧。
+  footer: { alignItems: 'flex-end' },
+  // 高度、内边距和项圆角沿用首页 TabBar：最小高度 58、内边距 4、项圆角 25。
+  footerBar: { minHeight: 58, alignItems: 'stretch', columnGap: 4, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 30 },
+  // 最小宽度容得下最长的状态文字（「正在打开…」），文字切换时胶囊宽度不跳动。
+  barAction: { minWidth: 84, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 25 },
+  barActionPressed: { backgroundColor: 'rgba(23,23,23,0.1)' },
+  barActionLabel: { ...Typography.caption1Emphasized, color: Palette.foreground, textAlign: 'center' },
+  modelImage: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   flipped: { transform: [{ scaleX: -1 }] },
   zoomed: { transform: [{ scale: 1.18 }] },
-  readyBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: Palette.border, backgroundColor: 'rgba(255,255,255,0.94)' },
+  readyBadge: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: Palette.border, backgroundColor: 'rgba(255,255,255,0.94)' },
   readyDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Palette.success },
   readyText: { ...Typography.caption1Emphasized, color: Palette.foreground },
-  canvasControls: { position: 'absolute', top: 12, right: 12, gap: 8 },
+  // 左侧状态标签可能不显示，用 auto 外边距让按钮始终靠右。
+  canvasControls: { marginLeft: 'auto', gap: 8 },
   roundControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Palette.border, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.95)' },
+  sheetContent: { gap: 14, paddingBottom: 4 },
+  sheetSubmit: { flexShrink: 0 },
   pressed: { opacity: DIMMED_OPACITY },
-  bodyInfo: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  bodyIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: Palette.muted },
-  bodyCopy: { flex: 1, gap: 2 },
-  bodyTitle: { ...Typography.footnoteEmphasized, color: Palette.foreground },
-  categoryList: { gap: 8, paddingVertical: 2 },
+  // 抵消弹窗的左右内边距，让筛选条滚到弹窗边缘；内容仍从内边距处起排。
+  categoryScroller: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SHEET_PADDING },
+  categoryList: { gap: 8, paddingHorizontal: SHEET_PADDING, paddingVertical: 2 },
   pill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: Palette.border, borderRadius: 22, backgroundColor: Palette.surface },
   pillActive: { borderColor: Palette.primary, backgroundColor: Palette.primary },
-  pillText: { ...Typography.footnoteEmphasized, color: Palette.subtleForeground },
+  pillText: { ...Typography.subheadEmphasized, color: Palette.subtleForeground },
   pillTextActive: { color: Palette.primaryForeground },
-  sizePanel: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: Palette.border, borderRadius: 16, backgroundColor: Palette.surface },
-  sizeTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sizeCaption: { ...Typography.footnote, color: Palette.mutedForeground },
-  sizes: { flexDirection: 'row', gap: 6 },
-  sizeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Palette.muted },
-  sizeButtonSelected: { backgroundColor: Palette.primary },
-  sizeText: { ...Typography.footnote, color: Palette.foreground },
-  sizeTextSelected: { ...Typography.footnoteEmphasized, color: Palette.primaryForeground },
-  catalogHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 2 },
-  catalogTitle: { ...Typography.headline, color: Palette.foreground },
-  catalogNote: { ...Typography.footnote, color: Palette.mutedForeground },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   listMessage: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   listMessageText: { ...Typography.footnote, color: Palette.mutedForeground, textAlign: 'center' },
+  retryButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   retryText: { ...Typography.footnoteEmphasized, color: Palette.primary },
-  garmentCard: { overflow: 'hidden', padding: 10, borderWidth: 1, borderColor: Palette.border, borderRadius: 16, backgroundColor: Palette.surface },
-  garmentImage: { width: '100%', height: 150, borderRadius: 11, backgroundColor: Palette.muted },
-  garmentName: { ...Typography.footnoteEmphasized, color: Palette.foreground, marginTop: 9 },
-  garmentDetail: { ...Typography.footnote, color: Palette.mutedForeground, marginTop: 3 },
-  garmentBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5, marginTop: 9 },
-  price: { ...Typography.caption1Emphasized, color: Palette.foreground },
-  tryButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 12, backgroundColor: Palette.muted },
-  tryButtonActive: { backgroundColor: Palette.primary },
-  tryButtonText: { ...Typography.footnoteEmphasized, color: Palette.foreground },
-  tryButtonTextActive: { color: Palette.primaryForeground },
+  // 图片贴着卡片的上、左、右边铺满，由卡片的圆角裁切，不再是卡片里套一个带圆角的灰框。
+  garmentCard: { overflow: 'hidden', borderWidth: 2, borderColor: Palette.border, borderRadius: 16, backgroundColor: Palette.surface },
+  garmentCardSelected: { borderColor: Palette.primary },
+  garmentImage: { width: '100%', backgroundColor: Palette.muted },
+  garmentImagePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.fill },
+  selectedBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Palette.primary },
+  garmentName: { ...Typography.subheadEmphasized, color: Palette.foreground, paddingHorizontal: 12, paddingVertical: 10 },
 });
