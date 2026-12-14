@@ -10,10 +10,9 @@ import {
   createTryOnIdempotencyKey,
   createTryOnPreview,
   getTryOnCategories,
-  getTryOnPreview,
   getTryOnProducts,
   TRY_ON_PAGE_SIZE,
-  uploadTryOnPhoto,
+  uploadTryOnPhoto
 } from '@/services/productService';
 import type { Product, ProductCategory } from '@/types/product';
 
@@ -55,7 +54,6 @@ export default function TryOnScreen() {
   const [uploadedPhotoId, setUploadedPhotoId] = useState<number | null>(null);
   const [isCreatingPreview, setIsCreatingPreview] = useState(false);
   const [previewStatus, setPreviewStatus] = useState<string | null>(null);
-  const pollingRef = useRef(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const [garmentSheetVisible, setGarmentSheetVisible] = useState(false);
   const gap = 12;
@@ -192,29 +190,21 @@ export default function TryOnScreen() {
         selectedProduct.product_version_id,
         createTryOnIdempotencyKey()
       );
-      const previewId = created.preview_id;
-      pollingRef.current = true;
+
       let preview = created;
-      for (let attempt = 0; attempt < 60 && pollingRef.current; attempt += 1) {
-        if (preview.status === 'succeeded' && preview.preview_url) {
-          setPhoto(preview.preview_url);
-          setPreviewStatus(null);
-          return;
-        }
-        if (preview.status === 'failed') {
-          throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
-        }
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        if (!pollingRef.current) return;
-        preview = await getTryOnPreview(previewId);
+      if (preview.status === 'succeeded' && preview.preview_url) {
+        setPhoto(preview.preview_url);
+        setPreviewStatus(null);
+        return;
       }
-      if (pollingRef.current) setPreviewStatus('生成时间较长，请稍后重试。');
+      if (preview.status === 'failed') {
+        throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : '换装失败，请稍后重试。';
       setPreviewStatus(null);
       Alert.alert('换装未完成', message);
     } finally {
-      pollingRef.current = false;
       setIsCreatingPreview(false);
     }
   };

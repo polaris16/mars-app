@@ -38,7 +38,7 @@ export async function uploadTryOnPhoto(uri: string, filename?: string | null, mi
     sha256: await file.digest('SHA-256'),
   };
   const authorization = await post<ProductPhotoUploadAuthorizationResponse>(
-    '/api/v2/product-experiences/photo-upload-authorizations',
+    '/api/product-experiences/photo-upload-authorizations',
     authorizationRequest
   );
   const upload = await file.upload(authorization.upload_url, {
@@ -53,7 +53,7 @@ export async function uploadTryOnPhoto(uri: string, filename?: string | null, mi
 }
 
 export function createTryOnPreview(photoId: number, productId: number, productVersionId: number, idempotencyKey: string) {
-  return post<ProductExperiencePreview>('/api/v2/product-experiences/previews', {
+  return post<ProductExperiencePreview>('/api/product-experiences/previews', {
     photo_id: photoId,
     product_id: productId,
     product_version_id: productVersionId,
