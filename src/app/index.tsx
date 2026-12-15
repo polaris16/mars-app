@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import SplashScreen from '@/components/Splash/SplashScreen';
 import { useAuth } from '@/store/AuthContext';
+import { homeRouteFor } from '@/utils/home-route';
 
 export default function Index() {
   const [splashFinished, setSplashFinished] = useState(false);
@@ -29,7 +30,7 @@ export default function Index() {
     }
 
     if (!user.profileCompleted) {
-      router.replace(user.identity ? '/(auth)/basic-info' : '/(auth)/identity');
+      router.replace('/(auth)/basic-info');
       return;
     }
 
@@ -43,7 +44,7 @@ export default function Index() {
       return;
     }
 
-    router.replace('/(tabs)');
+    router.replace(homeRouteFor(user.identity));
   }, [
     splashFinished,
     initialized,

@@ -23,7 +23,9 @@ const UIInput = createInput({
 
 
 const inputStyle = tva({
-  base: 'min-h-12 w-full flex-row items-center rounded-xl border border-[#8E8E93] bg-white overflow-hidden data-[focus=true]:outline-none data-[focus=true]:border-[#171717] data-[focus=true]:web:ring-2 data-[focus=true]:web:ring-[#171717] data-[invalid=true]:border-destructive data-[disabled=true]:opacity-50 px-3 gap-2',
+  // A filled field like the system's: no outline at rest or on focus (the caret shows focus),
+  // and the 1pt border only appears for errors. `bg-accent` is the `fill` color role.
+  base: 'min-h-12 w-full flex-row items-center rounded-2xl border border-transparent bg-accent overflow-hidden data-[focus=true]:outline-none data-[invalid=true]:border-destructive data-[disabled=true]:opacity-50 px-3 gap-2',
 });
 
 const inputIconStyle = tva({

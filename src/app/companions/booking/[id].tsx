@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,7 +9,7 @@ import { ContentPressable, ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
-import { Palette } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { companions, type Companion } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
 import { formatBookingTime, formatSlotTime, getBookingDays, serviceAddress, type BookingAddress, type BookingSlot } from '@/services/companion-booking';
@@ -19,6 +19,7 @@ const periods = ['上午时段', '下午时段', '晚间深度倾听'] as const;
 const noteLimit = 200;
 
 export default function ConfirmBookingScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const companion = companions.find(item => item.id === id);
@@ -45,6 +46,8 @@ export default function ConfirmBookingScreen() {
 }
 
 function BookingForm({ companion, onBack }: { companion: Companion; onBack: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const { width, fontScale } = useWindowDimensions();
   const { bookings, recordBooking } = useCompanionSession();
   const [days, setDays] = useState(() => getBookingDays(companion.availability));
@@ -53,6 +56,7 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
   const [address, setAddress] = useState(serviceAddress);
   const [note, setNote] = useState('');
   const [editingAddress, setEditingAddress] = useState(false);
+  const [addressDirty, setAddressDirty] = useState(false);
   const [slotExpired, setSlotExpired] = useState(false);
   const booking = bookings[companion.id];
   const day = days.find(item => item.availableCount > 0 && item.dateKey === dateKey)
@@ -102,7 +106,7 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
             <SectionTitle icon="location-outline" title="预约地址" />
             <ContentPressable onPress={() => { Keyboard.dismiss(); setEditingAddress(true); }} surfaceStyle={styles.changeAddress}>
               <Text dynamicTypeRamp="footnote" style={styles.actionText}>更换地址</Text>
-              <Ionicons name="chevron-forward" size={16} color={Palette.mutedForeground} accessible={false} />
+              <Ionicons name="chevron-forward" size={16} color={palette.mutedForeground} accessible={false} />
             </ContentPressable>
           </View>
           <View style={styles.addressCard}>
@@ -175,7 +179,7 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
               value={note}
               onChangeText={setNote}
               placeholder="例如，想和您一起翻翻旧相册。"
-              placeholderTextColor={Palette.placeholder}
+              placeholderTextColor={palette.placeholder}
               style={styles.noteInput}
             />
             <Text dynamicTypeRamp="caption1" style={styles.counter}>{note.length}/{noteLimit} 字</Text>
@@ -187,8 +191,8 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
         <DarkButton size="large" label="确定" disabled={!selectedSlot} onPress={confirm} />
       </View>
 
-      <BottomSheet visible={editingAddress} title="更换地址" closeVariant="glass-icon" avoidKeyboard dismissOnBackdropPress onClose={() => { Keyboard.dismiss(); setEditingAddress(false); }}>
-        {editingAddress && <AddressForm initialAddress={address} onSelect={value => {
+      <BottomSheet visible={editingAddress} title="更换地址" closeLabel="取消" closeVariant="glass-icon" avoidKeyboard dismissOnBackdropPress hasUnsavedChanges={addressDirty} onClose={() => { Keyboard.dismiss(); setEditingAddress(false); }}>
+        {editingAddress && <AddressForm initialAddress={address} onDirtyChange={setAddressDirty} onSelect={value => {
           Keyboard.dismiss();
           setAddress(value);
           setEditingAddress(false);
@@ -199,9 +203,11 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
 }
 
 function SectionTitle({ icon, title, subtitle }: { icon: 'location-outline' | 'calendar-outline' | 'chatbubble-outline'; title: string; subtitle?: string }) {
+  const styles = useStyles();
+  const palette = usePalette();
   return (
     <View style={styles.sectionTitle}>
-      <Ionicons name={icon} size={21} color={Palette.foreground} accessible={false} />
+      <Ionicons name={icon} size={21} color={palette.foreground} accessible={false} />
       <View style={styles.sectionText}>
         <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>{title}</Text>
         {subtitle ? <Text dynamicTypeRamp="footnote" style={styles.secondary}>{subtitle}</Text> : null}
@@ -211,6 +217,8 @@ function SectionTitle({ icon, title, subtitle }: { icon: 'location-outline' | 'c
 }
 
 function SlotButton({ slot, selected, inRow, onPress }: { slot: BookingSlot; selected: boolean; inRow: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const time = formatSlotTime(slot.start, slot.end);
   const disabled = Boolean(slot.unavailableReason);
   const status = slot.unavailableReason ?? (selected ? '已选择' : '可预约');
@@ -227,17 +235,27 @@ function SlotButton({ slot, selected, inRow, onPress }: { slot: BookingSlot; sel
     >
       <View style={styles.slotHeading}>
         <Text dynamicTypeRamp="subheadline" style={[styles.addressTitle, selected && styles.inverse, disabled && styles.captionColor]}>{time}</Text>
-        {selected && <Ionicons name="checkmark-circle" size={18} color={Palette.primaryForeground} accessible={false} />}
-        {disabled && <Ionicons name="lock-closed-outline" size={15} color={Palette.mutedForeground} accessible={false} />}
+        {selected && <Ionicons name="checkmark-circle" size={18} color={palette.primaryForeground} accessible={false} />}
+        {disabled && <Ionicons name="lock-closed-outline" size={15} color={palette.mutedForeground} accessible={false} />}
       </View>
       <Text dynamicTypeRamp="caption1" style={[styles.caption, selected && styles.inverse]}>{status}</Text>
     </ContentPressable>
   );
 }
 
-function AddressForm({ initialAddress, onSelect }: { initialAddress: BookingAddress; onSelect: (address: BookingAddress) => void }) {
-  const [draft, setDraft] = useState(initialAddress.name ? '' : initialAddress.detail);
+function AddressForm({ initialAddress, onDirtyChange, onSelect }: { initialAddress: BookingAddress; onDirtyChange: (dirty: boolean) => void; onSelect: (address: BookingAddress) => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const initialDraft = initialAddress.name ? '' : initialAddress.detail;
+  const [draft, setDraft] = useState(initialDraft);
   const detail = draft.trim();
+  const dirty = detail !== initialDraft.trim();
+
+  // The sheet asks before closing while the address has been edited.
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   return (
     <BottomSheetForm submitLabel="使用此地址" submitDisabled={!detail} onSubmit={() => onSelect({ detail })}>
@@ -248,7 +266,7 @@ function AddressForm({ initialAddress, onSelect }: { initialAddress: BookingAddr
         value={draft}
         onChangeText={setDraft}
         placeholder="请输入详细地址"
-        placeholderTextColor={Palette.placeholder}
+        placeholderTextColor={palette.placeholder}
         style={[styles.noteInput, styles.addressInput]}
       />
       <ContentPressable tone="muted" onPress={() => onSelect(serviceAddress)} surfaceStyle={styles.confirmButton}>
@@ -258,29 +276,29 @@ function AddressForm({ initialAddress, onSelect }: { initialAddress: BookingAddr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   page: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
   header: { minHeight: 64, justifyContent: 'center', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 8 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 12 },
   card: { padding: 16, borderRadius: 22, gap: 12 },
   missing: { marginHorizontal: 16 },
-  heading: { ...Typography.headline, color: Palette.foreground },
-  secondary: { ...Typography.footnote, color: Palette.mutedForeground },
-  bodySecondary: { ...Typography.subhead, color: Palette.subtleForeground },
-  caption: { ...Typography.caption1, color: Palette.mutedForeground },
-  captionColor: { color: Palette.mutedForeground },
-  inverse: { color: Palette.primaryForeground },
-  error: { ...Typography.footnote, color: Palette.destructive },
+  heading: { ...Typography.headline, color: palette.foreground },
+  secondary: { ...Typography.footnote, color: palette.mutedForeground },
+  bodySecondary: { ...Typography.subhead, color: palette.subtleForeground },
+  caption: { ...Typography.caption1, color: palette.mutedForeground },
+  captionColor: { color: palette.mutedForeground },
+  inverse: { color: palette.primaryForeground },
+  error: { ...Typography.footnote, color: palette.destructive },
   sectionTitle: { flexDirection: 'row', alignItems: 'flex-start', flexShrink: 1, gap: 8 },
   sectionText: { flexShrink: 1, gap: 3 },
   addressHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   changeAddress: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 3 },
-  actionText: { ...Typography.footnoteEmphasized, color: Palette.subtleForeground },
-  addressCard: { backgroundColor: Palette.muted, padding: 12, borderRadius: 14, gap: 6 },
+  actionText: { ...Typography.footnoteEmphasized, color: palette.subtleForeground },
+  addressCard: { backgroundColor: palette.muted, padding: 12, borderRadius: 14, gap: 6 },
   addressName: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  addressTitle: { ...Typography.subheadEmphasized, color: Palette.foreground, flexShrink: 1 },
-  addressBadge: { ...Typography.caption1Emphasized, color: Palette.primaryForeground, backgroundColor: Palette.primary, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 4 },
+  addressTitle: { ...Typography.subheadEmphasized, color: palette.foreground, flexShrink: 1 },
+  addressBadge: { ...Typography.caption1Emphasized, color: palette.primaryForeground, backgroundColor: palette.primary, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 4 },
   dates: { gap: 8, paddingVertical: 2 },
   dateButton: { minWidth: 76, paddingHorizontal: 8, paddingVertical: 9, borderRadius: 14, alignItems: 'center', gap: 3 },
   slotSection: { gap: 6 },
@@ -289,10 +307,10 @@ const styles = StyleSheet.create({
   slotTarget: { flex: 1, minWidth: 0 },
   slotButton: { flexGrow: 1, minHeight: 66, padding: 10, borderRadius: 14, justifyContent: 'center', gap: 4 },
   slotHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  noteField: { backgroundColor: Palette.muted, borderRadius: 14, padding: 12, gap: 4 },
-  noteInput: { ...Typography.body, minHeight: 90, padding: 0, textAlignVertical: 'top', color: Palette.foreground },
-  addressInput: { backgroundColor: Palette.muted, borderRadius: 14, padding: 12 },
-  counter: { ...Typography.caption1, color: Palette.mutedForeground, textAlign: 'right' },
-  footer: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.border },
+  noteField: { backgroundColor: palette.muted, borderRadius: 14, padding: 12, gap: 4 },
+  noteInput: { ...Typography.body, minHeight: 90, padding: 0, textAlignVertical: 'top', color: palette.foreground },
+  addressInput: { backgroundColor: palette.muted, borderRadius: 14, padding: 12 },
+  counter: { ...Typography.caption1, color: palette.mutedForeground, textAlign: 'right' },
+  footer: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
   confirmButton: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
-});
+}));

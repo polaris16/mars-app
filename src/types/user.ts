@@ -49,7 +49,7 @@ export interface UpdateMyProfileRequest {
 }
 
 export interface InterestOption {
-  id: number;
+  interest_id: number;
   code: string;
   name: string;
   sort_order: number;
@@ -60,7 +60,7 @@ export interface UpdateUserInterestsRequest {
 }
 
 export interface LoginResponseUser {
-  id: number;
+  user_id: number;
   display_name: string | null;
   avatar_url: string | null;
 }

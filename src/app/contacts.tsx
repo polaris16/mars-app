@@ -9,7 +9,7 @@ import { ContentPressable, ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getContactLabel, organizeContacts, type Contact, type ContactDirectory, type ContactRequestItem } from '@/services/contacts';
@@ -51,6 +51,8 @@ export default function ContactsScreen() {
 }
 
 function ContactDirectoryScreen({ accountId }: { accountId: string }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
   const [directory, setDirectory] = useState<ContactDirectory | null>(null);
@@ -164,13 +166,13 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
           <View style={styles.header}>
             <GlassBackToolbar title="联系人" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable accessibilityLabel="添加联系人" disabled={!directory} onPress={() => openPanel({ kind: 'add' })} surfaceStyle={styles.addButton}>
-              <Ionicons name="add" size={24} color={directory ? Palette.foreground : Palette.disabledForeground} />
+              <Ionicons name="add" size={24} color={directory ? palette.foreground : palette.disabledForeground} />
             </GlassPressable>
           </View>
 
           <View style={styles.searchArea}>
             <ContentSurface style={styles.search}>
-              <Ionicons name="search-outline" size={21} color={Palette.mutedForeground} accessible={false} />
+              <Ionicons name="search-outline" size={21} color={palette.mutedForeground} accessible={false} />
               <TextInput
                 ref={searchRef}
                 value={query}
@@ -179,7 +181,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
                 onSubmitEditing={Keyboard.dismiss}
                 accessibilityLabel="搜索联系人"
                 placeholder="搜索联系人"
-                placeholderTextColor={Palette.placeholder}
+                placeholderTextColor={palette.placeholder}
                 returnKeyType="search"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -187,11 +189,11 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
               />
               {query ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="清除搜索" onPress={() => changeQuery('')} style={({ pressed }) => [styles.searchAction, pressed && styles.pressed]}>
-                  <Ionicons name="close-circle" size={20} color={Palette.mutedForeground} />
+                  <Ionicons name="close-circle" size={20} color={palette.mutedForeground} />
                 </Pressable>
               ) : (
                 <Pressable accessibilityRole="button" accessibilityLabel="使用键盘语音搜索" onPress={() => { searchRef.current?.focus(); setShowDictationHint(true); }} style={({ pressed }) => [styles.searchAction, pressed && styles.pressed]}>
-                  <Ionicons name="mic-outline" size={21} color={Palette.mutedForeground} />
+                  <Ionicons name="mic-outline" size={21} color={palette.mutedForeground} />
                 </Pressable>
               )}
             </ContentSurface>
@@ -201,7 +203,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
           {directory && !searching && (
             <ContentPressable style={styles.requestsOuter} surfaceStyle={styles.requests} accessibilityLabel={`新的朋友，${requests.length} 条好友申请`} onPress={() => openPanel({ kind: 'requests' })}>
               <View style={styles.requestIcon}>
-                <Ionicons name="person-add-outline" size={22} color={Palette.accent} accessible={false} />
+                <Ionicons name="person-add-outline" size={22} color={palette.accent} accessible={false} />
               </View>
               <View style={styles.rowText}>
                 <Text dynamicTypeRamp="headline" style={styles.name}>新的朋友</Text>
@@ -210,7 +212,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
               {requests.length > 0 && (
                 <View style={styles.badge}><Text dynamicTypeRamp="caption1" style={styles.badgeLabel}>{requests.length}</Text></View>
               )}
-              <Ionicons name="chevron-forward" size={17} color={Palette.mutedForeground} accessible={false} />
+              <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} accessible={false} />
             </ContentPressable>
           )}
 
@@ -233,7 +235,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
               )}
               ListEmptyComponent={(
                 <ContentSurface style={styles.empty}>
-                  <Ionicons name={searching ? 'search-outline' : 'people-outline'} size={30} color={Palette.accent} accessible={false} />
+                  <Ionicons name={searching ? 'search-outline' : 'people-outline'} size={30} color={palette.accent} accessible={false} />
                   <Text dynamicTypeRamp="headline" style={styles.name}>{searching ? '没有找到匹配的结果' : '还没有联系人'}</Text>
                   <Text dynamicTypeRamp="subheadline" style={styles.emptyNote}>{searching ? '试试其他姓名、手机号、备注或拼音。' : '添加联系人后，就可以在这里查找。'}</Text>
                   {!searching && (
@@ -254,7 +256,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
                   <Text dynamicTypeRamp="subheadline" style={styles.emptyNote}>无法读取本机联系人。</Text>
                   <DarkButton label="重试" onPress={() => { setError(false); setLoadAttempt(value => value + 1); }} />
                 </>
-              ) : <ActivityIndicator accessibilityLabel="正在加载联系人" color={Palette.accent} />}
+              ) : <ActivityIndicator accessibilityLabel="正在加载联系人" color={palette.accent} />}
             </View>
           )}
         </View>
@@ -279,6 +281,8 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
 }
 
 function DirectoryEntry({ row, height, onPress }: { row: Extract<DirectoryRow, { kind: 'entry' }>; height: number; onPress: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const { name, note, tag } = row.contact;
   const label = getContactLabel(row.contact);
   const avatar = name ? Array.from(name.trim())[0]?.toUpperCase() : undefined;
@@ -294,13 +298,13 @@ function DirectoryEntry({ row, height, onPress }: { row: Extract<DirectoryRow, {
       <View style={[styles.avatar, { width: 42 * avatarScale, height: 42 * avatarScale, borderRadius: 15 * avatarScale }]} accessible={false}>
         {avatar
           ? <Text dynamicTypeRamp="headline" style={styles.avatarLabel}>{avatar}</Text>
-          : <Ionicons name="call-outline" size={Math.round(19 * avatarScale)} color={Palette.accent} accessible={false} />}
+          : <Ionicons name="call-outline" size={Math.round(19 * avatarScale)} color={palette.accent} accessible={false} />}
       </View>
       <View style={styles.rowText}>
         <Text numberOfLines={1} dynamicTypeRamp="headline" style={styles.name}>{label}</Text>
         <Text numberOfLines={1} dynamicTypeRamp="subheadline" style={styles.note}>{note || tag || '好友'}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={Palette.mutedForeground} accessible={false} />
+      <Ionicons name="chevron-forward" size={16} color={palette.mutedForeground} accessible={false} />
     </Pressable>
   );
 }
@@ -316,36 +320,36 @@ function mapRequest(request: ContactRequest): ContactRequestItem {
   };
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   container: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 680, paddingHorizontal: 16 },
   header: { minHeight: 64, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   searchArea: { marginTop: 6, marginBottom: 12, gap: 6 },
   search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingStart: 14, paddingEnd: 4 },
-  searchInput: { ...Typography.body, flex: 1, minWidth: 0, paddingVertical: 12, color: Palette.foreground },
+  searchInput: { ...Typography.body, flex: 1, minWidth: 0, paddingVertical: 12, color: palette.foreground },
   searchAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: DIMMED_OPACITY },
-  hint: { ...Typography.footnote, color: Palette.mutedForeground, paddingHorizontal: 6 },
+  hint: { ...Typography.footnote, color: palette.mutedForeground, paddingHorizontal: 6 },
   requestsOuter: { marginBottom: 8 },
   requests: { minHeight: 66, borderRadius: 20, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, gap: 11 },
-  requestIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.accentSubtle },
-  badge: { minWidth: 21, minHeight: 21, borderRadius: 12, paddingHorizontal: 5, backgroundColor: Palette.destructive, alignItems: 'center', justifyContent: 'center' },
-  badgeLabel: { ...Typography.caption1Emphasized, color: Palette.primaryForeground },
-  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, backgroundColor: SCREEN_BACKGROUND },
-  sectionLabel: { ...Typography.footnoteEmphasized, color: Palette.subtleForeground },
-  entry: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10, backgroundColor: Palette.surface },
+  requestIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentSubtle },
+  badge: { minWidth: 21, minHeight: 21, borderRadius: 12, paddingHorizontal: 5, backgroundColor: palette.destructive, alignItems: 'center', justifyContent: 'center' },
+  badgeLabel: { ...Typography.caption1Emphasized, color: palette.primaryForeground },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, backgroundColor: palette.screen },
+  sectionLabel: { ...Typography.footnoteEmphasized, color: palette.subtleForeground },
+  entry: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10, backgroundColor: palette.surface },
   entryFirst: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   entryLast: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
-  entryDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Palette.border },
-  entryPressed: { backgroundColor: Palette.fill },
-  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.accentSubtle },
-  avatarLabel: { ...Typography.headline, color: Palette.foreground },
+  entryDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
+  entryPressed: { backgroundColor: palette.fill },
+  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentSubtle },
+  avatarLabel: { ...Typography.headline, color: palette.foreground },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
-  name: { ...Typography.headline, color: Palette.foreground },
-  note: { ...Typography.subhead, color: Palette.mutedForeground },
-  footer: { ...Typography.footnote, color: Palette.mutedForeground, textAlign: 'center', paddingVertical: 22 },
+  name: { ...Typography.headline, color: palette.foreground },
+  note: { ...Typography.subhead, color: palette.mutedForeground },
+  footer: { ...Typography.footnote, color: palette.mutedForeground, textAlign: 'center', paddingVertical: 22 },
   empty: { marginTop: 8, padding: 20, alignItems: 'center', gap: 10 },
-  emptyNote: { ...Typography.subhead, color: Palette.mutedForeground, textAlign: 'center' },
+  emptyNote: { ...Typography.subhead, color: palette.mutedForeground, textAlign: 'center' },
   status: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-});
+}));

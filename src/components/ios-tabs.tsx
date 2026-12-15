@@ -1,16 +1,16 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
-
-const contentStyle = { backgroundColor: SCREEN_BACKGROUND };
+import { usePalette } from '@/hooks/use-theme';
 
 export default function IOSTabs() {
+  const palette = usePalette();
+  const contentStyle = { backgroundColor: palette.screen };
   return (
     <NativeTabs
-      tintColor={Palette.accent}
-      iconColor={{ default: Palette.mutedForeground, selected: Palette.accent }}
+      tintColor={palette.accent}
+      iconColor={{ default: palette.mutedForeground, selected: palette.accent }}
       labelStyle={{
-        default: { color: Palette.mutedForeground },
-        selected: { color: Palette.accent },
+        default: { color: palette.mutedForeground },
+        selected: { color: palette.accent },
       }}
       minimizeBehavior="never"
       disableTransparentOnScrollEdge

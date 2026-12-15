@@ -1,16 +1,13 @@
-import { Palette } from '@/constants/colors';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { createStyles } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
+import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
 import { ContentPressable } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { OnboardingActionBar } from '@/components/onboarding-action-bar';
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -18,9 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { useAuth } from '@/store/AuthContext';
+import { homeRouteFor } from '@/utils/home-route';
 
 export default function RoleSelectScreen() {
+  const styles = useStyles();
   const {
+    user,
     roles,
     currentRole,
     selectRole,
@@ -55,7 +55,7 @@ export default function RoleSelectScreen() {
 
     selectRole(selectedRole);
 
-    router.replace('/(tabs)');
+    router.replace(homeRouteFor(user?.identity));
   };
 
   return (
@@ -65,16 +65,7 @@ export default function RoleSelectScreen() {
 
           {/* 顶部导航 */}
           <View style={styles.nav}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="返回"
-              onPress={handleBack}
-              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Palette.foreground} />
-            </Pressable>
-
-            <View style={styles.navSpacer} />
+            <GlassBackToolbar onBack={handleBack} />
           </View>
 
           {/* 页面内容 */}
@@ -161,9 +152,10 @@ export default function RoleSelectScreen() {
           <OnboardingActionBar>
             <DarkButton
               size="large"
-              label={submitting ? '正在进入...' : '确认并进入'}
+              label="确认并进入"
               trailingIcon={submitting ? undefined : 'arrow-forward'}
               onPress={handleConfirm}
+              loading={submitting}
               disabled={!canContinue}
             />
           </OnboardingActionBar>
@@ -174,26 +166,24 @@ export default function RoleSelectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  nav: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
-  backButton: { marginLeft: -8, height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
-  backButtonPressed: { opacity: DIMMED_OPACITY },
-  navSpacer: { height: 44, width: 44 },
+  // Same bar as the other pushed pages, so the back button sits in the same place everywhere.
+  nav: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 32 },
   header: { marginBottom: 32 },
-  title: { ...Typography.title1, marginBottom: 12, color: Palette.foreground },
-  description: { ...Typography.subhead, color: Palette.mutedForeground },
+  title: { ...Typography.title1, marginBottom: 12, color: palette.foreground },
+  description: { ...Typography.subhead, color: palette.mutedForeground },
   roles: { gap: 12 },
   roleCard: { padding: 20, borderWidth: 2, borderColor: 'transparent', borderRadius: 24 },
-  roleCardSelected: { borderColor: Palette.primary },
+  roleCardSelected: { borderColor: palette.primary },
   roleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   roleText: { marginRight: 16, flex: 1 },
-  roleName: { ...Typography.headline, marginBottom: 8, color: Palette.foreground },
-  radio: { height: 20, width: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 1, borderColor: Palette.controlBorder, backgroundColor: Palette.surface },
-  radioSelected: { borderColor: Palette.primary, backgroundColor: Palette.primary },
-  radioDot: { height: 8, width: 8, borderRadius: 9999, backgroundColor: Palette.surface },
-  emptyState: { alignItems: 'center', borderRadius: 16, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: 20, paddingVertical: 40 },
+  roleName: { ...Typography.headline, marginBottom: 8, color: palette.foreground },
+  radio: { height: 20, width: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 1, borderColor: palette.controlBorder, backgroundColor: palette.surface },
+  radioSelected: { borderColor: palette.primary, backgroundColor: palette.primary },
+  radioDot: { height: 8, width: 8, borderRadius: 9999, backgroundColor: palette.surface },
+  emptyState: { alignItems: 'center', borderRadius: 16, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 20, paddingVertical: 40 },
   selection: { marginTop: 24 },
-  selectionName: { ...Typography.subheadEmphasized, color: Palette.foreground },
-});
+  selectionName: { ...Typography.subheadEmphasized, color: palette.foreground },
+}));

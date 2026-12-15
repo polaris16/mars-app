@@ -1,25 +1,30 @@
-import { Palette } from '@/constants/colors';
+import { createStyles } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassScreen } from '@/components/glass-surface';
+
+const ENTRANCE_MS = 650;
+// The entrance plus about half a second to take the screen in; any longer only delays the app.
+const SPLASH_MS = 1200;
 
 interface SplashScreenProps {
   onFinish: () => void;
 }
 
 export default function SplashScreen({ onFinish }: SplashScreenProps) {
+  const styles = useStyles();
   const [entrance] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     let active = true;
     const animation = Animated.timing(entrance, {
       toValue: 1,
-      duration: 650,
+      duration: ENTRANCE_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
@@ -48,13 +53,13 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
   }, [entrance]);
 
   useEffect(() => {
-    const timer = setTimeout(onFinish, 2800);
+    const timer = setTimeout(onFinish, SPLASH_MS);
     return () => clearTimeout(timer);
   }, [onFinish]);
 
   return (
     <GlassScreen>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <SafeAreaView style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Animated.View style={[styles.main, {
@@ -84,7 +89,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 28, paddingTop: 16, paddingBottom: 20 },
   main: {
@@ -99,8 +104,8 @@ const styles = StyleSheet.create({
   // The square PNG has transparent margins; `cover` trims 20pt above and below the mark.
   artwork: { width: 160, height: 120, alignItems: 'center', justifyContent: 'center' },
   logo: { width: '100%', height: '100%' },
-  brandName: { ...Typography.largeTitle, width: '100%', textAlign: 'center', color: Palette.foreground },
+  brandName: { ...Typography.largeTitle, width: '100%', textAlign: 'center', color: palette.foreground },
   copyGroup: { width: '100%', alignItems: 'center', gap: 12, marginTop: 32 },
-  subtitle: { ...Typography.title3, fontWeight: '400', width: '100%', textAlign: 'center', color: Palette.subtleForeground },
-  description: { ...Typography.subhead, width: '100%', textAlign: 'center', color: Palette.mutedForeground },
-});
+  subtitle: { ...Typography.title3, fontWeight: '400', width: '100%', textAlign: 'center', color: palette.subtleForeground },
+  description: { ...Typography.subhead, width: '100%', textAlign: 'center', color: palette.mutedForeground },
+}));

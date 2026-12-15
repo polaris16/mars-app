@@ -1,21 +1,28 @@
 import { GlassView } from '@/components/ui/liquid-glass';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { createStyles, useTheme } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
-import { Pressable, StyleSheet, View, type PressableProps, type ViewProps } from 'react-native';
+import { Pressable, View, type PressableProps, type ViewProps } from 'react-native';
 import type { ComponentProps, PropsWithChildren } from 'react';
 
 type GlassSurfaceProps = Omit<ComponentProps<typeof GlassView>, 'className'> & { tone?: 'light' | 'dark' | 'muted' };
 
-/** Shared glass material, using the existing monochrome palette. */
+/**
+ * Shared glass material, using the existing monochrome palette.
+ * `dark` is the prominent tone: glass in the `primary` color, which is the opposite of the current appearance.
+ */
 export function GlassSurface({ tone = 'light', style, ...props }: GlassSurfaceProps) {
-  const dark = tone === 'dark';
+  const styles = useStyles();
+  const { scheme, palette } = useTheme();
+  const prominent = tone === 'dark';
+  const darkGlass = prominent ? scheme === 'light' : scheme === 'dark';
+  // Two-digit suffixes are opacity: CC 80%, 40 25%, 30 19%, F0 94%, B8 72%.
   return <GlassView
     glassEffectStyle="regular"
-    colorScheme={dark ? 'dark' : 'light'}
-    tintColor={dark ? `${Palette.primary}CC` : tone === 'muted' ? `${Palette.muted}40` : `${Palette.surface}30`}
-    fallbackColor={dark ? 'rgba(23,23,23,0.94)' : tone === 'muted' ? 'rgba(245,245,245,0.72)' : 'rgba(255,255,255,0.72)'}
+    colorScheme={darkGlass ? 'dark' : 'light'}
+    tintColor={prominent ? `${palette.primary}CC` : tone === 'muted' ? `${palette.muted}40` : `${palette.surface}30`}
+    fallbackColor={prominent ? `${palette.primary}F0` : tone === 'muted' ? `${palette.muted}B8` : `${palette.surface}B8`}
     {...props}
-    style={[styles.surface, dark && styles.dark, style]}
+    style={[styles.surface, darkGlass && styles.dark, style]}
   />;
 }
 
@@ -25,6 +32,7 @@ type GlassPressableProps = PressableProps & {
 };
 
 export function GlassPressable({ children, disabled, tone, surfaceStyle, style, ...props }: GlassPressableProps) {
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" disabled={disabled} {...props} style={state => [
     typeof style === 'function' ? style(state) : style,
     state.pressed && styles.pressed,
@@ -39,6 +47,7 @@ export function GlassToolbar({ children, accessibilityLabel, style }: PropsWithC
   accessibilityLabel: string;
   style?: ViewProps['style'];
 }>) {
+  const styles = useStyles();
   return (
     <GlassSurface role="toolbar" accessibilityLabel={accessibilityLabel} style={[styles.toolbar, style]}>
       {children}
@@ -47,16 +56,17 @@ export function GlassToolbar({ children, accessibilityLabel, style }: PropsWithC
 }
 
 export function GlassScreen({ children, style, ...props }: ViewProps) {
+  const styles = useStyles();
   return <View {...props} style={[styles.screen, style]}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   surface: {
     borderRadius: 24,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.95)',
     borderBottomColor: 'rgba(229,229,229,0.65)',
-    shadowColor: Palette.shadow,
+    shadowColor: palette.shadow,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.045,
     shadowRadius: 18,
@@ -71,5 +81,5 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 24,
   },
-  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
-});
+  screen: { flex: 1, backgroundColor: palette.screen },
+}));

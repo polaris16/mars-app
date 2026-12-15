@@ -1,4 +1,4 @@
-import { Palette } from '@/constants/colors';
+import { createStyles } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { useState } from 'react';
@@ -15,6 +15,7 @@ function DateColumn({ label, values, value, onChange }: {
   value: number;
   onChange: (value: number) => void;
 }) {
+  const styles = useStyles();
   const { fontScale, height } = useWindowDimensions();
   const rowHeight = Math.max(44, Math.ceil(Typography.title3.lineHeight * fontScale + 16));
   const [initialIndex] = useState(() => Math.max(0, values.indexOf(value) - 2));
@@ -45,6 +46,7 @@ export function BirthdayPicker({ value, onConfirm, onClose }: {
   onConfirm: (date: Date) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const { reduceMotion } = useGlassAccessibility();
   const { fontScale } = useWindowDimensions();
   const [today] = useState(() => new Date());
@@ -87,25 +89,25 @@ export function BirthdayPicker({ value, onConfirm, onClose }: {
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { maxHeight: '90%', backgroundColor: Palette.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingBottom: 16 },
+  sheet: { maxHeight: '90%', backgroundColor: palette.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingBottom: 16 },
   scroll: { flexGrow: 0 },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 },
   action: { minWidth: 56, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   actionPressed: { opacity: DIMMED_OPACITY },
-  cancel: { ...Typography.body, color: Palette.mutedForeground },
-  confirm: { ...Typography.headline, color: Palette.foreground },
-  title: { ...Typography.headline, color: Palette.foreground },
-  preview: { ...Typography.title3, marginVertical: 12, textAlign: 'center', color: Palette.foreground },
+  cancel: { ...Typography.body, color: palette.mutedForeground },
+  confirm: { ...Typography.headline, color: palette.foreground },
+  title: { ...Typography.headline, color: palette.foreground },
+  preview: { ...Typography.title3, marginVertical: 12, textAlign: 'center', color: palette.foreground },
   columns: { flexDirection: 'row', gap: 12, paddingBottom: 16 },
   stackedColumns: { flexDirection: 'column' },
   column: { minWidth: 0 },
   columnFill: { flex: 1 },
-  columnLabel: { ...Typography.footnote, minHeight: 32, textAlign: 'center', color: Palette.mutedForeground },
+  columnLabel: { ...Typography.footnote, minHeight: 32, textAlign: 'center', color: palette.mutedForeground },
   option: { borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  optionPressed: { backgroundColor: Palette.fill },
-  selectedOption: { backgroundColor: Palette.primary },
-  optionText: { ...Typography.title3, color: Palette.mutedForeground },
-  selectedText: { fontWeight: '600', color: Palette.primaryForeground },
-});
+  optionPressed: { backgroundColor: palette.fill },
+  selectedOption: { backgroundColor: palette.primary },
+  optionText: { ...Typography.title3, color: palette.mutedForeground },
+  selectedText: { fontWeight: '600', color: palette.primaryForeground },
+}));

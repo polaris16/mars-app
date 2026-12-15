@@ -1,32 +1,32 @@
 
 import { GlassSurface } from '@/components/glass-surface';
 import IOSTabs from '@/components/ios-tabs';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const INACTIVE_COLOR = Palette.mutedForeground;
-
 export default function TabLayout() {
   return Platform.OS === 'ios' ? <IOSTabs /> : <GlassTabs />;
 }
 
 function GlassTabs() {
+  const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const inactiveColor = palette.mutedForeground;
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
 
         sceneStyle: {
-          backgroundColor: SCREEN_BACKGROUND,
+          backgroundColor: palette.screen,
         },
 
-        tabBarActiveTintColor: Palette.accent,
-        tabBarInactiveTintColor: INACTIVE_COLOR,
+        tabBarActiveTintColor: palette.accent,
+        tabBarInactiveTintColor: inactiveColor,
         tabBarActiveBackgroundColor: 'rgba(128,128,128,0.2)',
         tabBarHideOnKeyboard: true,
         tabBarBackground: () => <GlassSurface style={styles.tabBarBackground} />,
@@ -69,7 +69,7 @@ function GlassTabs() {
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
               size={22}
-              color={typeof color === 'string' ? color : INACTIVE_COLOR}
+              color={typeof color === 'string' ? color : inactiveColor}
             />
           ),
         }}
@@ -83,7 +83,7 @@ function GlassTabs() {
             <Ionicons
               name={focused ? 'compass' : 'compass-outline'}
               size={22}
-              color={typeof color === 'string' ? color : INACTIVE_COLOR}
+              color={typeof color === 'string' ? color : inactiveColor}
             />
           ),
         }}
@@ -97,7 +97,7 @@ function GlassTabs() {
             <Ionicons
               name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
               size={22}
-              color={typeof color === 'string' ? color : INACTIVE_COLOR}
+              color={typeof color === 'string' ? color : inactiveColor}
             />
           ),
         }}
@@ -111,7 +111,7 @@ function GlassTabs() {
             <Ionicons
               name={focused ? 'person' : 'person-outline'}
               size={22}
-              color={typeof color === 'string' ? color : INACTIVE_COLOR}
+              color={typeof color === 'string' ? color : inactiveColor}
             />
           ),
         }}

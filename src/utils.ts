@@ -8,6 +8,17 @@ type RequestOptions = {
   headers?: Record<string, string>;
 };
 
+/** A failed request whose message can be shown to the user. `status` is unset when the server was not reached. */
+export class ApiError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, method: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   const token = await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
   const headers: Record<string, string> = {
@@ -24,13 +35,20 @@ async function request<T>(path: string, method: string, body?: unknown, options:
     delete headers.Authorization;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  let response: Response;
+  let responseText: string;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    responseText = await response.text();
+  } catch {
+    // fetch rejects with a platform message such as "Network request failed".
+    throw new ApiError('网络连接失败，请检查网络后重试');
+  }
 
-  const responseText = await response.text();
   let data: unknown;
   try {
     data = responseText ? JSON.parse(responseText) : undefined;
@@ -45,7 +63,7 @@ async function request<T>(path: string, method: string, body?: unknown, options:
       : typeof errorData?.message === 'string'
         ? errorData.message
         : `请求失败 (${response.status})`;
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return data as T;

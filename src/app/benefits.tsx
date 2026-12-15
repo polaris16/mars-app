@@ -9,7 +9,7 @@ import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { demoCodePlan, demoServiceCode, loadDemoBinding, saveDemoBinding, type BenefitPackage, type BenefitPlan, type BenefitPlansResponse } from '@/services/benefits';
@@ -23,6 +23,8 @@ export default function BenefitsScreen() {
 }
 
 function BenefitsPage({ accountId, authenticated }: { accountId: string; authenticated: boolean }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const router = useRouter();
   const [plans, setPlans] = useState<BenefitPlan[]>([]);
   const [selectedEnterpriseCode, setSelectedEnterpriseCode] = useState<string | null>(null);
@@ -30,6 +32,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
   const [hasBinding, setHasBinding] = useState(false);
   const [bindingLoaded, setBindingLoaded] = useState(false);
   const [showBinding, setShowBinding] = useState(false);
+  const [bindingDirty, setBindingDirty] = useState(false);
   const [notice, setNotice] = useState('');
   const filterScrollRef = useRef<ScrollViewInstance>(null);
 
@@ -139,7 +142,7 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
           <View style={styles.header}>
             <GlassBackToolbar title="权益" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable disabled={!bindingLoaded} accessibilityLabel="添加" onPress={() => setShowBinding(true)} surfaceStyle={styles.addButton}>
-              <Ionicons name="add" size={24} color={bindingLoaded ? Palette.foreground : Palette.disabledForeground} accessible={false} />
+              <Ionicons name="add" size={24} color={bindingLoaded ? palette.foreground : palette.disabledForeground} accessible={false} />
             </GlassPressable>
           </View>
 
@@ -215,15 +218,18 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
         closeVariant="glass-icon"
         onClose={closeBinding}
         dismissOnBackdropPress
+        hasUnsavedChanges={bindingDirty}
         avoidKeyboard
       >
-        <BindingForm onBind={bindServiceCode} />
+        <BindingForm onBind={bindServiceCode} onDirtyChange={setBindingDirty} />
       </BottomSheet>
     </GlassScreen>
   );
 }
 
 function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; enterprise: BenefitPlan['enterprise']; onUseBenefit: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const usedCount = plan.cards.reduce((total, card) => total + card.used_count, 0);
   const remainingCount = plan.cards.reduce((total, card) => total + card.remaining_count, 0);
 
@@ -264,7 +270,7 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
     <ContentSurface style={styles.plan}>
       <View style={styles.planHeading}>
         <View style={styles.icon}>
-          <Ionicons name="shield-checkmark-outline" size={25} color={Palette.accent} accessible={false} />
+          <Ionicons name="shield-checkmark-outline" size={25} color={palette.accent} accessible={false} />
         </View>
         <View style={styles.textColumn}>
           <Text dynamicTypeRamp="footnote" style={styles.secondary}>{enterprise.display_name}</Text>
@@ -281,7 +287,7 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
         {plan.cards.map(benefit => (
           <View key={`${benefit.service_version_id}-${benefit.sort_order}`} style={styles.item}>
             <View style={styles.itemHeading}>
-              <View style={styles.smallIcon}><Ionicons name="mic-outline" size={20} color={Palette.subtleForeground} accessible={false} /></View>
+              <View style={styles.smallIcon}><Ionicons name="mic-outline" size={20} color={palette.subtleForeground} accessible={false} /></View>
               <View style={styles.textColumn}>
                 <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{benefit.name}</Text>
               </View>
@@ -309,7 +315,7 @@ function PlanCard({ plan, enterprise, onUseBenefit }: { plan: BenefitPackage; en
         {plan.contacts.map(manager => (
           <View key={manager.enterprise_member_id} style={[styles.item, styles.manager]}>
             <View style={[styles.smallIcon, styles.smallIconAccent]}>
-              <Ionicons name="person-outline" size={18} color={Palette.accent} accessible={false} />
+              <Ionicons name="person-outline" size={18} color={palette.accent} accessible={false} />
             </View>
             <View style={styles.textColumn}>
               <Text dynamicTypeRamp="headline" style={styles.itemTitle}>{manager.work_display_name}</Text>
@@ -333,9 +339,18 @@ function formatValidity(card: BenefitPackage['cards'][number]) {
   return `有效期 ${format(card.valid_from)} 至 ${format(card.valid_until)}`;
 }
 
-function BindingForm({ onBind }: { onBind: (code: string) => string }) {
+function BindingForm({ onBind, onDirtyChange }: { onBind: (code: string) => string; onDirtyChange: (dirty: boolean) => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const dirty = Boolean(code.trim());
+
+  // The sheet asks before closing while a code is typed in.
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const submit = () => {
     if (code.trim()) setError(onBind(code));
   };
@@ -349,7 +364,7 @@ function BindingForm({ onBind }: { onBind: (code: string) => string }) {
         onSubmitEditing={submit}
         accessibilityLabel="兑换码"
         placeholder="请输入兑换码"
-        placeholderTextColor={Palette.placeholder}
+        placeholderTextColor={palette.placeholder}
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={40}
@@ -361,36 +376,36 @@ function BindingForm({ onBind }: { onBind: (code: string) => string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   container: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 680 },
   header: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
   filters: { gap: 8, paddingVertical: 4, paddingRight: 2 },
-  filter: { minHeight: 44, borderRadius: 24, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: Palette.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: Palette.border },
-  filterActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
+  filter: { minHeight: 44, borderRadius: 24, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: palette.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
+  filterActive: { backgroundColor: palette.primary, borderColor: palette.primary },
   pressed: { opacity: DIMMED_OPACITY },
-  actionLabel: { ...Typography.subheadEmphasized, color: Palette.foreground, textAlign: 'center' },
-  inverse: { color: Palette.primaryForeground },
-  secondary: { ...Typography.footnote, color: Palette.mutedForeground },
-  notice: { ...Typography.subhead, color: Palette.subtleForeground },
+  actionLabel: { ...Typography.subheadEmphasized, color: palette.foreground, textAlign: 'center' },
+  inverse: { color: palette.primaryForeground },
+  secondary: { ...Typography.footnote, color: palette.mutedForeground },
+  notice: { ...Typography.subhead, color: palette.subtleForeground },
   plan: { padding: 16, gap: 22, borderRadius: 26 },
   planHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   textColumn: { flex: 1, minWidth: 0, gap: 3 },
-  title: { ...Typography.title2, color: Palette.foreground, flexShrink: 1 },
-  icon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.accentSubtle },
+  title: { ...Typography.title2, color: palette.foreground, flexShrink: 1 },
+  icon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentSubtle },
   section: { gap: 10 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  item: { backgroundColor: Palette.muted, borderRadius: 17, padding: 12, gap: 8 },
+  item: { backgroundColor: palette.muted, borderRadius: 17, padding: 12, gap: 8 },
   itemHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  smallIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: Palette.fill, alignItems: 'center', justifyContent: 'center' },
-  smallIconAccent: { backgroundColor: Palette.accentSubtle },
-  itemTitle: { ...Typography.headline, color: Palette.foreground },
-  description: { ...Typography.subhead, color: Palette.subtleForeground },
+  smallIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center' },
+  smallIconAccent: { backgroundColor: palette.accentSubtle },
+  itemTitle: { ...Typography.headline, color: palette.foreground },
+  description: { ...Typography.subhead, color: palette.subtleForeground },
   itemFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  validity: { ...Typography.footnote, color: Palette.mutedForeground, flexShrink: 1 },
+  validity: { ...Typography.footnote, color: palette.mutedForeground, flexShrink: 1 },
   manager: { flexDirection: 'row', alignItems: 'center' },
-  input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: SCREEN_BACKGROUND, color: Palette.foreground },
-  error: { ...Typography.subhead, color: Palette.destructive },
-});
+  input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: palette.screen, color: palette.foreground },
+  error: { ...Typography.subhead, color: palette.destructive },
+}));

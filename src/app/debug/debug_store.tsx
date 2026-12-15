@@ -1,6 +1,6 @@
 import { MonospaceFont, Typography } from '@/constants/typography';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 
 import { useCallback, useEffect, useState } from 'react';
 
@@ -9,7 +9,6 @@ import {
     Pressable,
     RefreshControl,
     ScrollView,
-    StyleSheet,
     Text,
     TouchableOpacity,
     View
@@ -46,6 +45,8 @@ interface SessionInfo {
 }
 
 export default function StorageDebugPage() {
+  const styles = useStyles();
+  const palette = usePalette();
   const { logout } = useAuth();
 
   const [data, setData] = useState<StorageData>({
@@ -167,8 +168,8 @@ export default function StorageDebugPage() {
         options={{
           title: '本地存储调试',
           headerShown: true,
-          headerStyle: { backgroundColor: SCREEN_BACKGROUND },
-          headerTintColor: Palette.foreground,
+          headerStyle: { backgroundColor: palette.screen },
+          headerTintColor: palette.foreground,
           headerTitleStyle: { fontWeight: '700' },
         }}
       />
@@ -189,7 +190,7 @@ export default function StorageDebugPage() {
           onPress={loadStorage}
           disabled={loading}
         >
-          <Ionicons name="refresh" size={20} color={Palette.primaryForeground} />
+          <Ionicons name="refresh" size={20} color={palette.primaryForeground} />
         </TouchableOpacity>
       </View>
 
@@ -262,7 +263,7 @@ export default function StorageDebugPage() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeading}>
-              <Ionicons name="key-outline" size={20} color={Palette.accent} />
+              <Ionicons name="key-outline" size={20} color={palette.accent} />
               <Text dynamicTypeRamp="headline" style={styles.sectionHeadingLabel}>
                 Access Token
               </Text>
@@ -312,7 +313,7 @@ export default function StorageDebugPage() {
               <Ionicons
                 name="person-circle-outline"
                 size={21}
-                color={Palette.accent}
+                color={palette.accent}
               />
               <Text dynamicTypeRamp="headline" style={styles.sectionHeadingLabel}>
                 Auth Session
@@ -338,7 +339,7 @@ export default function StorageDebugPage() {
               <Ionicons
                 name={expanded ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color={Palette.accent}
+                color={palette.accent}
               />
             </TouchableOpacity>
 
@@ -375,7 +376,7 @@ export default function StorageDebugPage() {
           disabled={loading || (!data.token && !data.session)}
           activeOpacity={0.8}
         >
-          <Ionicons name="trash-outline" size={19} color={Palette.primaryForeground} />
+          <Ionicons name="trash-outline" size={19} color={palette.primaryForeground} />
           <Text dynamicTypeRamp="headline" style={styles.clearAllLabel}>
             清空全部认证数据
           </Text>
@@ -385,7 +386,7 @@ export default function StorageDebugPage() {
           <Ionicons
             name="information-circle-outline"
             size={16}
-            color={Palette.placeholder}
+            color={palette.placeholder}
           />
           <Text dynamicTypeRamp="footnote" style={styles.noteText}>
             清空认证数据将同时退出登录，并清除内存中的用户及角色状态。
@@ -399,6 +400,7 @@ export default function StorageDebugPage() {
 
 // 状态标签
 function StatusTag({ exists }: { exists: boolean }) {
+  const styles = useStyles();
   return (
     <View style={styles.tag}>
       <Text dynamicTypeRamp="caption1" style={[styles.tagLabel, exists && styles.tagLabelStored]}>
@@ -416,6 +418,7 @@ function InfoRow({
   label: string;
   value: string;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.infoRow}>
       <Text dynamicTypeRamp="subheadline" style={styles.infoLabel}>{label}</Text>
@@ -440,6 +443,8 @@ function ActionButton({
   danger?: boolean;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
+  const palette = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
@@ -450,7 +455,7 @@ function ActionButton({
       <Ionicons
         name={icon}
         size={16}
-        color={danger ? Palette.destructive : Palette.accent}
+        color={danger ? palette.destructive : palette.accent}
       />
       <Text dynamicTypeRamp="subheadline" style={[styles.actionLabel, danger && styles.actionLabelDanger, disabled && styles.actionLabelDisabled]}>
         {title}
@@ -459,43 +464,43 @@ function ActionButton({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
+const useStyles = createStyles(palette => ({
+  screen: { flex: 1, backgroundColor: palette.screen },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20 },
-  title: { ...Typography.title1, color: Palette.foreground },
-  caption: { ...Typography.caption1, marginTop: 4, color: Palette.mutedForeground },
-  refreshButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Palette.accent },
+  title: { ...Typography.title1, color: palette.foreground },
+  caption: { ...Typography.caption1, marginTop: 4, color: palette.mutedForeground },
+  refreshButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.accent },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
-  stats: { flexDirection: 'row', marginBottom: 24, padding: 20, borderRadius: 16, backgroundColor: Palette.surface },
+  stats: { flexDirection: 'row', marginBottom: 24, padding: 20, borderRadius: 16, backgroundColor: palette.surface },
   stat: { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, backgroundColor: Palette.muted },
+  statDivider: { width: 1, backgroundColor: palette.muted },
   section: { marginBottom: 24 },
-  sectionTitle: { ...Typography.title2, marginBottom: 12, color: Palette.foreground },
+  sectionTitle: { ...Typography.title2, marginBottom: 12, color: palette.foreground },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sectionHeadingLabel: { ...Typography.headline, color: Palette.foreground },
-  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: Palette.muted },
-  tagLabel: { ...Typography.caption1Emphasized, color: Palette.mutedForeground },
-  tagLabelStored: { color: Palette.success },
-  infoCard: { paddingHorizontal: 16, borderRadius: 12, backgroundColor: Palette.surface },
-  infoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: Palette.border },
-  infoLabel: { ...Typography.subhead, color: Palette.mutedForeground },
-  infoValue: { ...Typography.subheadEmphasized, maxWidth: '65%', textAlign: 'right', color: Palette.subtleForeground },
-  card: { padding: 16, borderRadius: 12, backgroundColor: Palette.surface },
-  storageKey: { ...Typography.caption1, marginBottom: 12, fontFamily: MonospaceFont, color: Palette.mutedForeground },
-  tokenValue: { ...Typography.subhead, paddingVertical: 8, color: Palette.subtleForeground },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: Palette.border },
+  sectionHeadingLabel: { ...Typography.headline, color: palette.foreground },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: palette.muted },
+  tagLabel: { ...Typography.caption1Emphasized, color: palette.mutedForeground },
+  tagLabelStored: { color: palette.success },
+  infoCard: { paddingHorizontal: 16, borderRadius: 12, backgroundColor: palette.surface },
+  infoRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: palette.border },
+  infoLabel: { ...Typography.subhead, color: palette.mutedForeground },
+  infoValue: { ...Typography.subheadEmphasized, maxWidth: '65%', textAlign: 'right', color: palette.subtleForeground },
+  card: { padding: 16, borderRadius: 12, backgroundColor: palette.surface },
+  storageKey: { ...Typography.caption1, marginBottom: 12, fontFamily: MonospaceFont, color: palette.mutedForeground },
+  tokenValue: { ...Typography.subhead, paddingVertical: 8, color: palette.subtleForeground },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: palette.border },
   actionButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  actionButtonPressed: { opacity: DIMMED_OPACITY, backgroundColor: Palette.muted },
-  actionLabel: { ...Typography.subheadEmphasized, color: Palette.selection },
-  actionLabelDanger: { color: Palette.destructive },
-  actionLabelDisabled: { opacity: DIMMED_OPACITY },
-  sessionToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 8, backgroundColor: Palette.accentSubtle },
-  sessionJson: { maxHeight: 288, marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: Palette.primary },
-  sessionJsonText: { ...Typography.caption1, fontFamily: MonospaceFont, color: Palette.primaryForeground },
-  clearAllButton: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, backgroundColor: Palette.destructive },
-  clearAllLabel: { ...Typography.headline, color: Palette.primaryForeground },
+  actionButtonPressed: { opacity: DIMMED_OPACITY, backgroundColor: palette.muted },
+  actionLabel: { ...Typography.subheadEmphasized, color: palette.selection },
+  actionLabelDanger: { color: palette.destructive },
+  actionLabelDisabled: { opacity: DISABLED_OPACITY },
+  sessionToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 8, backgroundColor: palette.accentSubtle },
+  sessionJson: { maxHeight: 288, marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: palette.primary },
+  sessionJsonText: { ...Typography.caption1, fontFamily: MonospaceFont, color: palette.primaryForeground },
+  clearAllButton: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, backgroundColor: palette.destructive },
+  clearAllLabel: { ...Typography.headline, color: palette.primaryForeground },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 16, paddingHorizontal: 4 },
-  noteText: { ...Typography.footnote, flex: 1, color: Palette.mutedForeground },
-});
+  noteText: { ...Typography.footnote, flex: 1, color: palette.mutedForeground },
+}));

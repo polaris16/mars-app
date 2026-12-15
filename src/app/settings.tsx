@@ -1,17 +1,17 @@
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
+import { createStyles } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 
 import { router } from 'expo-router';
-import { ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function SettingsScreen() {
+  const styles = useStyles();
   return (
     <GlassScreen>
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
-        <StatusBar barStyle="dark-content" />
         <View style={styles.header}>
           <GlassBackToolbar title="设置" onBack={() => router.back()} />
         </View>
@@ -23,9 +23,9 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
+const useStyles = createStyles(palette => ({
+  fill: { flex: 1, backgroundColor: palette.screen },
   header: { minHeight: 64, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  placeholder: { ...Typography.subhead, color: Palette.mutedForeground },
-});
+  placeholder: { ...Typography.subhead, color: palette.mutedForeground },
+}));

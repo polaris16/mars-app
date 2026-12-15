@@ -1,6 +1,6 @@
-import { Palette } from '@/constants/colors';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
+import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
 import { ContentPressable } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
@@ -10,23 +10,23 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '@/store/AuthContext';
 import { getInterests, updateMyInterests } from '@/services/userService';
 import type { InterestOption } from '@/types/user';
+import { homeRouteFor } from '@/utils/home-route';
 
 const MIN_SELECTION = 3;
 const MAX_SELECTION = 5;
 
 export default function InterestsScreen() {
+  const styles = useStyles();
+  const palette = usePalette();
   const { user, roles, completeInterests } = useAuth();
   const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
   const [selectedInterestIds, setSelectedInterestIds] = useState<number[]>([]);
@@ -45,7 +45,7 @@ export default function InterestsScreen() {
         const existingNames = user?.interests ?? [];
         setSelectedInterestIds(sortedOptions
           .filter(option => existingNames.includes(option.name))
-          .map(option => option.id));
+          .map(option => option.interest_id));
       })
       .catch(error => {
         if (!active) return;
@@ -97,14 +97,13 @@ export default function InterestsScreen() {
 
       await updateMyInterests({ interest_ids: selectedInterestIds });
       completeInterests(interestOptions
-        .filter(option => selectedInterestIds.includes(option.id))
+        .filter(option => selectedInterestIds.includes(option.interest_id))
         .map(option => option.name));
 
-      // 根据角色数量决定下一步
-      if (roles.length > 1) {
+      if (!user?.interestsCompleted && roles.length > 1) {
         router.replace('/(auth)/role-select');
       } else {
-        router.replace('/(tabs)');
+        router.replace(homeRouteFor(user?.identity));
       }
     } catch (error) {
       console.error('保存兴趣标签失败:', error);
@@ -113,9 +112,10 @@ export default function InterestsScreen() {
     }
   }
 
-  // 返回基础资料页面
+  /** The profile tab when opened from it; the profile form when opened during onboarding. */
   function handleBack() {
-    router.back();
+    if (router.canGoBack()) router.back();
+    else router.replace(user?.interestsCompleted ? homeRouteFor(user.identity) : '/(auth)/basic-info');
   }
 
   return (
@@ -125,16 +125,7 @@ export default function InterestsScreen() {
 
           {/* 顶部导航 */}
           <View style={styles.nav}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="返回"
-              onPress={handleBack}
-              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Palette.foreground} />
-            </Pressable>
-
-            <View style={styles.navSpacer} />
+            <GlassBackToolbar onBack={handleBack} />
           </View>
 
           {/* 页面内容 */}
@@ -172,7 +163,7 @@ export default function InterestsScreen() {
             <View style={styles.options}>
               {loading ? (
                 <View style={styles.loadingState}>
-                  <ActivityIndicator size="small" color={Palette.primary} />
+                  <ActivityIndicator size="small" color={palette.primary} />
                   <Text dynamicTypeRamp="subheadline" style={styles.loadingLabel}>正在加载兴趣领域...</Text>
                 </View>
               ) : loadError ? (
@@ -183,17 +174,17 @@ export default function InterestsScreen() {
               ) : interestOptions.length === 0 ? (
                 <Text dynamicTypeRamp="subheadline" style={styles.emptyLabel}>暂无可选兴趣领域</Text>
               ) : interestOptions.map(option => {
-                const selected = selectedInterestIds.includes(option.id);
+                const selected = selectedInterestIds.includes(option.interest_id);
 
                 return (
                   <ContentPressable
-                    key={option.id}
+                    key={option.interest_id}
                     accessibilityLabel={option.name}
                     accessibilityRole="checkbox"
                     accessibilityState={{
                       checked: selected,
                     }}
-                    onPress={() => toggleInterest(option.id)}
+                    onPress={() => toggleInterest(option.interest_id)}
                     tone={selected ? 'dark' : 'muted'}
                     surfaceStyle={styles.chip}
                   >
@@ -245,9 +236,9 @@ export default function InterestsScreen() {
           <OnboardingActionBar>
             <DarkButton
               size="large"
-              label={submitting ? '保存中...' : '开启'}
-              trailingIcon={submitting ? undefined : 'arrow-forward'}
+              label="保存"
               onPress={handleComplete}
+              loading={submitting}
               disabled={!canContinue}
             />
           </OnboardingActionBar>
@@ -258,33 +249,31 @@ export default function InterestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  nav: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
-  backButton: { marginLeft: -8, height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
-  backButtonPressed: { opacity: DIMMED_OPACITY },
-  navSpacer: { height: 44, width: 44 },
+  // Same bar as the other pushed pages, so the back button sits in the same place everywhere.
+  nav: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32 },
   header: { marginBottom: 32, gap: 8 },
-  title: { ...Typography.title1, color: Palette.foreground },
+  title: { ...Typography.title1, color: palette.foreground },
   subtitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  subtitle: { ...Typography.subhead, flex: 1, color: Palette.mutedForeground },
-  counter: { flexDirection: 'row', alignItems: 'center', borderRadius: 9999, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.muted, paddingHorizontal: 12, paddingVertical: 6 },
-  counterValue: { ...Typography.caption1Emphasized, color: Palette.foreground },
-  counterTotal: { ...Typography.caption1, color: Palette.mutedForeground },
+  subtitle: { ...Typography.subhead, flex: 1, color: palette.mutedForeground },
+  counter: { flexDirection: 'row', alignItems: 'center', borderRadius: 9999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.muted, paddingHorizontal: 12, paddingVertical: 6 },
+  counterValue: { ...Typography.caption1Emphasized, color: palette.foreground },
+  counterTotal: { ...Typography.caption1, color: palette.mutedForeground },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   loadingState: { width: '100%', alignItems: 'center', paddingVertical: 40 },
-  loadingLabel: { ...Typography.subhead, marginTop: 12, color: Palette.mutedForeground },
+  loadingLabel: { ...Typography.subhead, marginTop: 12, color: palette.mutedForeground },
   errorState: { width: '100%', alignItems: 'center', paddingVertical: 32 },
-  errorMessage: { ...Typography.subhead, color: Palette.destructive },
+  errorMessage: { ...Typography.subhead, color: palette.destructive },
   retryButton: { marginTop: 12 },
-  emptyLabel: { ...Typography.subhead, width: '100%', paddingVertical: 32, textAlign: 'center', color: Palette.mutedForeground },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: Palette.border, paddingHorizontal: 16, paddingVertical: 10 },
-  chipMark: { ...Typography.subheadEmphasized, color: Palette.mutedForeground },
-  chipLabel: { ...Typography.subheadEmphasized, color: Palette.foreground },
-  chipTextSelected: { color: Palette.primaryForeground },
+  emptyLabel: { ...Typography.subhead, width: '100%', paddingVertical: 32, textAlign: 'center', color: palette.mutedForeground },
+  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 16, paddingVertical: 10 },
+  chipMark: { ...Typography.subheadEmphasized, color: palette.mutedForeground },
+  chipLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
+  chipTextSelected: { color: palette.primaryForeground },
   status: { marginTop: 28, alignItems: 'center', gap: 8 },
-  statusLabel: { ...Typography.footnote, color: Palette.mutedForeground },
-  statusReady: { ...Typography.footnoteEmphasized, color: Palette.foreground },
-  statusError: { ...Typography.footnote, color: Palette.destructive },
-});
+  statusLabel: { ...Typography.footnote, color: palette.mutedForeground },
+  statusReady: { ...Typography.footnoteEmphasized, color: palette.foreground },
+  statusError: { ...Typography.footnote, color: palette.destructive },
+}));

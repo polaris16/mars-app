@@ -4,7 +4,7 @@ const expoConfig = require('eslint-config-expo/flat');
 
 const noClassName = {
   selector: "JSXAttribute[name.name=/^(className|surfaceClassName)$/]",
-  message: 'src/ 使用 StyleSheet + Typography + Palette，不写 className（见 DESIGN.md「样式写法」）。',
+  message: 'src/ 使用 createStyles + Typography + 颜色角色，不写 className（见 DESIGN.md「样式写法」）。',
 };
 
 module.exports = defineConfig([
@@ -46,7 +46,7 @@ module.exports = defineConfig([
         noClassName,
         {
           selector: 'Literal[value=/^#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/]',
-          message: '颜色从 Palette / FeatureColors 取，新角色先加到 DESIGN.md 颜色表和 src/constants/colors.ts。',
+          message: '颜色通过 usePalette() / createStyles() 取角色色值，新角色先加到 DESIGN.md 颜色表和 src/constants/colors.ts。',
         },
       ],
     },

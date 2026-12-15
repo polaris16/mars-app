@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { ContentPressable } from '@/components/content-surface';
-import { Palette } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 import type { TopicItem } from '@/types/topic';
 
@@ -20,6 +20,8 @@ export function FamilyTopicCard({ topic, stacked, onRecord }: {
   stacked: boolean;
   onRecord: () => void;
 }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const description = topic.summary || topic.prompt;
 
   return (
@@ -44,7 +46,7 @@ export function FamilyTopicCard({ topic, stacked, onRecord }: {
         <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
         {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
       </View>
-      { <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
+      { <Ionicons name="chevron-forward" size={18} color={palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
     </ContentPressable>
   );
 }
@@ -54,6 +56,8 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: {
   stacked: boolean;
   onRecord: () => void;
 }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const description = topic.summary || topic.prompt;
   const participants = formatParticipantCount(topic.participant_count);
 
@@ -80,23 +84,23 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: {
         {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
         <Text dynamicTypeRamp="caption1" style={styles.caption}>{participants}</Text>
       </View>
-      { <Ionicons name="chevron-forward" size={18} color={Palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
+      { <Ionicons name="chevron-forward" size={18} color={palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
     </ContentPressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   card: { borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
-  photo: { width: 88, height: 88, borderRadius: 14, backgroundColor: Palette.muted },
+  photo: { width: 88, height: 88, borderRadius: 14, backgroundColor: palette.muted },
   widePhoto: { width: '100%', height: 144 },
   cardContent: { flex: 1, minWidth: 0, gap: 5 },
   metadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   tag: { ...Typography.caption1Emphasized, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, flexShrink: 1, overflow: 'hidden' },
-  familyTag: { color: Palette.warm, backgroundColor: Palette.warmSurface },
-  inspirationTag: { color: Palette.selection, backgroundColor: Palette.selectionSurface },
-  title: { ...Typography.headline, color: Palette.foreground, flexShrink: 1 },
-  description: { ...Typography.subhead, color: Palette.mutedForeground },
-  caption: { ...Typography.caption1, color: Palette.mutedForeground, flexShrink: 1 },
+  familyTag: { color: palette.warm, backgroundColor: palette.warmSurface },
+  inspirationTag: { color: palette.selection, backgroundColor: palette.selectionSurface },
+  title: { ...Typography.headline, color: palette.foreground, flexShrink: 1 },
+  description: { ...Typography.subhead, color: palette.mutedForeground },
+  caption: { ...Typography.caption1, color: palette.mutedForeground, flexShrink: 1 },
   stackedChevron: { alignSelf: 'flex-end' },
-});
+}));

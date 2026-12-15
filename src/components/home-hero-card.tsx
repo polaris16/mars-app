@@ -15,13 +15,15 @@ import Animated, {
 
 import { ContentPressable, ContentSurface } from '@/components/content-surface';
 import { useGlassAccessibility } from '@/components/ui/liquid-glass';
-import { Palette } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 
 const WAVE_HEIGHTS = [12, 23, 16, 32, 20, 42, 28, 18, 34, 48, 30, 20, 38, 26, 16, 30, 44, 24, 14, 26, 18, 10];
 
 /** Stays an opaque content surface; only the motion, rim light and shadow borrow from Liquid Glass. */
 export function HomeHeroCard({ onRecord }: { onRecord: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const { reduceMotion, highContrast } = useGlassAccessibility();
   const animate = useIsFocused() && !reduceMotion;
   const phase = useSharedValue(0);
@@ -61,7 +63,7 @@ export function HomeHeroCard({ onRecord }: { onRecord: () => void }) {
                 key={index}
                 index={index}
                 height={height}
-                color={index > 7 && index < 15 ? Palette.accent : Palette.accentMuted}
+                color={index > 7 && index < 15 ? palette.accent : palette.accentMuted}
                 phase={phase}
                 energy={energy}
               />
@@ -78,7 +80,7 @@ export function HomeHeroCard({ onRecord }: { onRecord: () => void }) {
             style={styles.recordAction}
             surfaceStyle={styles.recordButton}
           >
-            <Ionicons name="mic-outline" size={21} color={Palette.primaryForeground} />
+            <Ionicons name="mic-outline" size={21} color={palette.primaryForeground} />
             <Text dynamicTypeRamp="headline" style={styles.recordLabel}>说两句</Text>
           </ContentPressable>
         </ContentSurface>
@@ -94,6 +96,7 @@ function WaveBar({ index, height, color, phase, energy }: {
   phase: SharedValue<number>;
   energy: SharedValue<number>;
 }) {
+  const styles = useStyles();
   const style = useAnimatedStyle(() => {
     const swing = 0.5 + 0.5 * Math.sin((phase.get() - index / 11) * Math.PI * 2);
     return { transform: [{ scaleY: 1 - 0.3 * energy.get() * swing }] };
@@ -101,7 +104,7 @@ function WaveBar({ index, height, color, phase, energy }: {
   return <Animated.View style={[styles.waveBar, { height, backgroundColor: color }, style]} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((palette, _featureColors, dark) => ({
   stage: { marginBottom: 30 },
   groundShadow: {
     position: 'absolute',
@@ -110,7 +113,7 @@ const styles = StyleSheet.create({
     bottom: 12,
     left: 20,
     borderRadius: 28,
-    backgroundColor: Palette.surface,
+    backgroundColor: palette.surface,
     boxShadow: '0 20px 36px rgba(23, 23, 23, 0.1)',
   },
   card: { padding: 22, borderRadius: 28, boxShadow: '0 1px 3px rgba(23, 23, 23, 0.05)' },
@@ -118,14 +121,14 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    backgroundImage: `linear-gradient(160deg, ${Palette.accentSubtle} 0%, ${Palette.accent}00 70%)`,
+    borderColor: dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.95)',
+    backgroundImage: `linear-gradient(160deg, ${palette.accentSubtle} 0%, ${palette.accent}00 70%)`,
   },
-  title: { ...Typography.title1, color: Palette.foreground },
-  description: { ...Typography.subhead, color: Palette.mutedForeground, marginTop: 9 },
+  title: { ...Typography.title1, color: palette.foreground },
+  description: { ...Typography.subhead, color: palette.mutedForeground, marginTop: 9 },
   wave: { flexDirection: 'row', height: 76, alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 4 },
   waveBar: { width: 4, borderRadius: 3 },
   recordAction: { width: '100%', marginTop: 8 },
   recordButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 18 },
-  recordLabel: { ...Typography.headline, color: Palette.primaryForeground },
-});
+  recordLabel: { ...Typography.headline, color: palette.primaryForeground },
+}));

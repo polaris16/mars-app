@@ -8,7 +8,7 @@ export const MOCK_LOGIN_RESPONSE: LoginResponse = {
   is_new_user: false,
   onboarding_completed: false,
   user: {
-    id: 11,
+    user_id: 11,
     display_name: null,
     avatar_url: null,
   },

@@ -1,6 +1,7 @@
-import { Palette } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
 import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
@@ -20,7 +21,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -30,6 +30,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '@/store/AuthContext';
 import { updateMyProfile } from '@/services/userService';
+import { homeRouteFor } from '@/utils/home-route';
 
 type Gender = 'male' | 'female';
 
@@ -45,6 +46,8 @@ function getBirthdayError(date: Date) {
 }
 
 export default function BasicInfoScreen() {
+  const styles = useStyles();
+  const palette = usePalette();
   const inputHeight = useInputHeight();
   const { user, completeBasicInfo } = useAuth();
 
@@ -109,8 +112,14 @@ export default function BasicInfoScreen() {
     setShowDatePicker(false);
   }
 
+  /** The profile tab when opened from it; the login page when opened during onboarding. */
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace(user?.profileCompleted ? homeRouteFor(user.identity) : '/(auth)/login');
+  }
+
   // 提交资料
-  async function handleNextStep() {
+  async function handleSave() {
     if (submitting || !formValid || !birthday) return;
     Keyboard.dismiss();
 
@@ -130,7 +139,7 @@ export default function BasicInfoScreen() {
         birthday: formatDate(birthday),
       });
 
-      router.replace('/(auth)/interests');
+      router.replace(user?.profileCompleted ? homeRouteFor(user.identity) : '/(auth)/interests');
     } catch (error) {
       console.error('保存基础资料失败:', error);
       Alert.alert('保存失败', error instanceof Error ? error.message : '请稍后重试。');
@@ -146,19 +155,21 @@ export default function BasicInfoScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.fill}>
+            {/* 顶部导航 */}
+            <View style={styles.nav}>
+              <GlassBackToolbar onBack={goBack} />
+            </View>
+
             <ScrollView
               style={styles.fill}
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {/* 顶部区域 */}
-              <View style={styles.topSpacer} />
-
               {/* 页面标题 */}
               <View style={styles.header}>
                 <Text dynamicTypeRamp="title1" style={styles.title}>
-                  完善个人资料
+                  个人资料
                 </Text>
 
                 <Text dynamicTypeRamp="subheadline" style={styles.subtitle}>
@@ -183,7 +194,7 @@ export default function BasicInfoScreen() {
                   </View>
 
                   <View style={styles.cameraBadge}>
-                    <Ionicons name="camera-outline" size={14} color={Palette.primaryForeground} />
+                    <Ionicons name="camera-outline" size={14} color={palette.primaryForeground} />
                   </View>
                 </Pressable>
 
@@ -217,7 +228,7 @@ export default function BasicInfoScreen() {
                     onChangeText={value => setNickname(value.slice(0, MAX_NICKNAME_LENGTH))}
                     onBlur={() => setNicknameTouched(true)}
                     placeholder="请输入你的名字或好记的昵称"
-                    placeholderTextColor={Palette.placeholder}
+                    placeholderTextColor={palette.placeholder}
                     maxLength={MAX_NICKNAME_LENGTH}
                     returnKeyType="done"
                   />
@@ -289,7 +300,7 @@ export default function BasicInfoScreen() {
                         : '请选择出生日期'}
                     </Text>
 
-                    <Ionicons name="calendar-outline" size={16} color={Palette.mutedForeground} />
+                    <Ionicons name="calendar-outline" size={16} color={palette.mutedForeground} />
                   </Pressable>
 
                   {birthdayError && (
@@ -306,9 +317,10 @@ export default function BasicInfoScreen() {
             <OnboardingActionBar>
               <DarkButton
                 size="large"
-                label="下一步"
-                onPress={handleNextStep}
-                disabled={submitting || !formValid}
+                label="保存"
+                onPress={handleSave}
+                loading={submitting}
+                disabled={!formValid}
               />
             </OnboardingActionBar>
           </View>
@@ -321,37 +333,38 @@ export default function BasicInfoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
-  topSpacer: { height: 44 },
+  // Same bar as the other pushed pages, so the back button sits in the same place everywhere.
+  nav: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
   header: { marginBottom: 28, gap: 6 },
-  title: { ...Typography.title1, color: Palette.foreground },
-  subtitle: { ...Typography.subhead, color: Palette.mutedForeground },
+  title: { ...Typography.title1, color: palette.foreground },
+  subtitle: { ...Typography.subhead, color: palette.mutedForeground },
   avatarSection: { marginBottom: 32, alignItems: 'center' },
   avatarButton: { borderRadius: 48 },
   pressed: { opacity: DIMMED_OPACITY },
-  avatar: { height: 96, width: 96, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 9999, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.accentSubtle },
+  avatar: { height: 96, width: 96, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 9999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.accentSubtle },
   avatarImage: { height: '100%', width: '100%' },
-  cameraBadge: { position: 'absolute', bottom: 0, right: 0, height: 28, width: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 2, borderColor: Palette.surface, backgroundColor: Palette.primary },
-  avatarHint: { ...Typography.subheadEmphasized, marginTop: 12, color: Palette.foreground },
-  avatarCaption: { ...Typography.caption1, marginTop: 4, color: Palette.mutedForeground },
+  cameraBadge: { position: 'absolute', bottom: 0, right: 0, height: 28, width: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 2, borderColor: palette.surface, backgroundColor: palette.primary },
+  avatarHint: { ...Typography.subheadEmphasized, marginTop: 12, color: palette.foreground },
+  avatarCaption: { ...Typography.caption1, marginTop: 4, color: palette.mutedForeground },
   form: { gap: 20, padding: 20 },
   field: { gap: 8 },
   fieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { ...Typography.subhead, color: Palette.foreground },
-  required: { color: Palette.destructive },
-  counter: { ...Typography.caption1, color: Palette.mutedForeground },
-  textField: { ...Typography.body, borderRadius: 12, borderWidth: 1, borderColor: Palette.controlBorder, backgroundColor: Palette.surface, paddingHorizontal: 14, paddingVertical: 12, color: Palette.foreground },
-  fieldError: { borderColor: Palette.destructive },
-  error: { ...Typography.footnote, color: Palette.destructive },
+  label: { ...Typography.subhead, color: palette.foreground },
+  required: { color: palette.destructive },
+  counter: { ...Typography.caption1, color: palette.mutedForeground },
+  textField: { ...Typography.body, borderRadius: 12, borderWidth: 1, borderColor: palette.controlBorder, backgroundColor: palette.surface, paddingHorizontal: 14, paddingVertical: 12, color: palette.foreground },
+  fieldError: { borderColor: palette.destructive },
+  error: { ...Typography.footnote, color: palette.destructive },
   genderRow: { flexDirection: 'row', gap: 12 },
-  genderOption: { minHeight: 48, paddingVertical: 12, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: Palette.border, backgroundColor: Palette.muted },
-  genderOptionSelected: { borderColor: Palette.primary, backgroundColor: Palette.primary },
-  genderSymbol: { ...Typography.title3, color: Palette.foreground },
-  genderLabel: { ...Typography.body, color: Palette.foreground },
-  genderTextSelected: { color: Palette.primaryForeground },
-  dateField: { paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, borderWidth: 1, borderColor: Palette.controlBorder, backgroundColor: Palette.surface, paddingHorizontal: 14 },
-  dateValue: { ...Typography.body, color: Palette.foreground },
-  datePlaceholder: { color: Palette.mutedForeground },
-});
+  genderOption: { minHeight: 48, paddingVertical: 12, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.muted },
+  genderOptionSelected: { borderColor: palette.primary, backgroundColor: palette.primary },
+  genderSymbol: { ...Typography.title3, color: palette.foreground },
+  genderLabel: { ...Typography.body, color: palette.foreground },
+  genderTextSelected: { color: palette.primaryForeground },
+  dateField: { paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, borderWidth: 1, borderColor: palette.controlBorder, backgroundColor: palette.surface, paddingHorizontal: 14 },
+  dateValue: { ...Typography.body, color: palette.foreground },
+  datePlaceholder: { color: palette.mutedForeground },
+}));

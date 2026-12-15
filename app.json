@@ -6,10 +6,10 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "marsapp",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#F2F2F7",
     "extra": {
-      "apiBaseUrl": "http://192.168.161.237:8000"
+      "apiBaseUrl": "http://192.168.161.150:8000"
     },
     "ios": {
       "icon": "./assets/expo.icon"
@@ -32,7 +32,10 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F2F2F7"
+          "backgroundColor": "#F2F2F7",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
         }
       ],
       "expo-secure-store",

@@ -3,7 +3,7 @@ import { DarkButton } from '@/components/dark-button';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { HomeHeroCard } from '@/components/home-hero-card';
 import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
-import { Palette } from '@/constants/colors';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getRecommendedTopics } from '@/services/topicService';
@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type { TopicItem };
@@ -30,6 +30,8 @@ const isFamilyTopic = (topic: TopicItem) =>
   topic.category === 'family_prompt' || topic.source_kind === 'family_prompt';
 
 export default function HomeScreen() {
+  const styles = useStyles();
+  const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
@@ -161,7 +163,7 @@ export default function HomeScreen() {
     if (isLoading) {
       return (
         <View style={styles.loadingState}>
-          <ActivityIndicator size="large" color={Palette.primary} />
+          <ActivityIndicator size="large" color={palette.primary} />
         </View>
       );
     }
@@ -169,7 +171,7 @@ export default function HomeScreen() {
     if (error) {
       return (
         <View style={styles.errorState}>
-          <Ionicons name="alert-circle-outline" size={40} color={Palette.destructive} />
+          <Ionicons name="alert-circle-outline" size={40} color={palette.destructive} />
           <Text dynamicTypeRamp="subheadline" style={styles.errorMessage}>{error}</Text>
           <DarkButton label="点击重试" onPress={() => loadTopics(1)} style={styles.retryButton} />
         </View>
@@ -191,7 +193,7 @@ export default function HomeScreen() {
     if (isLoadingMore) {
       return (
         <View style={styles.loadingMore}>
-          <ActivityIndicator size="small" color={Palette.mutedForeground} />
+          <ActivityIndicator size="small" color={palette.mutedForeground} />
           <Text dynamicTypeRamp="caption1" style={styles.statusCaption}>正在加载更多话题...</Text>
         </View>
       );
@@ -239,7 +241,7 @@ export default function HomeScreen() {
 
   return (
     <GlassScreen>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
         <FlatList<TopicItem>
           data={recommendations[filter]}
@@ -250,7 +252,7 @@ export default function HomeScreen() {
           ListEmptyComponent={renderEmpty}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: 110 + insets.bottom }]}
-          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Palette.mutedForeground} colors={[Palette.primary]} />}
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={palette.mutedForeground} colors={[palette.primary]} />}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.2}
           onMomentumScrollBegin={() => { onEndReachedCalledDuringMomentum.current = false; }}
@@ -258,7 +260,7 @@ export default function HomeScreen() {
           <View style={styles.header}>
             <View style={styles.brand}>
               <View style={styles.fill}>
-                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.brandName}>美刻</Text>
+                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>首页</Text>
                 <Text dynamicTypeRamp="subheadline" style={styles.caption}>此刻，即美好</Text>
               </View>
             </View>
@@ -267,7 +269,7 @@ export default function HomeScreen() {
               onPress={() => router.push('/recorder/list')}
               surfaceStyle={styles.recordingsButton}
             >
-              <Ionicons name="list-outline" size={20} color={Palette.subtleForeground} />
+              <Ionicons name="list-outline" size={20} color={palette.subtleForeground} />
             </GlassPressable>
           </View>
 
@@ -301,35 +303,36 @@ export default function HomeScreen() {
 }
 
 function TopicSeparator() {
+  const styles = useStyles();
   return <View style={styles.topicSeparator} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
   brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   recordingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  brandName: { ...Typography.largeTitle, color: Palette.foreground },
-  caption: { ...Typography.subhead, marginTop: 6, color: Palette.mutedForeground },
+  title: { ...Typography.largeTitle, color: palette.foreground },
+  caption: { ...Typography.subhead, marginTop: 6, color: palette.mutedForeground },
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
-  sectionTitle: { ...Typography.title2, color: Palette.foreground },
+  sectionTitle: { ...Typography.title2, color: palette.foreground },
   filters: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', gap: 8 },
   filter: { minHeight: 44, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
-  selectedFilter: { backgroundColor: Palette.selectionSurface },
-  filterLabel: { ...Typography.footnoteEmphasized, color: Palette.subtleForeground, textAlign: 'center' },
-  selectedFilterLabel: { color: Palette.selection },
+  selectedFilter: { backgroundColor: palette.selectionSurface },
+  filterLabel: { ...Typography.footnoteEmphasized, color: palette.subtleForeground, textAlign: 'center' },
+  selectedFilterLabel: { color: palette.selection },
   topicSeparator: { height: 12 },
   loadingState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 80 },
   loadingMore: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 20 },
-  statusCaption: { ...Typography.caption1, color: Palette.mutedForeground },
+  statusCaption: { ...Typography.caption1, color: palette.mutedForeground },
   errorState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 64 },
-  errorMessage: { ...Typography.subhead, color: Palette.mutedForeground, textAlign: 'center', paddingHorizontal: 24 },
+  errorMessage: { ...Typography.subhead, color: palette.mutedForeground, textAlign: 'center', paddingHorizontal: 24 },
   retryButton: { marginTop: 8 },
   pressed: { opacity: DIMMED_OPACITY },
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
-  emptyLabel: { ...Typography.body, color: Palette.mutedForeground },
+  emptyLabel: { ...Typography.body, color: palette.mutedForeground },
   refreshAction: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
   footerAction: { alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
-  loadMoreError: { ...Typography.footnote, color: Palette.destructive },
-});
+  loadMoreError: { ...Typography.footnote, color: palette.destructive },
+}));

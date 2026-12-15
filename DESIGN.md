@@ -2,9 +2,9 @@
 
 ## 范围与实现
 
-本规范适用于 Expo / React Native App 的所有页面，以及这些页面使用的共享组件：启动页、登录与引导、首页、发现、消息、我的、录音、记录列表、图片和弹窗，也包括开发调试页。以 Apple iOS Human Interface Guidelines（HIG）为依据。按钮、卡片和弹层等交互使用 `src/components` 中的自建组件，gluestack UI 只用于输入框、复选框和对话框；组件库本身不保证符合 iOS 规范。
+本规范适用于 Expo / React Native App 的所有页面，以及这些页面使用的共享组件：启动页、登录与引导、首页、发现、消息、我的、录音、记录列表、图片和弹窗，也包括开发调试页。以 Apple iOS Human Interface Guidelines（HIG）为依据。按钮、卡片和弹层等交互使用 `src/components` 中的自建组件，gluestack UI 目前只用于登录页的输入框；组件库本身不保证符合 iOS 规范。
 
-核对日期：2026-12-05。本文区分 Apple 指南、本 App 的视觉约定和当前实现差距。自定义字号强调、48pt 输入框、左对齐标题、浅灰画布等是项目选择，不是 Apple 对所有 App 的强制要求；更新本文不等于当前 App 已通过无障碍或原生体验验收。
+核对日期：2026-12-14。本文区分 Apple 指南、本 App 的视觉约定和当前实现差距。自定义字号强调、48pt 输入框、左对齐标题、浅灰画布等是项目选择，不是 Apple 对所有 App 的强制要求；更新本文不等于当前 App 已通过无障碍或原生体验验收。
 
 字体规则的唯一代码来源为 `src/constants/typography.ts`。页面通过 `Typography` 引用字号、行高和字重；`DarkButton` 等共享组件与 gluestack 的 `InputField` 也遵循此规则。不要在页面新增任意字号，或依赖 Tailwind 默认的 rem 字号来表达本规范。
 
@@ -44,13 +44,13 @@
 
 ### 页面映射
 
-- 启动页：产品名“美刻”是唯一主标题，使用 `largeTitle`（34 / 41 / 700）；“此刻，即美好”为副标题，使用 `title3` 的字号和行高（20 / 25），字重 Regular / 400；“M · 陪伴 · 温暖 · 喜悦”为解释说明，使用 `subhead`（15 / 20 / 400）及次要文字色。Logo 和产品名归为一组，副标题与说明归为一组，组间距 32pt、说明间距 12pt；Logo 图片自带透明边，按显示效果让图形与产品名相距约 20pt，组内距离要明显小于组间距；小屏和大字体下允许换行、增高和滚动。这是基于 iOS 语义字体建立的品牌层级映射，不是 Apple 规定的固定启动页模板。
-- 首页、发现、消息、我的是同一级 Tab 入口：顶部标题统一使用 `largeTitle`（34 / 41 / 700），副标题统一使用 `subhead`（15 / 20 / 400），标题与副标题间距为 6。首页顶部“美刻”也遵循此规则。
-- 首页：宣传标题 `title1`，推荐话题标题 `title2`，话题名称 `headline`，摘要与区块说明 `subhead`，人数与今日精选 `caption1`，主录音操作 `headline`。颜色只用于突出焦点和区分类别：宣传卡片从左上角起叠加 `accent-subtle` 浅蓝渐变（增强对比度时去掉）；话题卡片保持白色，「家人点题」标签用 `warm` 文字配 `warm-surface` 底，「灵感」标签用 `selection-blue` 配 `selection-surface`，标签文字本身说明类别。筛选标签只显示名称，不带括号数量。
+- 启动页：产品名“美刻”是唯一主标题，使用 `largeTitle`（34 / 41 / 700）；“此刻，即美好”为副标题，使用 `title3` 的字号和行高（20 / 25），字重 Regular / 400；“M · 陪伴 · 温暖 · 喜悦”为解释说明，使用 `subhead`（15 / 20 / 400）及次要文字色。Logo 和产品名归为一组，副标题与说明归为一组，组间距 32pt、说明间距 12pt；Logo 图片自带透明边，按显示效果让图形与产品名相距约 20pt，组内距离要明显小于组间距；小屏和大字体下允许换行、增高和滚动。启动页约 1.2 秒后进入下一页（入场动画 0.65 秒，再停留约半秒），不为展示品牌延长停留；登录状态还没读完时才继续等待。这是基于 iOS 语义字体建立的品牌层级映射，不是 Apple 规定的固定启动页模板。[Apple Launching](https://developer.apple.com/design/human-interface-guidelines/launching)
+- 首页、发现、消息、我的是同一级 Tab 入口：顶部标题统一使用 `largeTitle`（34 / 41 / 700），副标题统一使用 `subhead`（15 / 20 / 400），标题与副标题间距为 6。首页的标题是“首页”，与 Tab 名称一致；页面标题说明当前内容，不用产品名“美刻”，副标题仍是“此刻，即美好”。
+- 首页：宣传标题 `title1`，推荐话题标题 `title2`，话题名称 `headline`，摘要与区块说明 `subhead`，人数与今日精选 `caption1`，主录音操作 `headline`。颜色只用于突出焦点和区分类别：宣传卡片从左上角起叠加 `accent-subtle` 浅蓝渐变（增强对比度时去掉）；话题卡片保持 `surface` 底色，「家人点题」标签用 `warm` 文字配 `warm-surface` 底，「灵感」标签用 `selection-blue` 配 `selection-surface`，标签文字本身说明类别。筛选标签只显示名称，不带括号数量。
 - 发现、消息、我的：顶层标题 `largeTitle`；副标题与描述 `subhead`；列表入口 `headline`。
-- 登录、注册身份、个人资料、兴趣、角色选择：页面标题 `title1`，表单标签 `subhead`，输入文字 `body`，主按钮 `headline`，错误与协议 `footnote`。登录页从上到下依次是品牌区、表单卡片和协议，不按屏幕高度拉开间距；协议紧跟在卡片下方，复选框与卡片内文字左对齐，“我已阅读并同意”单独一行且点按也能勾选，三个协议链接在下一行，使用 `selection-blue`。帮助入口只保留右上角“遇到问题”。短信验证码输入框在成功获取验证码前不可输入，占位文字提示“请先获取验证码”。新用户登录后先进入注册身份页，从银发族、晚辈、企业用户中单选：选项为整行卡片，左侧图标、中间名称 `headline` 和一行说明 `subhead`（`muted-foreground`）、右侧勾选标记，选中后卡片变为 `primary` 黑底、名称、说明和图标都变为 `primary-foreground`；默认不预选，选择后“下一步”才可用，进入个人资料页后可侧滑返回修改。注册身份目前只保存在本机，资料接口还没有对应字段。个人资料页在昵称、性别、出生日期都有效之前，“下一步”不可用；昵称留空并离开输入框后，在输入框下方提示“请输入姓名或昵称”；保存期间按钮保持“下一步”且不可用，不切换成“保存中”。
-- 记录列表与录音：记录列表的自定义二级页标题为“历史”，使用 `headline`（17 / 22 / 600），与返回按钮并排左对齐。录音页按“笔记”组织：顶部导航左侧是返回，右侧一组玻璃工具栏依次是 `images-outline` 图片按钮（进入图片页）和 `ellipsis-horizontal` 更多操作按钮（目前仅占位，未绑定操作），都使用同一 `GlassSurface` 材质和 48pt 高度。内容区以话题名作笔记标题（`largeTitle`，长标题换行不截断），下方 6pt 是创建日期（`footnote`、`mutedForeground`），标题随录音列表一起滚动，列表内不显示“共 N 条”。录音卡片最新的在上，标题按录音先后编号为“录音 1”“录音 2”，不重复笔记标题，也不显示服务端文件名；时间按“今天 / 昨天 / 12月4日”加时刻显示。卡片标题 `headline`，时间与时长 `footnote`，状态标签 `caption1`，计时器 `largeTitle`。卡片右上角是 `ellipsis-horizontal` 更多操作（`subtleForeground`，44pt，按下 `fill` 底），iOS 使用系统操作表，标题为录音名；同步中的录音不提供删除。
-- 图片：从录音页右上角的图片按钮进入，导航栏标题为“图片”，使用 `headline`（17 / 22 / 600），与返回按钮并排左对齐。展示当前录音会话的照片、视频和文件附件，直接显示添加入口或素材网格；网格上方只在有改动时说明“待上传 N 项 · 待删除 N 项”。添加操作 `headline`，格式提示 `footnote`，待处理说明及文件名 `caption1`。有待上传或待删除的改动时，底部显示 `DarkButton` 大号“上传”按钮。
+- 登录、注册身份、个人资料、兴趣、角色选择：页面标题 `title1`，表单标签 `subhead`，输入文字 `body`，主按钮 `headline`，错误与协议 `footnote`。登录页从上到下依次是品牌区、表单卡片和协议，不按屏幕高度拉开间距。手机号和验证码是 `fill` 底色、不带描边的填充式输入框：聚焦时不加边框，出错时显示 `destructive` 边框，开启「增强对比度」时加 `primary` 描边；占位文字用 `muted-foreground`。`+86` 是静态前缀，不可点按；手机号支持系统自动填充，带国家码或分隔符的号码会还原成 11 位。手机号、验证码的错误和“验证码已发送”显示在各自输入框下方；登录时验证码被服务端拒绝（400、401）也显示在验证码下方并回到该输入框，其他登录失败显示在按钮下方；iOS 上同时由读屏播报。重发等待按时钟计算。编辑手机号不会清空已填的验证码，也不会重置重发等待；只有改成另一个完整号码后，验证码输入框才锁定，并可立即为新号码获取验证码，改回原号码即恢复。登录请求进行中，手机号、验证码和“获取验证码”都不可操作。“获取验证码”在输入框内四周各留 6pt；登录请求进行中，“登录”按钮的文字不变，前面显示活动指示器。协议紧跟在卡片下方，勾选标记是圆形（未选为空心圆环，选中为 `primary` 实心对勾），随字号放大，与卡片内文字左对齐，并与第一行文字垂直居中。整句是「我已阅读并同意《用户协议》《隐私政策》」，协议名使用 `selection-blue`。整句点按都能勾选，不打开弹层。没有「登录政策」，也没有「遇到问题」。勾选目标至少 44pt；大字号放不下时整句换行，标记仍对齐第一行。短信验证码输入框在成功获取验证码前不可输入，占位文字提示“请先获取验证码”，这段文字不降低透明度。新用户登录后直接进入个人资料页，再进入兴趣页（有多个角色时兴趣之后再选角色），完成后进入首页。注册身份页已移除，目前所有用户都进入银发族的标签页首页；晚辈和企业用户的首页（`/junior`、`/enterprise`）还留着，只剩标题和空状态占位，暂时没有入口，对应关系在 `src/utils/home-route.ts`。个人资料和兴趣也可以之后从「我的」页的“个人资料”“兴趣”两行进入修改，行内说明显示是否已填写；两页左上角是返回，底部按钮是“保存”，保存成功后回到上一页。个人资料页在昵称、性别、出生日期都有效之前，“保存”不可用；昵称留空并离开输入框后，在输入框下方提示“请输入姓名或昵称”；保存期间“保存”的文字不变，前面显示活动指示器；兴趣页的“保存”和角色选择页的“确认并进入”相同。个人资料页、兴趣页和角色选择页的返回与其他二级页一样使用 `GlassBackToolbar`。
+- 记录列表与录音：记录列表的自定义二级页标题为“历史”，使用 `headline`（17 / 22 / 600），与返回按钮并排左对齐。录音页按“笔记”组织：顶部导航左侧是返回，右侧的玻璃工具栏只有 `images-outline` 图片按钮（进入图片页），与返回使用同一 `GlassSurface` 材质和 48pt 高度；还没有对应操作的按钮不放进工具栏。内容区以话题名作笔记标题（`largeTitle`，长标题换行不截断），下方 6pt 是创建日期（`footnote`、`mutedForeground`），标题随录音列表一起滚动，列表内不显示“共 N 条”。录音卡片最新的在上，标题按录音先后编号为“录音 1”“录音 2”，不重复笔记标题，也不显示服务端文件名；时间按“今天 / 昨天 / 12月4日”加时刻显示。卡片标题 `headline`，时间与时长 `footnote`，状态标签 `caption1`，计时器 `largeTitle`。卡片右上角是 `ellipsis-horizontal` 更多操作（`subtleForeground`，44pt），点按后在按钮处展开系统菜单（共享组件 `ActionMenu`：iOS 为 SwiftUI Menu，Android 为下拉菜单），菜单标题为录音名，包含“分享”和“删除”；同步中的录音不提供删除。选择“删除”后再确认一次（“删除 / 取消”），确认后才删除。[Apple Pull-down buttons](https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons)
+- 图片：从录音页右上角的图片按钮进入，导航栏标题为“图片”，使用 `headline`（17 / 22 / 600），与返回按钮并排左对齐。展示当前录音会话的照片、视频和文件附件，直接显示添加入口或素材网格；网格上方只在有改动时说明“待上传 N 项 · 待删除 N 项”。添加操作 `headline`，格式提示 `footnote`，待处理说明及文件名 `caption1`。有待上传或待删除的改动时，底部显示 `DarkButton` 大号按钮，文字说明这次要做的事：只有待上传时是“上传”，只有待删除时是“删除”，两者都有时是“保存更改”；进行中显示活动指示器和“正在上传…”等状态文字。
 - 弹窗：自定义弹窗标题 `headline`，消息正文 `body`，普通操作 `body`，主操作可用 `headline`。破坏性操作通过明确文案和语义色表达，不只依赖加粗。原生 Alert 保留系统排版。
 - 调试页：继续使用相同字号体系；代码内容可使用等宽 `footnote` 或 `caption1`，不使用小于 12 的字号。
 
@@ -72,20 +72,27 @@
 ### 使用示例
 
 ```tsx
-import { StyleSheet } from 'react-native';
 import { DarkButton } from '@/components/dark-button';
-import { Palette } from '@/constants/colors';
 import { Typography } from '@/constants/typography';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 
-<Text dynamicTypeRamp="headline" style={styles.title}>录音标题</Text>
-<Text dynamicTypeRamp="subheadline" style={styles.summary}>话题摘要与次要描述</Text>
-<DarkButton size="large" label="确认" />
-<InputField style={Typography.body} />
+function RecordingSummary() {
+  const styles = useStyles();
+  const palette = usePalette();
+  return (
+    <>
+      <Ionicons name="mic-outline" size={20} color={palette.subtleForeground} />
+      <Text dynamicTypeRamp="headline" style={styles.title}>录音标题</Text>
+      <Text dynamicTypeRamp="subheadline" style={styles.summary}>话题摘要与次要描述</Text>
+      <DarkButton size="large" label="确认" />
+    </>
+  );
+}
 
-const styles = StyleSheet.create({
-  title: { ...Typography.headline, color: Palette.foreground },
-  summary: { ...Typography.subhead, color: Palette.mutedForeground },
-});
+const useStyles = createStyles(palette => ({
+  title: { ...Typography.headline, color: palette.foreground },
+  summary: { ...Typography.subhead, color: palette.mutedForeground },
+}));
 ```
 
 ## 交互尺寸与输入
@@ -94,74 +101,89 @@ const styles = StyleSheet.create({
 - 小图标优先通过容器留出触控空间。使用 `hitSlop` 时核对父容器裁剪和相邻目标，避免扩展后触控区域重叠；不能只看图标或样式数值判断可点击面积。
 - 单行输入默认最小 48pt，并允许增高；多行文本使用可增长或可滚动的文本区域。48pt、12pt 内边距、1pt 边框属于本 App 约定，不能要求所有系统控件套用相同尺寸。
 - 输入框保留可见标签和明确的占位提示，输入后仍能辨认字段用途；错误说明靠近对应字段。手机号、验证码等选择匹配的键盘和自动填充类型。遵循系统光标、选区、编辑菜单和焦点行为。[Apple Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields)
-- 按钮提供按下、禁用和加载反馈，图标按钮使用能说明动作的可访问名称。自定义控件的按下和不可用状态统一使用 `src/constants/interaction.ts` 的 `DIMMED_OPACITY`（0.65）；不可用的按钮常显示倒计时或「保存中」等状态，两种状态共用这一档，保证文字可读。列表行、选项和输入框内的操作可以改用 `fill` 背景作为按下态。不可逆删除需要可理解的确认，能够恢复时可提供撤销；普通成功反馈不滥用中断式 Alert。[Apple Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)、[Apple Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
+- 按钮提供按下、禁用和加载反馈，图标按钮使用能说明动作的可访问名称。`DarkButton` 的 `loading` 在按钮内显示活动指示器并暂停点按。透明度定义在 `src/constants/interaction.ts`：按下，以及进行中（显示活动指示器或倒计时）使用 `DIMMED_OPACITY`（0.65），文字保持可读；不可用使用 `DISABLED_OPACITY`（0.45），比按下态更淡，两种状态不会看成一样，此时 `DarkButton` 的文字约为 3:1。列表行、选项和输入框内的操作可以改用 `fill` 背景作为按下态。不可逆删除需要可理解的确认，能够恢复时可提供撤销；普通成功反馈不滥用中断式 Alert。[Apple Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)、[Apple Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
 
 ## 导航与安全区域
 
 - TabBar 用于首页、发现、消息、我的等顶层分区；录音和添加素材属于操作，不作为替代导航的 Tab。保留各分区的导航状态，并提供清晰的返回路径。[Apple Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)
 - 背景可以延伸到屏幕边缘；正文和关键操作遵守动态安全区域。悬浮操作区、TabBar 和键盘不得遮住最后一项内容或当前输入框。通过实际 inset、容器布局和键盘状态预留空间，不用固定设备尺寸推算所有机型。[Apple Layout](https://developer.apple.com/design/human-interface-guidelines/layout)
 - 优先采用平台标准导航、弹层和交互手势。自定义实现需要支持系统返回、键盘焦点和屏幕阅读顺序；大字体或小屏下允许滚动和重新布局。
+- 二级页的返回统一使用 `GlassBackToolbar`（`chevron-back` 图标），位置和外观在所有页面一致；不在页面里另画返回按钮，也不使用 `arrow-back`。工具栏里只放已经可用的操作。[Apple Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)
 
 ### 底部弹层
 
-- 联系人、权益和地址等可关闭的弹层使用共享 `BottomSheet`。面板采用白色实色表面、32pt 顶部圆角和同一遮罩（`rgba(17,17,17,0.35)`）；标题使用 `headline`。
-- 录音面板是模态的（录音必须以“停止并保存”结束），不使用 `BottomSheet`：同样是白色表面和 32pt 顶部圆角，背后是较浅的遮罩（`rgba(17,17,17,0.2)`），录音时仍能看清列表。遮罩原地淡入淡出（约 0.25 / 0.2 秒），只有面板自身从底部滑入滑出，不让整屏遮罩跟着滑动。遮罩挡住列表和导航的点击，点击遮罩不关闭面板，读屏只聚焦面板。获得麦克风权限后立即显示面板，录音器准备好之前“停止并保存”不可用。这与 iOS 模态弹层“变暗即背后不可操作”的约定一致。[Apple Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
+- 联系人、权益和地址等可关闭的弹层使用共享 `BottomSheet`。面板采用 `surface` 实色表面、32pt 顶部圆角和同一遮罩（`rgba(17,17,17,0.35)`）；标题使用 `headline` 并居中，关闭或取消按钮在左上角。按住标题栏向下拖可以关闭弹层，拖动不足约 80pt 且速度不快时回弹。
+- 录音面板是模态的，不使用 `BottomSheet`。左上角是“取消”，底部是“停止并保存”；取消会丢掉已录的内容，所以先用操作表确认（“放弃录音 / 继续录音”），确认期间录音不中断。面板同样是 `surface` 表面和 32pt 顶部圆角，背后是较浅的遮罩（`rgba(17,17,17,0.2)`），录音时仍能看清列表。遮罩原地淡入淡出（约 0.25 / 0.2 秒），只有面板自身从底部滑入滑出，不让整屏遮罩跟着滑动。遮罩挡住列表和导航的点击，点击遮罩不关闭面板，读屏只聚焦面板。获得麦克风权限后立即显示面板，录音器准备好之前“取消”和“停止并保存”都不可用。这与 iOS 模态弹层“变暗即背后不可操作”的约定一致。[Apple Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
 - 使用平台的底部滑入和退出过渡。启用「减少动态效果」时关闭位移动画。面板遵守安全区域，内容在小屏和大字体下可以滚动。
-- 添加联系人和绑定兑换码使用共享表单布局。输入区按需滚动，主按钮固定在底部。用圆形 Liquid Glass 关闭图标放弃本次编辑，读屏标签为「取消」。支持点击遮罩关闭和键盘避让。
-- 联系人详情等查看类弹层用「关闭」。录音面板保持打开，直到用户停止并保存。顶部横条只用于支持拖动的面板。
+- 添加联系人和绑定兑换码使用共享表单布局。输入区按需滚动，主按钮固定在底部。用圆形 Liquid Glass 关闭图标放弃本次编辑，读屏标签为「取消」。支持点击遮罩关闭和键盘避让。已经填了内容时，关闭图标、遮罩、下拉和系统返回都先用操作表确认（“放弃 / 继续编辑”），提交成功后直接关闭；更换地址弹层相同。[Apple Modality](https://developer.apple.com/design/human-interface-guidelines/modality)
+- 联系人详情等查看类弹层用「关闭」。录音面板保持打开，直到用户停止并保存，或取消并确认放弃。顶部横条只用于可以调整高度的面板。
 
 ## 颜色角色与外观
 
-下表记录当前浅色设计的参考值，不是 Apple 系统语义色的固定定义。用户确认的浅灰画布保持为本 App 的视觉基线；颜色是否可用仍取决于实际背景、透明度和文字尺寸。
+App 跟随系统的浅色和深色外观，并在系统开启「增强对比度」时换用对比更强的一套色值，共四套。下表的色值是本 App 的设计选择，不是 Apple 系统语义色的固定定义；深色和增强对比度的色值是 2026-12-14 新增的初稿，尚未经过设计确认。浅色下用户确认的浅灰画布保持为视觉基线。颜色是否可用仍取决于实际背景、透明度和文字尺寸。
 
-代码中统一引用 `src/constants/colors.ts` 的 `Palette`，键名为角色名的驼峰形式，例如 `muted-foreground` 对应 `mutedForeground`。表中合并的角色在代码里只保留一个键：`card / surface` 对应 `surface`，`muted / secondary` 对应 `muted`，`selection-blue` 对应 `selection`；占位提示色为 `placeholder`。新增颜色先在本表登记角色，再加入 `Palette`。
+四套色值定义在 `src/constants/colors.ts`，键名为角色名的驼峰形式，例如 `muted-foreground` 对应 `mutedForeground`。表中合并的角色在代码里只保留一个键：`card / surface` 对应 `surface`，`muted / secondary` 对应 `muted`，`selection-blue` 对应 `selection`；占位提示色为 `placeholder`。新增颜色先在本表登记角色，再在四套色值里都给出取值。
 
-| 角色 | 值 | 用途 |
-| --- | --- | --- |
-| foreground | `#0A0A0A` | 标题、主要文字及浅色表面上的主要图标 |
-| subtle-foreground | `#404040` | 次要图标、筛选标签，以及需要比次要文字更醒目的说明 |
-| muted-foreground | `#616161`；占位提示 `#6B6B6B` | 白色表面及浅灰画布上的次要文字和提示 |
-| disabled-foreground | `#8E8E93` | 不可用的图标；与白色约 3.3:1，不承载需要阅读的文字 |
-| primary | `#171717` | 主要操作表面、选中的深色胶囊 |
-| primary-foreground | `#FAFAFA` | 深色操作表面上的文字和图标 |
-| card / surface | `#FFFFFF` | 浅色内容卡片与控件表面 |
-| screen | `#F2F2F7` | 当前浅色页面、安全区域和导航容器的统一底色 |
-| muted / secondary | `#F5F5F5` | 低强调度辅助表面，如信息标签、次要按钮和波形底 |
-| fill | `#E9E9EE` | 比 muted 深一级的填充：标签、图标底、图片占位和列表按下态 |
-| border | `#E5E5E5` | 分隔线、卡片描边 |
-| control-border | `#8E8E93` | 输入框、单选框等控件边框；与白色约 3.3:1，满足非文字对比度 |
-| destructive | `#B42318` | 浅色背景上可读的错误及破坏性反馈语义色 |
-| destructive-surface | `#FEF3F2` | 错误状态的浅色表面；`#B42318` 在其上约为 6:1 |
-| destructive-border | `#FECDCA` | 错误状态表面的描边 |
-| success | `#18794E` | 成功提示文字和状态点；与白色约 5.4:1 |
-| selection-blue | `#005CB8` | 浅色选中状态，以及需要蓝色的可读文字；按实际表面核验对比度 |
-| selection-surface | `#E6F1FF` | 选中筛选项、「灵感」分类标签等浅蓝表面；`#005CB8` 在其上约为 5.7:1 |
-| warm | `#A4410F` | 「家人点题」等暖色分类标签的文字；与白色约 6.3:1 |
-| warm-surface | `#FFF0E5` | 暖色分类标签的浅色底；`#A4410F` 在其上约为 5.6:1 |
-| accent | `#0088FF` | TabBar 选中色、图标、波形等装饰；与白色约 3.5:1，不用于普通文字 |
-| accent-muted | `accent` 32% 透明度 | 未激活的波形条 |
-| accent-subtle | `accent` 9% 透明度 | 强调图标的浅色底、首页宣传卡片的浅蓝渐变 |
-| shadow | `#171717` | 阴影基色，配合透明度使用 |
+组件不直接引用色值表，而是通过 `src/hooks/use-theme.tsx` 读取当前外观：
 
-只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中，不用于通用界面：评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、发现页换装插画 `tryOnArtwork`。新增此类颜色同样先在这里登记。
+- `createStyles(palette => ({ … }))` 代替 `StyleSheet.create`，返回一个 Hook；每个用到样式的组件里调用 `const styles = useStyles()`。每种外观只生成一次样式表。
+- JSX 属性里的颜色（图标、活动指示器、占位文字）用 `const palette = usePalette()`。
+- 插画和状态指示的颜色用 `useFeatureColors()`，或 `createStyles((palette, featureColors) => …)` 的第二个参数。
+- 需要知道当前外观本身时用 `useTheme()`，它返回 `scheme`、`highContrast`、`palette` 和 `featureColors`。
+- 根布局里的 `AppThemeProvider` 负责跟随系统外观和「增强对比度」；导航主题、状态栏和原生根视图底色在同一处随外观切换。
 
-带透明度的材质参数（玻璃色调与描边高光）、照片上的深色遮罩和弹层遮罩属于材质，可以写在对应组件里，不登记为角色。
+| 角色 | 浅色 | 深色 | 浅色 · 增强对比度 | 深色 · 增强对比度 | 用途 |
+| --- | --- | --- | --- | --- | --- |
+| foreground | `#0A0A0A` | `#FAFAFA` | `#000000` | `#FFFFFF` | 标题、主要文字及表面上的主要图标 |
+| subtle-foreground | `#404040` | `#D4D4D4` | `#2B2B2B` | `#E5E5E5` | 次要图标、筛选标签，以及需要比次要文字更醒目的说明 |
+| muted-foreground | `#616161` | `#A8A8A8` | `#474747` | `#C7C7C7` | 表面和画布上的次要文字和提示；`fill` 底色上的占位文字也用它（浅色约 5.1:1，深色约 4.8:1） |
+| placeholder | `#6B6B6B` | `#A8A8A8` | `#4D4D4D` | `#C2C2C2` | 白色或 `surface` 上的占位提示；浅色下在 `fill` 上只有约 4.4:1，不用于 `fill` 底色 |
+| disabled-foreground | `#8E8E93` | `#6E6E73` | `#6E6E73` | `#98989D` | 不可用的图标；与 `surface` 约 3.3:1，不承载需要阅读的文字 |
+| primary | `#171717` | `#FAFAFA` | `#000000` | `#FFFFFF` | 主要操作表面、选中的胶囊；深色外观下反转为浅色表面 |
+| primary-foreground | `#FAFAFA` | `#171717` | `#FFFFFF` | `#000000` | `primary` 表面上的文字和图标，只和 `primary` 成对使用 |
+| card / surface | `#FFFFFF` | `#1C1C1E` | 同浅色 | 同深色 | 内容卡片与控件表面 |
+| screen | `#F2F2F7` | `#000000` | 同浅色 | 同深色 | 页面、安全区域和导航容器的统一底色 |
+| muted / secondary | `#F5F5F5` | `#2C2C2E` | 同浅色 | 同深色 | 低强调度辅助表面，如信息标签、次要按钮和波形底 |
+| fill | `#E9E9EE` | `#3A3A3C` | 同浅色 | 同深色 | 比 muted 深一级的填充：标签、图标底、图片占位、列表按下态和登录页输入框底色 |
+| border | `#E5E5E5` | `#38383A` | `#A3A3A8` | `#6C6C70` | 分隔线、卡片描边 |
+| control-border | `#8E8E93` | `#8E8E93` | `#5C5C61` | `#AEAEB2` | 输入框、单选框等控件边框；与 `surface` 至少 3:1，满足非文字对比度 |
+| destructive | `#B42318` | `#FF6B63` | `#8F1C13` | `#FF9B94` | 错误及破坏性反馈；与 `surface` 浅色约 6.6:1，深色约 6.1:1 |
+| destructive-surface | `#FEF3F2` | `#3A1614` | 同浅色 | 同深色 | 错误状态的表面；`destructive` 在其上浅色约 6:1，深色约 5.8:1 |
+| destructive-border | `#FECDCA` | `#7A271A` | `#F2998F` | `#B3382A` | 错误状态表面的描边 |
+| success | `#18794E` | `#3DD68C` | `#0F5C3A` | `#6EE7A8` | 成功提示文字和状态点；与 `surface` 浅色约 5.4:1，深色约 9:1 |
+| selection-blue | `#005CB8` | `#66B2FF` | `#00478F` | `#99CCFF` | 选中状态，以及需要蓝色的可读文字；按实际表面核验对比度 |
+| selection-surface | `#E6F1FF` | `#0E2A47` | 同浅色 | 同深色 | 选中筛选项、「灵感」分类标签等蓝色表面；`selection-blue` 在其上浅色约 5.7:1，深色约 6.5:1 |
+| warm | `#A4410F` | `#FFA366` | `#7A2F09` | `#FFC299` | 「家人点题」等暖色分类标签的文字；与 `surface` 浅色约 6.3:1，深色约 8.7:1 |
+| warm-surface | `#FFF0E5` | `#3D200F` | 同浅色 | 同深色 | 暖色分类标签的底；`warm` 在其上浅色约 5.6:1，深色约 7.6:1 |
+| accent | `#0088FF` | `#1A94FF` | `#0066CC` | `#4DA6FF` | TabBar 选中色、图标、波形等装饰；浅色下与白色约 3.5:1，不用于普通文字 |
+| accent-muted | `accent` 32% | `accent` 45% | `accent` 45% | `accent` 45% | 未激活的波形条 |
+| accent-subtle | `accent` 9% | `accent` 16% | `accent` 9% | `accent` 16% | 强调图标的底、首页宣传卡片的蓝色渐变 |
+| media-foreground | `#FAFAFA` | `#FAFAFA` | `#FFFFFF` | `#FFFFFF` | 照片、视频和深色遮罩上的文字与图标；不随外观变化 |
+| pressed-overlay | 深色 10% | 白色 16% | 同浅色 | 同深色 | 玻璃工具栏内图标按钮的按下态 |
+| shadow | `#171717` | `#000000` | 同浅色 | 同深色 | 阴影基色，配合透明度使用 |
 
-`src/global.css` 是 gluestack 表单控件使用的 CSS 色板，主要浅色值与 `Palette` 对应：`--input` 对应 `control-border`，`--accent` 对应 `fill`，`--background` 对应 `surface`。修改 `Palette` 时同步修改该文件。其中 `--accent` 是按下和悬停用的中性灰，与蓝色的 `Palette.accent` 同名不同义；`--background` 是白色控件表面，不是页面画布 `SCREEN_BACKGROUND`。原生 TabBar 优先让系统处理颜色适配；黑色主操作、蓝色选中状态属于本 App 配色选择，Apple 并不要求全部主要操作使用蓝色。
+`primary` 与 `primary-foreground` 在深色外观下互换明暗：浅色里的黑底白字按钮在深色里是白底黑字。`DarkButton`、`ContentSurface` 和 `GlassSurface` 的 `tone="dark"` 指的是“用 `primary` 的醒目表面”，不是固定的黑色。放在照片或深色遮罩上的文字不用 `primary-foreground`，用 `media-foreground`。
 
-页面底色统一引用 `src/constants/colors.ts` 的 `SCREEN_BACKGROUND`（即 `Palette.screen`），不叠加装饰圆形或光影背景。`GlassScreen`、独立页面和导航容器使用相同底色；原生根视图与启动背景在 `app.json` 中同步设置。
+只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中（代码里通过 `useFeatureColors()` 读取），不用于通用界面：评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、发现页换装插画 `tryOnArtwork`。`aiSparkle` 和 `tryOnArtwork` 有深色取值，其余两种外观相同。新增此类颜色同样先在这里登记。
+
+带透明度的材质参数（玻璃色调与描边高光）、照片上的深色遮罩和弹层遮罩属于材质，可以写在对应组件里，不登记为角色。材质在两种外观下取值不同时，用 `createStyles` 的第三个参数 `dark` 分别给出，例如首页宣传卡片的边缘高光、换装页画面上的半透明标签。
+
+`src/global.css` 是 gluestack 表单控件使用的 CSS 色板，浅色和深色两组值与上表对应：`--input` 对应 `control-border`，`--accent` 对应 `fill`，`--background` 对应 `surface`。修改色值时同步修改该文件。其中 `--accent` 是按下和悬停用的中性灰，与蓝色的 `accent` 角色同名不同义；`--background` 是控件表面，不是页面画布。CSS 色板没有增强对比度的取值。原生 TabBar 优先让系统处理颜色适配；黑白主操作、蓝色选中状态属于本 App 配色选择，Apple 并不要求全部主要操作使用蓝色。
+
+页面底色统一使用 `screen` 角色，不叠加装饰圆形或光影背景。`GlassScreen`、独立页面和导航容器使用相同底色。`app.json` 的 `userInterfaceStyle` 为 `automatic`；原生根视图底色在运行时随外观设置，启动背景在 `app.json` 中分别给出浅色和深色值。
 
 ### 对比度与深色适配
 
-- 对自定义文字采用保守的项目验收标准：普通文字至少 4.5:1；确认属于大号文字时才采用至少 3:1（WCAG 定义为至少 18pt，或至少 14pt 的粗体）。`Semibold` 不自动视为满足粗体例外，不能因文字“次要”或是占位提示就任意降低对比度。[WCAG 对比度说明](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- 对自定义文字采用保守的项目验收标准：普通文字至少 4.5:1；确认属于大号文字时才采用至少 3:1（WCAG 定义为至少 18pt，或至少 14pt 的粗体）。`Semibold` 不自动视为满足粗体例外，不能因文字“次要”或是占位提示就任意降低对比度。增强对比度的两套色值里，文字角色与 `surface` 至少 7:1。[WCAG 对比度说明](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 - 对比度按最终合成背景计算。`#737373` 对白色约为 4.74:1，对 `#F2F2F7` 约为 4.25:1，不能在所有表面通用；`#A3A3A3` 对白色约为 2.52:1，不适合承载普通可读提示。以上是按不透明 sRGB 色值计算的静态结果，玻璃、照片和透明表面需另行测量。
-- 优先采用系统语义色；自定义颜色准备浅色、深色及增强对比度变体，图标、选中状态和错误同时提供形状或文案线索。[Apple Color](https://developer.apple.com/design/human-interface-guidelines/color)
-- 当前采用已确认的浅色画布，`app.json` 和根 `GluestackUIProvider` 统一为 `light`，`src/global.css` 中的深色变量不生效，避免跟随系统深色时出现浅底白字。这是单一外观实现，不应标为“已适配深色模式”。未来支持深色时需要同时调整画布、表面、文字、状态栏及材质；单一外观下也要验证系统不同外观中的玻璃控件可读性。
+- 优先采用系统语义色；自定义颜色都有浅色、深色及增强对比度取值，图标、选中状态和错误同时提供形状或文案线索。[Apple Color](https://developer.apple.com/design/human-interface-guidelines/color)
+- 深色外观下，画布是纯黑，卡片和弹层用更亮的 `surface` 表示层级，不靠阴影；阴影和遮罩在黑色画布上基本不可见。玻璃控件随外观切换明暗，`tone="dark"` 的玻璃与当前外观相反。状态栏文字随外观自动切换。[Apple Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode)
+- 新写的页面不要假定背景是浅色：不写固定的白色或黑色，不用 `primary-foreground` 当“白色”。提交前在浅色和深色下各看一遍。
 
 ## 材质与无障碍反馈
 
 - Liquid Glass 用于浮在内容上方的重要功能层，如系统导航和悬浮录音控制；内容卡片、表单、列表和空状态使用实色表面或适合内容层的标准材质。内容可点击，不代表整张内容卡片都应该使用 Liquid Glass。[Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials)
-- 原生支持时优先采用系统材质；自定义功能层玻璃可复用 `GlassSurface`，但不嵌套堆叠或为所有组件统一加玻璃、描边和阴影。当前浅色工具页使用 `regular`；不为浅灰空白画布添加 `clear` 玻璃装饰。
+- 原生支持时优先采用系统材质；自定义功能层玻璃可复用 `GlassSurface`，但不嵌套堆叠或为所有组件统一加玻璃、描边和阴影。工具页使用 `regular`；不为空白画布添加 `clear` 玻璃装饰。
 - 遵守“降低透明度”和“增强对比度”，不支持材质的平台提供可读的实色回退。尊重“减少动态效果”，避免必须依赖大幅位移、视差或反复闪动才能理解状态。[Apple Motion](https://developer.apple.com/design/human-interface-guidelines/motion)
 - VoiceOver 能读出名称、角色、当前状态和必要提示；装饰隐藏，组合控件避免重复朗读。录音计时和波形不连续打断朗读，开始、暂停、保存和错误通过可感知反馈传达；音频或颜色不作为唯一信息通道。[Apple Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
 
@@ -173,28 +195,31 @@ const styles = StyleSheet.create({
 | --- | --- | --- |
 | 字体与输入框 | 使用共享字体和动态输入框高度；大字体下验证码按钮、话题、日期列和素材网格重新布局 | 检查默认、200% 和最大辅助功能字号，覆盖中文、数字、长文本和键盘 |
 | 内容层材质 | 内容卡片和表单使用 `ContentSurface` / `ContentPressable`，玻璃保留在导航及悬浮录音控制 | 核对 iOS 原生材质、层次与滚动遮挡 |
-| 外观与增强对比度 | 页面统一为浅色；增强对比度或降低透明度时，自定义玻璃回退为实色 | 验证系统设置变化及原生控件外观；完整深色主题尚未启用 |
+| 外观与增强对比度 | 页面跟随系统浅色和深色；增强对比度时换用对比更强的色值，自定义玻璃回退为实色；降低透明度时玻璃同样回退为实色 | 在 iOS 和 Android 上验证系统设置变化、原生控件和 TabBar 的外观 |
 | 文字对比度 | 次要文字、占位符、错误色和选中色已加深；素材文件名增加深色遮罩 | 核验实际合成背景、按下和禁用状态，以及照片上的文字 |
 | 交互区域 | 返回、验证码操作、协议入口和共享按钮的常规目标至少 44pt；素材删除按钮外层为 44 × 44pt；所有可点控件都声明了读屏角色并有按下态 | 在真机核对最终命中区域、相邻目标及父容器裁剪 |
+| 深色外观与颜色变体 | 每个角色都有浅色、深色和两套增强对比度色值，全部页面通过 `createStyles` / `usePalette` 跟随系统外观。深色和增强对比度色值是初稿；只在 Web 预览里看过深色，增强对比度没有实际看过 | 设计确认深色与增强对比度色值；在 iOS 和 Android 真机逐页检查两种外观、原生玻璃、照片上的文字和启动过程；`app.json` 的改动要重启开发服务器（正式包要重新构建）才生效 |
+| 录音卡片的更多操作 | 点按后在按钮处展开系统菜单（分享、删除），删除再确认一次。菜单使用 `@expo/ui`，Expo Go 已包含它的原生模块；Web 没有原生菜单，退回为提示框 | 在 iOS 和 Android 上验证菜单能展开、位置和读屏名称正确；自建的开发包需要包含 `@expo/ui` |
+| 登录与引导 | 进入 App 必须先登录（2026-12-14 确认保留：后端的话题和商品接口都要求登录）；新用户依次填写个人资料和兴趣，注册身份页已移除 | Apple 建议尽量推迟登录；要做到先浏览后登录，需要后端开放话题列表的匿名访问。App 目前读不到服务端已保存的性别、出生日期和兴趣，重新登录后这两页显示为空 |
 | 弹层与无障碍 | 编辑弹窗避让键盘并允许滚动；录音与日期弹层使用安全区域，响应减少动态效果；已补充部分角色和名称 | 逐页验证 VoiceOver、粗体文本、最大字号、键盘和安全区域；尚未完成原生验收 |
-| 样式写法 | `src/` 已统一为 StyleSheet + `Typography` + `Palette`；ESLint 禁止 `src/` 中出现 `className`、十六进制颜色字面量（`src/constants/colors.ts` 除外）和 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。迁移时相近色值已归并到颜色角色，存在细微色差 | 在真机逐页对比迁移前后的布局、按钮的按下与禁用状态，以及归并后的文字和边框颜色 |
+| 样式写法 | `src/` 已统一为 `createStyles` + `Typography` + 颜色角色；ESLint 禁止 `src/` 中出现 `className`、十六进制颜色字面量（`src/constants/colors.ts` 除外）和 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。迁移时相近色值已归并到颜色角色，存在细微色差 | 在真机逐页对比迁移前后的布局、按钮的按下与禁用状态，以及归并后的文字和边框颜色 |
 
 验收同时覆盖小屏、长内容、加载、错误、禁用、空状态，以及悬浮控件遮挡。iOS 原生视觉和操作检查、Web 检查、静态代码检查分别记录；lint / typecheck 通过也不能替代设计验收。
 
 ## 组件与维护
 
-- 黑色填充的按钮统一使用 `DarkButton`，不在页面中重写；表单、对话框、底部弹层和引导页底部的主操作用 `size="large"`，图标通过 `leadingIcon` / `trailingIcon` 传入。文字链接、输入框内的操作等轻量按钮在页面内用 `Pressable` 实现，同样提供按下态。gluestack UI 目前只使用 `Input`、`Checkbox`、`Modal`，需要其他控件时先更新本文和 `eslint.config.js` 中的允许列表；使用时 App 显式设置字体与颜色，安装核心包不会自动获得 Apple 字体层级。
+- `primary` 填充的主按钮（浅色下黑底、深色下白底）统一使用 `DarkButton`，不在页面中重写；表单、对话框、底部弹层和引导页底部的主操作用 `size="large"`，图标通过 `leadingIcon` / `trailingIcon` 传入。文字链接、输入框内的操作等轻量按钮在页面内用 `Pressable` 实现，同样提供按下态。gluestack UI 目前只有登录页使用 `Input`；`Checkbox`、`Modal` 仍在 `eslint.config.js` 的允许列表中，暂无页面使用，需要其他控件时先更新本文和允许列表；使用时 App 显式设置字体与颜色，安装核心包不会自动获得 Apple 字体层级。
 - 页面不得通过修改业务数据、隐藏错误说明或关闭无障碍缩放来适配字号。
 - 新增文字先选语义层级。需要新层级时先更新 `src/constants/typography.ts` 和本文，再调整调用方。
 - 修改页面后运行 `npx expo lint`、`npx tsc --noEmit`。布局变化还应查看渲染结果，明确区分 Web 检查与原生检查。
 
 ### 样式写法
 
-- `src/` 中的页面与业务组件统一使用 `StyleSheet.create`：字体引用 `Typography`，颜色引用 `Palette`、`FeatureColors` 和 `SCREEN_BACKGROUND`。新代码不使用 `className`，也不写 `text-[#616161]`、`rounded-[22px]` 这类 Tailwind 任意值。
-- 固定样式写进 StyleSheet，`style` 属性中不写固定的行内对象。Reanimated 动画样式、安全区域 inset、按屏幕宽度或字号计算的尺寸等运行时数值，以数组形式与 StyleSheet 样式组合；只有运行时数值时可以直接传对象，例如 `style={{ width }}`。按下、选中、错误等固定状态拆成独立样式键。`screenOptions`、`labelStyle` 等导航和原生组件的配置对象不受此限制，其中的颜色同样引用 `Palette`。
-- 根目录 `components/ui/` 的 gluestack 组件内部使用 NativeWind 与 `tva`，保持原样，不按本约定改写；业务代码通过组件属性和 `style` 定制外观。NativeWind 仍是这些组件的依赖，不能移除。阅读这些组件时注意：`metro.config.js` 设置了 `inlineRem: 16`，`min-h-12` 在原生端为 48；`text-[17px]` 在原生端是数值 17，不做 pt 与 px 的换算。
+- `src/` 中的页面与业务组件的样式统一写成样式表：用到颜色的样式表用 `createStyles`（见「颜色角色与外观」），不含颜色的可以直接用 `StyleSheet.create`。字体引用 `Typography`，颜色只通过 `palette` 和 `featureColors` 取角色色值。新代码不使用 `className`，也不写 `text-[#616161]`、`rounded-[22px]` 这类 Tailwind 任意值。
+- 固定样式写进 StyleSheet，`style` 属性中不写固定的行内对象。Reanimated 动画样式、安全区域 inset、按屏幕宽度或字号计算的尺寸等运行时数值，以数组形式与 StyleSheet 样式组合；只有运行时数值时可以直接传对象，例如 `style={{ width }}`。按下、选中、错误等固定状态拆成独立样式键。`screenOptions`、`labelStyle` 等导航和原生组件的配置对象不受此限制，其中的颜色同样来自 `usePalette()`。
+- 根目录 `components/ui/` 的 gluestack 组件内部使用 NativeWind 与 `tva`，保持原样，不按本约定改写；业务代码通过组件属性和 `style` 定制外观。NativeWind 仍是这些组件的依赖，不能移除。在这些组件里用到新的 Tailwind 类名后要重启开发服务器，运行中的服务器不会重新生成样式。阅读这些组件时注意：`metro.config.js` 设置了 `inlineRem: 16`，`min-h-12` 在原生端为 48；`text-[17px]` 在原生端是数值 17，不做 pt 与 px 的换算。
 - 定制 gluestack 表单控件时，只覆盖与默认值不同的属性；边框、背景和透明度交给组件的聚焦、错误和禁用变体。组件的 `px-*`、`py-*` 会编译为 `paddingInline`、`paddingBlock`，覆盖内边距时使用同名属性，`paddingHorizontal`、`paddingVertical` 不会生效。图标统一使用 `@expo/vector-icons`。
-- `npx expo lint` 会拦截 `src/` 中的 `className`、十六进制颜色，以及 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。需要新颜色时先在上方颜色表增加角色，再加到 `src/constants/colors.ts`。
+- `npx expo lint` 会拦截 `src/` 中的 `className`、十六进制颜色，以及 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。需要新颜色时先在上方颜色表增加角色，再在 `src/constants/colors.ts` 的四套色值里都加上。
 
 ## 官方参考
 
@@ -207,6 +232,13 @@ const styles = StyleSheet.create({
 - [Apple Layout：布局与安全区域](https://developer.apple.com/design/human-interface-guidelines/layout)
 - [Apple Tab bars：顶层导航](https://developer.apple.com/design/human-interface-guidelines/tab-bars)
 - [Apple Alerts：中断式提示与重要确认](https://developer.apple.com/design/human-interface-guidelines/alerts)
+- [Apple Sheets：弹层的关闭、取消与下拉](https://developer.apple.com/design/human-interface-guidelines/sheets)
+- [Apple Modality：关闭模态视图前的确认](https://developer.apple.com/design/human-interface-guidelines/modality)
+- [Apple Action sheets：对用户发起的操作进行确认](https://developer.apple.com/design/human-interface-guidelines/action-sheets)
+- [Apple Pull-down buttons：在按钮处展开的菜单](https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons)
+- [Apple Toolbars：标题、返回与关闭按钮](https://developer.apple.com/design/human-interface-guidelines/toolbars)
+- [Apple Launching：启动与启动页](https://developer.apple.com/design/human-interface-guidelines/launching)
+- [Apple Dark Mode：外观适配](https://developer.apple.com/design/human-interface-guidelines/dark-mode)
 - [Apple Motion：动画与可替代反馈](https://developer.apple.com/design/human-interface-guidelines/motion)
 - [WCAG 2.2 对比度说明：项目采用的文字对比度基线](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 - [React Native Text：字体缩放与 dynamicTypeRamp](https://reactnative.dev/docs/text)

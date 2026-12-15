@@ -3,8 +3,8 @@ import { ContentPressable } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen, GlassToolbar } from '@/components/glass-surface';
-import { Palette } from '@/constants/colors';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import {
   createTryOnIdempotencyKey,
@@ -20,7 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** 底部玻璃胶囊距屏幕侧边的距离。 */
@@ -29,6 +29,8 @@ const FOOTER_SIDE_MARGIN = 20;
 const SHEET_PADDING = 20;
 
 export default function TryOnScreen() {
+  const styles = useStyles();
+  const palette = usePalette();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [photo, setPhoto] = useState<string | null>(null);
@@ -216,7 +218,6 @@ export default function TryOnScreen() {
 
   return (
     <GlassScreen>
-      <StatusBar barStyle="dark-content" />
       {/* 图片从屏幕最顶端铺起，标题栏与控件浮在图片上。 */}
       <View style={styles.modelCanvas}>
         {photo ? (
@@ -236,7 +237,7 @@ export default function TryOnScreen() {
               }}
               surfaceStyle={styles.resetButton}
             >
-              <Ionicons name="refresh-outline" size={22} color={Palette.subtleForeground} accessible={false} />
+              <Ionicons name="refresh-outline" size={22} color={palette.subtleForeground} accessible={false} />
             </ContentPressable>
           </View>
           <View style={styles.canvasOverlay}>
@@ -307,20 +308,20 @@ export default function TryOnScreen() {
                     <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={[styles.garmentImage, { height: garmentImageHeight }]} />
                   ) : (
                     <View style={[styles.garmentImage, styles.garmentImagePlaceholder, { height: garmentImageHeight }]}>
-                      <Ionicons name="shirt-outline" size={32} color={Palette.disabledForeground} accessible={false} />
+                      <Ionicons name="shirt-outline" size={32} color={palette.disabledForeground} accessible={false} />
                     </View>
                   )}
                   {/* 选中不只靠边框颜色，同时给一个勾选标记。 */}
-                  {selected && <View style={styles.selectedBadge}><Ionicons name="checkmark" size={16} color={Palette.primaryForeground} accessible={false} /></View>}
+                  {selected && <View style={styles.selectedBadge}><Ionicons name="checkmark" size={16} color={palette.primaryForeground} accessible={false} /></View>}
                   <Text dynamicTypeRamp="subheadline" style={styles.garmentName}>{item.name}</Text>
                 </Pressable>
               );
             })}
           </View>
-          {loading && <ActivityIndicator color={Palette.primary} />}
+          {loading && <ActivityIndicator color={palette.primary} />}
           {requestError && <View style={styles.listMessage}><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>{requestError}</Text><Pressable onPress={() => void loadPage(products.length ? page + 1 : 1, products.length === 0)} accessibilityRole="button" style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>重试</Text></Pressable></View>}
           {!loading && !requestError && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
-          {loadingMore && <View style={styles.listMessage}><ActivityIndicator color={Palette.primary} /><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>正在加载更多…</Text></View>}
+          {loadingMore && <View style={styles.listMessage}><ActivityIndicator color={palette.primary} /><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>正在加载更多…</Text></View>}
           {/* 筛选后列表可能不足一屏而无法滚动触发加载，保留一个可点击的入口。 */}
           {!loading && !loadingMore && !requestError && hasMore && <Pressable onPress={loadMore} accessibilityRole="button" style={({ pressed }) => [styles.listMessage, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>加载更多</Text></Pressable>}
           {!loading && !loadingMore && !hasMore && products.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>没有更多商品了</Text>}
@@ -332,30 +333,35 @@ export default function TryOnScreen() {
 }
 
 function RoundControl({ label, icon, onPress }: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.roundControl, pressed && styles.pressed]}><Ionicons name={icon} size={18} color={Palette.foreground} accessible={false} /></Pressable>;
+  const styles = useStyles();
+  const palette = usePalette();
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.roundControl, pressed && styles.pressed]}><Ionicons name={icon} size={18} color={palette.foreground} accessible={false} /></Pressable>;
 }
 
 /** 玻璃操作栏里的一项：图标在上、文字在下，和 TabBar 的项同样的排布。 */
 function BarAction({ label, accessibilityLabel, icon, disabled, onPress }: { label: string; accessibilityLabel?: string; icon: React.ComponentProps<typeof Ionicons>['name']; disabled?: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }) => [styles.barAction, pressed && styles.barActionPressed, disabled && styles.pressed]}
+      style={({ pressed }) => [styles.barAction, pressed && styles.barActionPressed, disabled && styles.disabled]}
     >
-      <Ionicons name={icon} size={22} color={Palette.foreground} accessible={false} />
+      <Ionicons name={icon} size={22} color={palette.foreground} accessible={false} />
       <Text dynamicTypeRamp="caption1" style={styles.barActionLabel}>{label}</Text>
     </Pressable>
   );
 }
 
 function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={({ pressed }) => [styles.pill, active && styles.pillActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text></Pressable>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((palette, _featureColors, dark) => ({
   header: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, gap: 8 },
   resetButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   modelCanvas: { flex: 1, overflow: 'hidden', justifyContent: 'space-between' },
@@ -366,37 +372,38 @@ const styles = StyleSheet.create({
   footerBar: { minHeight: 58, alignItems: 'stretch', columnGap: 4, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 30 },
   // 最小宽度容得下最长的状态文字（「正在打开…」），文字切换时胶囊宽度不跳动。
   barAction: { minWidth: 84, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 25 },
-  barActionPressed: { backgroundColor: 'rgba(23,23,23,0.1)' },
-  barActionLabel: { ...Typography.caption1Emphasized, color: Palette.foreground, textAlign: 'center' },
+  barActionPressed: { backgroundColor: palette.pressedOverlay },
+  barActionLabel: { ...Typography.caption1Emphasized, color: palette.foreground, textAlign: 'center' },
   modelImage: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   flipped: { transform: [{ scaleX: -1 }] },
   zoomed: { transform: [{ scale: 1.18 }] },
-  readyBadge: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: Palette.border, backgroundColor: 'rgba(255,255,255,0.94)' },
-  readyDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Palette.success },
-  readyText: { ...Typography.caption1Emphasized, color: Palette.foreground },
+  readyBadge: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: palette.border, backgroundColor: dark ? 'rgba(28,28,30,0.94)' : 'rgba(255,255,255,0.94)' },
+  readyDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.success },
+  readyText: { ...Typography.caption1Emphasized, color: palette.foreground },
   // 左侧状态标签可能不显示，用 auto 外边距让按钮始终靠右。
   canvasControls: { marginLeft: 'auto', gap: 8 },
-  roundControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Palette.border, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.95)' },
+  roundControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: dark ? 'rgba(28,28,30,0.95)' : 'rgba(255,255,255,0.95)' },
   sheetContent: { gap: 14, paddingBottom: 4 },
   sheetSubmit: { flexShrink: 0 },
   pressed: { opacity: DIMMED_OPACITY },
+  disabled: { opacity: DISABLED_OPACITY },
   // 抵消弹窗的左右内边距，让筛选条滚到弹窗边缘；内容仍从内边距处起排。
   categoryScroller: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SHEET_PADDING },
   categoryList: { gap: 8, paddingHorizontal: SHEET_PADDING, paddingVertical: 2 },
-  pill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: Palette.border, borderRadius: 22, backgroundColor: Palette.surface },
-  pillActive: { borderColor: Palette.primary, backgroundColor: Palette.primary },
-  pillText: { ...Typography.subheadEmphasized, color: Palette.subtleForeground },
-  pillTextActive: { color: Palette.primaryForeground },
+  pill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: palette.surface },
+  pillActive: { borderColor: palette.primary, backgroundColor: palette.primary },
+  pillText: { ...Typography.subheadEmphasized, color: palette.subtleForeground },
+  pillTextActive: { color: palette.primaryForeground },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   listMessage: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  listMessageText: { ...Typography.footnote, color: Palette.mutedForeground, textAlign: 'center' },
+  listMessageText: { ...Typography.footnote, color: palette.mutedForeground, textAlign: 'center' },
   retryButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  retryText: { ...Typography.footnoteEmphasized, color: Palette.primary },
+  retryText: { ...Typography.footnoteEmphasized, color: palette.primary },
   // 图片贴着卡片的上、左、右边铺满，由卡片的圆角裁切，不再是卡片里套一个带圆角的灰框。
-  garmentCard: { overflow: 'hidden', borderWidth: 2, borderColor: Palette.border, borderRadius: 16, backgroundColor: Palette.surface },
-  garmentCardSelected: { borderColor: Palette.primary },
-  garmentImage: { width: '100%', backgroundColor: Palette.muted },
-  garmentImagePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.fill },
-  selectedBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Palette.primary },
-  garmentName: { ...Typography.subheadEmphasized, color: Palette.foreground, paddingHorizontal: 12, paddingVertical: 10 },
-});
+  garmentCard: { overflow: 'hidden', borderWidth: 2, borderColor: palette.border, borderRadius: 16, backgroundColor: palette.surface },
+  garmentCardSelected: { borderColor: palette.primary },
+  garmentImage: { width: '100%', backgroundColor: palette.muted },
+  garmentImagePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.fill },
+  selectedBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.primary },
+  garmentName: { ...Typography.subheadEmphasized, color: palette.foreground, paddingHorizontal: 12, paddingVertical: 10 },
+}));

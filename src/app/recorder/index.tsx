@@ -1,11 +1,12 @@
+import { ActionMenu, type ActionMenuItem } from '@/components/action-menu';
 import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassPressable, GlassToolbar } from '@/components/glass-surface';
 import { RecordingEmptyState } from '@/components/recording-empty-state';
 import { useGlassAccessibility } from '@/components/ui/liquid-glass';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import {
   getPendingRecordingPlaybackUri,
@@ -21,16 +22,15 @@ import {
 } from '@/services/recordingService';
 
 import type { RecordingItem, RecordingSessionDetail } from '@/types/recording';
+import { confirmDiscard } from '@/utils/confirm-discard';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActionSheetIOS,
   Alert,
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View
@@ -47,6 +47,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 
+import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 const REST_WAVE = [
@@ -174,6 +175,8 @@ function mergeServerAndPendingRecordings(serverItems: RecordingItem[], currentIt
 
 /** Same two blues as the home hero waveform: the middle third is emphasized. */
 function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number }) {
+  const styles = useStyles();
+  const palette = usePalette();
   return (
     <View style={styles.waveform}>
       {data.map((height, index) => {
@@ -183,7 +186,7 @@ function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number })
             key={index}
             style={[
               styles.waveformBar,
-              { width: barWidth, height, backgroundColor: emphasized ? Palette.accent : Palette.accentMuted },
+              { width: barWidth, height, backgroundColor: emphasized ? palette.accent : palette.accentMuted },
             ]}
           />
         );
@@ -196,21 +199,30 @@ function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number })
 // 已完成录音卡片
 // =====================================================
 
+const SHARE_ACTION: ActionMenuItem = { id: 'share', title: '分享', systemImage: 'square.and.arrow.up' };
+const DELETE_ACTION: ActionMenuItem = { id: 'delete', title: '删除', systemImage: 'trash', destructive: true };
+
 function RecordingCard({
   item,
   title,
   onPlay,
-  onMore,
+  onShare,
+  onDelete,
   playing,
   deleting,
 }: {
   item: RecordingItem;
   title: string;
   onPlay: () => void;
-  onMore: () => void;
+  onShare: () => void;
+  onDelete: () => void;
   playing: boolean;
   deleting: boolean;
 }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  // 同步中的录音还不能删除，菜单里不显示删除项
+  const canDelete = item.uploadStatus !== 'uploading';
   return (
     <View style={styles.card}>
       {/* 标题区域 */}
@@ -246,19 +258,20 @@ function RecordingCard({
           </View>
         </View>
 
-        <Pressable
-          onPress={onMore}
+        <ActionMenu
+          title={title}
+          actions={canDelete ? [SHARE_ACTION, DELETE_ACTION] : [SHARE_ACTION]}
+          onSelect={id => (id === DELETE_ACTION.id ? onDelete() : onShare())}
           disabled={deleting}
-          accessibilityRole="button"
           accessibilityLabel={`${title}的更多操作`}
-          style={({ pressed }) => [styles.moreButton, (pressed || deleting) && styles.moreButtonPressed]}
+          style={[styles.moreButton, deleting && styles.disabledFade]}
         >
           <Ionicons
             name="ellipsis-horizontal"
             size={20}
-            color={Palette.subtleForeground}
+            color={palette.subtleForeground}
           />
-        </Pressable>
+        </ActionMenu>
       </View>
 
       {/* 播放区域 */}
@@ -272,7 +285,7 @@ function RecordingCard({
           <Ionicons
             name={playing ? 'pause' : 'play'}
             size={17}
-            color={Palette.subtleForeground}
+            color={palette.subtleForeground}
           />
         </Pressable>
 
@@ -293,29 +306,49 @@ function RecordingPanel({
   isRecording,
   isPreparing,
   isStopping,
+  isDiscarding,
   seconds,
   waveHeights,
   onStop,
+  onCancel,
 }: {
   isRecording: boolean;
   isPreparing: boolean;
   isStopping: boolean;
+  isDiscarding: boolean;
   seconds: number;
   waveHeights: number[];
   onStop: () => void;
+  /** Leaves the panel without keeping the recording; the caller confirms first. */
+  onCancel: () => void;
 }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const elapsed = formatTime(seconds);
+  const busy = isPreparing || isStopping || isDiscarding;
 
   return (
     <Animated.View
       entering={SlideInDown.duration(250).easing(Easing.out(Easing.cubic))}
       exiting={SlideOutDown.duration(200).easing(Easing.in(Easing.cubic))}
       accessibilityViewIsModal
+      onAccessibilityEscape={onCancel}
       pointerEvents="box-none"
       style={styles.panelDock}
     >
       <ContentSurface style={[styles.panel, { paddingBottom: insets.bottom + 20 }]}>
+        {/* 取消在面板左上角：不保存也能离开面板 */}
+        <View style={styles.panelHeader}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={onCancel}
+            style={({ pressed }) => [styles.panelCancel, busy ? styles.disabledFade : pressed && styles.pressedFade]}
+          >
+            <Text dynamicTypeRamp="body" style={styles.panelCancelLabel}>取消</Text>
+          </Pressable>
+        </View>
+
         <Text
           accessibilityLabel={`录音时长 ${elapsed}`}
           dynamicTypeRamp="largeTitle"
@@ -342,7 +375,8 @@ function RecordingPanel({
           size="large"
           label={isStopping ? '正在保存到本机…' : '停止并保存'}
           leadingIcon="stop"
-          disabled={isPreparing || isStopping}
+          loading={isStopping}
+          disabled={busy}
           onPress={onStop}
         />
       </ContentSurface>
@@ -355,6 +389,8 @@ function RecordingPanel({
 // =====================================================
 
 export default function RecordingPage() {
+  const styles = useStyles();
+  const palette = usePalette();
   const router = useRouter();
 
   const params = useLocalSearchParams<{
@@ -393,7 +429,7 @@ export default function RecordingPage() {
   );
 
   // 页面状态
-  const [recordingPhase, setRecordingPhase] = useState<'idle' | 'starting' | 'preparing' | 'active' | 'stopping'>('idle');
+  const [recordingPhase, setRecordingPhase] = useState<'idle' | 'starting' | 'preparing' | 'active' | 'stopping' | 'discarding'>('idle');
   const [recordings, setRecordings] = useState<RecordingItem[]>([]);
   const [sessionLoadState, setSessionLoadState] = useState<SessionLoadState | null>(null);
   const [sessionRetry, setSessionRetry] = useState(0);
@@ -411,12 +447,17 @@ export default function RecordingPage() {
   const { reduceMotion } = useGlassAccessibility();
   const recordingInProgress = recordingPhase !== 'idle';
   // 拿到麦克风权限就显示面板，不等录音器准备完，点击后立刻有反馈。
-  const sheetVisible = recordingPhase === 'preparing' || recordingPhase === 'active' || recordingPhase === 'stopping';
+  const sheetVisible = recordingPhase === 'preparing' || recordingPhase === 'active' || recordingPhase === 'stopping' || recordingPhase === 'discarding';
   const animateWaveform = isRecording && sheetVisible && !reduceMotion;
 
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
   const stopInProgressRef = useRef(false);
   const uploadsInFlightRef = useRef(new Set<string>());
+  // The discard confirmation stays open while recording continues, so its answer checks the phase as it is then.
+  const recordingPhaseRef = useRef(recordingPhase);
+  useEffect(() => {
+    recordingPhaseRef.current = recordingPhase;
+  }, [recordingPhase]);
 
   usePreventRemove(recordingInProgress);
 
@@ -714,6 +755,42 @@ export default function RecordingPage() {
     return undefined;
   }, [recordingPhase, recorderState.durationMillis, stopRecording]);
 
+  // 放弃这段录音：停止录音器并删掉刚录的文件，不进入待上传队列
+  const discardRecording = async () => {
+    if (recordingPhaseRef.current !== 'active' || stopInProgressRef.current) return;
+    stopInProgressRef.current = true;
+    setRecordingPhase('discarding');
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (uri && Platform.OS !== 'web') {
+        const audioFile = new File(uri);
+        if (audioFile.exists) audioFile.delete();
+      }
+      setRecordingPhase('idle');
+      setWaveHeights(REST_WAVE);
+    } catch (error) {
+      // 录音器可能还在录，留在面板里让用户再试。
+      setRecordingPhase('active');
+      console.error('放弃录音失败：', error);
+      Alert.alert('无法放弃录音', '请再试一次，或点“停止并保存”后在列表中删除。');
+    } finally {
+      stopInProgressRef.current = false;
+    }
+  };
+
+  // 取消录音会丢掉已录的内容，先确认
+  const cancelRecording = () => {
+    if (recordingPhase !== 'active') return;
+    confirmDiscard({
+      title: '放弃这段录音？',
+      message: '已录制的内容不会保存。',
+      discardLabel: '放弃录音',
+      keepLabel: '继续录音',
+      onDiscard: () => void discardRecording(),
+    });
+  };
+
   // 播放与暂停
   const playRecording = async (item: RecordingItem) => {
     try {
@@ -820,29 +897,15 @@ export default function RecordingPage() {
     }
   };
 
-  // 更多操作：同步中的录音还不能删除，不显示删除项
-  const showMoreActions = (item: RecordingItem, title: string) => {
-    const canDelete = item.uploadStatus !== 'uploading';
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title,
-          options: canDelete ? ['分享', '删除', '取消'] : ['分享', '取消'],
-          destructiveButtonIndex: canDelete ? 1 : undefined,
-          cancelButtonIndex: canDelete ? 2 : 1,
-        },
-        index => {
-          if (index === 0) void shareRecording(item);
-          else if (canDelete && index === 1) removeRecording(item);
-        },
-      );
-      return;
-    }
-    Alert.alert(title, undefined, [
-      { text: '分享', onPress: () => shareRecording(item) },
-      ...(canDelete ? [{ text: '删除', style: 'destructive' as const, onPress: () => removeRecording(item) }] : []),
-      { text: '取消', style: 'cancel' },
-    ]);
+  // 删除不可恢复：从菜单选择后再确认一次
+  const confirmRemoveRecording = (item: RecordingItem, title: string) => {
+    confirmDiscard({
+      title: `删除“${title}”？`,
+      message: '删除后无法恢复。',
+      discardLabel: '删除',
+      keepLabel: '取消',
+      onDiscard: () => void removeRecording(item),
+    });
   };
 
   // 返回
@@ -872,10 +935,6 @@ export default function RecordingPage() {
         edges={['top', 'bottom']}
         importantForAccessibility={sheetVisible ? 'no-hide-descendants' : 'auto'}
       >
-        <StatusBar
-          barStyle="dark-content"
-        />
-
         <View style={styles.screen}>
           {/* ================================= */}
           {/* 顶部导航 */}
@@ -890,15 +949,7 @@ export default function RecordingPage() {
                 onPress={openImages}
                 style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
               >
-                <Ionicons name="images-outline" size={24} color={Palette.foreground} />
-              </Pressable>
-              {/* 占位：操作内容待定，暂不绑定事件 */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="更多操作"
-                style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
-              >
-                <Ionicons name="ellipsis-horizontal" size={24} color={Palette.foreground} />
+                <Ionicons name="images-outline" size={24} color={palette.foreground} />
               </Pressable>
             </GlassToolbar>
           </View>
@@ -958,7 +1009,8 @@ export default function RecordingPage() {
                         playing={playingId === item.local_id}
                         deleting={deletingIds.has(item.local_id)}
                         onPlay={() => playRecording(item)}
-                        onMore={() => showMoreActions(item, title)}
+                        onShare={() => void shareRecording(item)}
+                        onDelete={() => confirmRemoveRecording(item, title)}
                       />
                     );
                   })}
@@ -988,7 +1040,7 @@ export default function RecordingPage() {
                   <Ionicons
                     name="mic"
                     size={34}
-                    color={Palette.primaryForeground}
+                    color={palette.primaryForeground}
                     accessible={false}
                   />
                 </GlassPressable>
@@ -1016,53 +1068,55 @@ export default function RecordingPage() {
           isRecording={isRecording}
           isPreparing={recordingPhase === 'preparing'}
           isStopping={recordingPhase === 'stopping'}
+          isDiscarding={recordingPhase === 'discarding'}
           seconds={seconds}
           waveHeights={animateWaveform ? waveHeights : REST_WAVE}
           onStop={stopRecording}
+          onCancel={cancelRecording}
         />
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  screen: { flex: 1, backgroundColor: SCREEN_BACKGROUND },
+  screen: { flex: 1, backgroundColor: palette.screen },
 
   waveform: { height: 24, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 3, overflow: 'hidden' },
   waveformBar: { borderRadius: 4 },
 
-  card: { width: '100%', padding: 20, borderRadius: 24, backgroundColor: Palette.surface },
+  card: { width: '100%', padding: 20, borderRadius: 24, backgroundColor: palette.surface },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   cardHeading: { minWidth: 0, flex: 1, gap: 4 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  cardTitle: { ...Typography.headline, flex: 1, color: Palette.foreground },
+  cardTitle: { ...Typography.headline, flex: 1, color: palette.foreground },
   statusBadge: {
     flexShrink: 0,
     borderRadius: 6,
     borderWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    backgroundColor: Palette.muted,
-    borderColor: Palette.border,
+    backgroundColor: palette.muted,
+    borderColor: palette.border,
   },
-  statusBadgeLabel: { ...Typography.caption1, color: Palette.mutedForeground },
-  metaText: { ...Typography.footnote, color: Palette.mutedForeground },
-  metaDuration: { ...Typography.footnoteEmphasized, color: Palette.foreground },
+  statusBadgeLabel: { ...Typography.caption1, color: palette.mutedForeground },
+  metaText: { ...Typography.footnote, color: palette.mutedForeground },
+  metaDuration: { ...Typography.footnoteEmphasized, color: palette.foreground },
   moreButton: { height: 44, width: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
-  moreButtonPressed: { backgroundColor: Palette.fill },
   playbackRow: {
     marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: Palette.border,
+    borderTopColor: palette.border,
     paddingTop: 12,
   },
-  playButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, backgroundColor: Palette.muted },
+  playButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, backgroundColor: palette.muted },
   cardWaveform: { flex: 1, overflow: 'hidden' },
   pressedFade: { opacity: DIMMED_OPACITY },
+  disabledFade: { opacity: DISABLED_OPACITY },
 
   // 比可关闭弹层的遮罩浅，录音时仍能看清背后的列表。
   scrim: { backgroundColor: 'rgba(17,17,17,0.2)' },
@@ -1072,12 +1126,16 @@ const styles = StyleSheet.create({
     maxWidth: 540,
     gap: 12,
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 12,
     borderRadius: 0,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
   },
-  elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: Palette.foreground, textAlign: 'center' },
+  panelHeader: { flexDirection: 'row' },
+  // Same pill as the text close button of the shared bottom sheet.
+  panelCancel: { minWidth: 44, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 22, backgroundColor: palette.screen, alignItems: 'center', justifyContent: 'center' },
+  panelCancelLabel: { ...Typography.body, color: palette.foreground },
+  elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: palette.foreground, textAlign: 'center' },
   sheetWaveform: {
     height: 64,
     flexDirection: 'row',
@@ -1086,10 +1144,10 @@ const styles = StyleSheet.create({
     gap: 4,
     overflow: 'hidden',
     borderRadius: 16,
-    backgroundColor: Palette.muted,
+    backgroundColor: palette.muted,
   },
-  sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: Palette.accent },
-  sheetWaveBarIdle: { backgroundColor: Palette.accentMuted },
+  sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: palette.accent },
+  sheetWaveBarIdle: { backgroundColor: palette.accentMuted },
   header: {
     minHeight: 64,
     flexDirection: 'row',
@@ -1101,15 +1159,15 @@ const styles = StyleSheet.create({
   },
   toolbar: { columnGap: 8 },
   toolbarButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  toolbarButtonPressed: { backgroundColor: 'rgba(23, 23, 23, 0.1)' },
+  toolbarButtonPressed: { backgroundColor: palette.pressedOverlay },
   body: { flex: 1, paddingHorizontal: 20, paddingBottom: 8 },
   noteHeading: { gap: 6, paddingTop: 4, paddingBottom: 20 },
-  noteTitle: { ...Typography.largeTitle, color: Palette.foreground },
-  noteDate: { ...Typography.footnote, color: Palette.mutedForeground },
+  noteTitle: { ...Typography.largeTitle, color: palette.foreground },
+  noteDate: { ...Typography.footnote, color: palette.mutedForeground },
   listContent: { flexGrow: 1 },
   listStatus: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
-  loadingText: { ...Typography.body, color: Palette.mutedForeground },
-  errorText: { ...Typography.body, textAlign: 'center', color: Palette.destructive },
+  loadingText: { ...Typography.body, color: palette.mutedForeground },
+  errorText: { ...Typography.body, textAlign: 'center', color: palette.destructive },
   cardList: { gap: 12 },
   controls: {
     position: 'absolute',
@@ -1124,7 +1182,7 @@ const styles = StyleSheet.create({
   },
   recordSlot: { height: 96, width: '100%', alignItems: 'center', justifyContent: 'center' },
   recordButton: { height: 80, width: 80, alignItems: 'center', justifyContent: 'center', borderRadius: 40 },
-});
+}));
 
 type SessionLoadState =
   | { sessionId: string; status: 'loading' | 'loaded' }

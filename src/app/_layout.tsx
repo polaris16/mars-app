@@ -1,35 +1,60 @@
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
 
 import { AuthProvider } from '@/store/AuthContext';
 import { GlassAccessibilityProvider } from '@/components/ui/liquid-glass';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
+import { AppThemeProvider, useTheme } from '@/hooks/use-theme';
 import '@/global.css';
-
-const navigationTheme = {
-  ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, background: SCREEN_BACKGROUND, primary: Palette.accent },
-};
 
 export default function RootLayout() {
   return (
-    <GluestackUIProvider mode="light">
-      <ThemeProvider value={navigationTheme}>
-        <AuthProvider>
-          <GlassAccessibilityProvider>
-            <StatusBar style="dark" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: SCREEN_BACKGROUND } }}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="(auth)" />
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="recorder" />
-              <Stack.Screen name="contacts" />
-              <Stack.Screen name="benefits" />
-            </Stack>
-          </GlassAccessibilityProvider>
-        </AuthProvider>
-      </ThemeProvider>
+    <GluestackUIProvider mode="system">
+      <GlassAccessibilityProvider>
+        <AppThemeProvider>
+          <ThemedApp />
+        </AppThemeProvider>
+      </GlassAccessibilityProvider>
     </GluestackUIProvider>
+  );
+}
+
+/** Everything below follows the system appearance through `useTheme()`. */
+function ThemedApp() {
+  const { scheme, palette } = useTheme();
+  const baseTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...baseTheme,
+    colors: {
+      ...baseTheme.colors,
+      background: palette.screen,
+      card: palette.surface,
+      text: palette.foreground,
+      border: palette.border,
+      primary: palette.accent,
+    },
+  };
+
+  // The native root view shows through during transitions and keyboard animations.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(palette.screen).catch(() => {});
+  }, [palette.screen]);
+
+  return (
+    <ThemeProvider value={navigationTheme}>
+      <AuthProvider>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.screen } }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="recorder" />
+          <Stack.Screen name="contacts" />
+          <Stack.Screen name="benefits" />
+        </Stack>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

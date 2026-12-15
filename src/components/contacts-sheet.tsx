@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet, BottomSheetForm, BottomSheetScrollView } from '@/components/bottom-sheet';
 import { DarkButton } from '@/components/dark-button';
-import { Palette, SCREEN_BACKGROUND } from '@/constants/colors';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getContactLabel, normalizeContactPhone, type ContactDirectory, type ContactRequestItem } from '@/services/contacts';
 import type { ContactSearchResult } from '@/services/contacts-api';
@@ -27,7 +27,9 @@ type ContactsSheetProps = {
 };
 
 export function ContactsSheet({ visible, panel, directory, onClose, onSearch, onSendRequest, onResolveRequest, requests, busy, saveError }: ContactsSheetProps) {
+  const styles = useStyles();
   const titles = { add: '添加联系人', requests: '新的朋友' };
+  const [formDirty, setFormDirty] = useState(false);
 
   return (
     <BottomSheet
@@ -37,12 +39,13 @@ export function ContactsSheet({ visible, panel, directory, onClose, onSearch, on
       closeLabel={panel.kind === 'add' ? '取消' : '关闭'}
       closeVariant="glass-icon"
       dismissOnBackdropPress
+      hasUnsavedChanges={panel.kind === 'add' && formDirty}
       avoidKeyboard={panel.kind === 'add'}
       expanded={panel.kind === 'requests'}
       sheetStyle={styles.contactsSheet}
     >
       {panel.kind === 'add' ? (
-        <ContactForm onSearch={onSearch} onSendRequest={onSendRequest} busy={busy} saveError={saveError} />
+        <ContactForm onSearch={onSearch} onSendRequest={onSendRequest} onDirtyChange={setFormDirty} busy={busy} saveError={saveError} />
       ) : (
         <BottomSheetScrollView contentContainerStyle={styles.body}>
           {saveError ? <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.error}>{saveError}</Text> : null}
@@ -57,7 +60,7 @@ export function ContactsSheet({ visible, panel, directory, onClose, onSearch, on
                       <Text dynamicTypeRamp="headline" style={styles.name}>{label}</Text>
                       <Text dynamicTypeRamp="subheadline" style={styles.note}>{request.note || '请求添加你为好友'}</Text>
                     </View>
-                    <Pressable disabled={busy} onPress={() => void onResolveRequest(request, 'reject')} accessibilityRole="button" accessibilityLabel={`拒绝 ${label}`} style={({ pressed }) => [styles.reject, (pressed || busy) && styles.pressed]}>
+                    <Pressable disabled={busy} onPress={() => void onResolveRequest(request, 'reject')} accessibilityRole="button" accessibilityLabel={`拒绝 ${label}`} style={({ pressed }) => [styles.reject, busy ? styles.disabled : pressed && styles.pressed]}>
                       <Text dynamicTypeRamp="subheadline" style={styles.rejectLabel}>拒绝</Text>
                     </Pressable>
                     <DarkButton label="接受" accessibilityLabel={`接受 ${label}`} disabled={busy} onPress={() => void onResolveRequest(request, 'accept')} />
@@ -71,12 +74,16 @@ export function ContactsSheet({ visible, panel, directory, onClose, onSearch, on
   );
 }
 
-function ContactForm({ onSearch, onSendRequest, busy, saveError }: {
+function ContactForm({ onSearch, onSendRequest, onDirtyChange, busy, saveError }: {
   onSearch: (phone: string) => Promise<ContactSearchResult[]>;
   onSendRequest: (user: ContactSearchResult, message: string) => Promise<void>;
+  /** Tells the sheet whether closing now would lose what was typed. */
+  onDirtyChange: (dirty: boolean) => void;
   busy: boolean;
   saveError: string;
 }) {
+  const styles = useStyles();
+  const palette = usePalette();
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [hasBlurred, setHasBlurred] = useState(false);
@@ -85,6 +92,13 @@ function ContactForm({ onSearch, onSendRequest, busy, saveError }: {
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [localError, setLocalError] = useState('');
   const normalizedPhone = normalizeContactPhone(phone);
+  // Once the request has gone out, what is left in the fields is no longer waiting to be sent.
+  const dirty = Boolean(phone.trim() || message.trim()) && !saveError.includes('已发送');
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   const search = async () => {
     if (!normalizedPhone || searching) return;
@@ -114,7 +128,7 @@ function ContactForm({ onSearch, onSendRequest, busy, saveError }: {
         onBlur={() => setHasBlurred(true)}
         accessibilityLabel="手机号"
         placeholder="手机号"
-        placeholderTextColor={Palette.placeholder}
+        placeholderTextColor={palette.placeholder}
         keyboardType="phone-pad"
         autoComplete="tel"
         style={styles.input}
@@ -122,7 +136,7 @@ function ContactForm({ onSearch, onSendRequest, busy, saveError }: {
       {hasBlurred && phone.trim() && !normalizedPhone ? (
         <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.error}>请输入有效的手机号。</Text>
       ) : null}
-      {searching ? <ActivityIndicator color={Palette.accent} /> : null}
+      {searching ? <ActivityIndicator color={palette.accent} /> : null}
       {results?.length === 0 ? <Text dynamicTypeRamp="subheadline" style={styles.note}>没有找到该手机号对应的用户。</Text> : null}
       {results?.map(user => (
         <View key={user.user_id} style={styles.result}>
@@ -135,23 +149,24 @@ function ContactForm({ onSearch, onSendRequest, busy, saveError }: {
           />
         </View>
       ))}
-      {results && results.length > 0 ? <TextInput value={message} onChangeText={setMessage} accessibilityLabel="好友申请留言（选填）" placeholder="申请留言（选填）" placeholderTextColor={Palette.placeholder} maxLength={120} style={styles.input} /> : null}
+      {results && results.length > 0 ? <TextInput value={message} onChangeText={setMessage} accessibilityLabel="好友申请留言（选填）" placeholder="申请留言（选填）" placeholderTextColor={palette.placeholder} maxLength={120} style={styles.input} /> : null}
     </BottomSheetForm>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(palette => ({
   body: { gap: 12, paddingBottom: 4 },
   pressed: { opacity: DIMMED_OPACITY },
-  request: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 18, backgroundColor: Palette.surface },
+  disabled: { opacity: DISABLED_OPACITY },
+  request: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 18, backgroundColor: palette.surface },
   requestInfo: { flex: 1, minWidth: 0 },
-  name: { ...Typography.headline, color: Palette.foreground },
-  note: { ...Typography.subhead, color: Palette.mutedForeground },
-  error: { ...Typography.subhead, color: Palette.destructive },
-  success: { ...Typography.subhead, color: Palette.success },
-  reject: { minHeight: 44, minWidth: 54, paddingHorizontal: 12, borderRadius: 22, backgroundColor: SCREEN_BACKGROUND, alignItems: 'center', justifyContent: 'center' },
-  rejectLabel: { ...Typography.subheadEmphasized, color: Palette.foreground },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 18, backgroundColor: Palette.surface },
-  input: { ...Typography.body, color: Palette.foreground, backgroundColor: Palette.surface, minHeight: 48, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
-  contactsSheet: { backgroundColor: SCREEN_BACKGROUND },
-});
+  name: { ...Typography.headline, color: palette.foreground },
+  note: { ...Typography.subhead, color: palette.mutedForeground },
+  error: { ...Typography.subhead, color: palette.destructive },
+  success: { ...Typography.subhead, color: palette.success },
+  reject: { minHeight: 44, minWidth: 54, paddingHorizontal: 12, borderRadius: 22, backgroundColor: palette.screen, alignItems: 'center', justifyContent: 'center' },
+  rejectLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 18, backgroundColor: palette.surface },
+  input: { ...Typography.body, color: palette.foreground, backgroundColor: palette.surface, minHeight: 48, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
+  contactsSheet: { backgroundColor: palette.screen },
+}));
