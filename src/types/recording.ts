@@ -50,6 +50,18 @@ export interface RecordingSTSAuthorization {
   required_headers: Record<string, string>;
 }
 
+export interface AvatarUploadAuthorization {
+  status: 'upload_required' | 'reused' | string;
+  client_file_id: string;
+  asset_id: number;
+  provider: string;
+  region: string;
+  bucket: string;
+  object_key: string;
+  expires_at: string | null;
+  authorization?: RecordingSTSAuthorization;
+}
+
 export interface AttachmentUploadAuthorizationItem {
   client_file_id: string;
   filename: string;

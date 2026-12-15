@@ -29,7 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '@/store/AuthContext';
-import { updateMyProfile } from '@/services/userService';
+import { updateMyProfile, uploadMyAvatar } from '@/services/userService';
 import { homeRouteFor } from '@/utils/home-route';
 
 type Gender = 'male' | 'female';
@@ -52,6 +52,8 @@ export default function BasicInfoScreen() {
   const { user, completeBasicInfo } = useAuth();
 
   const [avatar, setAvatar] = useState(user?.avatar ?? '');
+  const [avatarMimeType, setAvatarMimeType] = useState<string | null>(null);
+  const [avatarFilename, setAvatarFilename] = useState<string | null>(null);
   const [nickname, setNickname] = useState(user?.nickname ?? '');
   const [gender, setGender] = useState<Gender | undefined>(
     user?.gender === 'male' || user?.gender === 'female' ? user.gender : undefined
@@ -100,6 +102,8 @@ export default function BasicInfoScreen() {
       }
 
       setAvatar(asset.uri);
+      setAvatarMimeType(asset.mimeType ?? null);
+      setAvatarFilename(asset.fileName ?? null);
     } catch (error) {
       console.error('选择头像失败:', error);
       Alert.alert('操作失败', '暂时无法选择头像，请重试。');
@@ -126,6 +130,10 @@ export default function BasicInfoScreen() {
     try {
       setSubmitting(true);
 
+      const savedAvatar = avatar && avatar !== (user?.avatar ?? '')
+        ? await uploadMyAvatar(avatar, avatarMimeType, avatarFilename)
+        : avatar;
+
       await updateMyProfile({
         display_name: trimmedNickname,
         sex: gender === 'male' ? 1 : 2,
@@ -134,7 +142,7 @@ export default function BasicInfoScreen() {
 
       completeBasicInfo({
         nickname: trimmedNickname,
-        avatar,
+        avatar: savedAvatar,
         gender,
         birthday: formatDate(birthday),
       });
