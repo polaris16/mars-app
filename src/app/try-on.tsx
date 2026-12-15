@@ -213,8 +213,11 @@ export default function TryOnScreen() {
 
   const selectedProduct = products.find(item => item.product_id === selectedProductId);
   const canDressUp = uploadedPhotoId !== null && !isUploadingPhoto && !isCreatingPreview;
+  const showingExample = !originalPhoto;
+  const photoBusy = isPickingPhoto || isUploadingPhoto || isCreatingPreview;
+  const photoActionLabel = isPickingPhoto ? '正在打开…' : isUploadingPhoto ? '上传中…' : '更换照片';
   // 已上传、尚未生成试穿效果时不显示状态标签。
-  const canvasStatus = previewStatus ?? (!originalPhoto ? '示例模特' : showOriginal || photo === originalPhoto ? null : '试穿预览');
+  const canvasStatus = previewStatus ?? (showOriginal || photo === originalPhoto ? null : '试穿预览');
 
   return (
     <GlassScreen>
@@ -228,50 +231,70 @@ export default function TryOnScreen() {
         <SafeAreaView edges={['top', 'left', 'right']}>
           <View style={styles.header}>
             <GlassBackToolbar title="" onBack={() => router.back()} />
-            <ContentPressable
-              accessibilityLabel="还原搭配"
-              onPress={() => {
-                setSelectedProductId(null);
-                setFlipped(false);
-                setZoomed(false);
-              }}
-              surfaceStyle={styles.resetButton}
-            >
-              <Ionicons name="refresh-outline" size={22} color={palette.subtleForeground} accessible={false} />
-            </ContentPressable>
+            {!showingExample && (
+              <ContentPressable
+                accessibilityLabel="还原搭配"
+                onPress={() => {
+                  setSelectedProductId(null);
+                  setFlipped(false);
+                  setZoomed(false);
+                }}
+                surfaceStyle={styles.resetButton}
+              >
+                <Ionicons name="refresh-outline" size={22} color={palette.subtleForeground} accessible={false} />
+              </ContentPressable>
+            )}
           </View>
           <View style={styles.canvasOverlay}>
-            {canvasStatus && <View style={styles.readyBadge}><View style={styles.readyDot} /><Text dynamicTypeRamp="caption1" style={styles.readyText}>{canvasStatus}</Text></View>}
-            <View style={styles.canvasControls}>
-              <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
-              <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
-              <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
-            </View>
+            {canvasStatus && (
+              <View style={styles.readyBadge}>
+                <View style={styles.readyDot} />
+                <Text dynamicTypeRamp="caption1" style={styles.readyText}>{canvasStatus}</Text>
+              </View>
+            )}
+            {!showingExample && (
+              <View style={styles.canvasControls}>
+                <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
+                <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
+                <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
+              </View>
+            )}
           </View>
         </SafeAreaView>
         {/* 底部操作栏：与首页 TabBar 同一风格的悬浮玻璃胶囊，靠右悬浮。 */}
         <View
-          style={[styles.footer, {
+          style={[styles.footer, showingExample && styles.exampleFooter, {
             paddingBottom: Math.max(insets.bottom, 12),
             paddingLeft: insets.left + FOOTER_SIDE_MARGIN,
             paddingRight: insets.right + FOOTER_SIDE_MARGIN,
           }]}
         >
-          <GlassToolbar accessibilityLabel="打扮操作栏" style={styles.footerBar}>
-            <BarAction
-              icon="image-outline"
-              label={isPickingPhoto ? '正在打开…' : isUploadingPhoto ? '上传中…' : originalPhoto ? '更换照片' : '上传照片'}
-              disabled={isPickingPhoto || isUploadingPhoto || isCreatingPreview}
+          {showingExample ? (
+            <DarkButton
+              size="large"
+              label={isPickingPhoto ? '正在打开…' : '上传照片'}
+              accessibilityLabel="上传照片，开始试穿"
+              loading={isPickingPhoto}
               onPress={pickPhoto}
+              style={styles.exampleUpload}
             />
-            <BarAction
-              icon="shirt-outline"
-              label={isCreatingPreview ? '生成中…' : '打扮'}
-              accessibilityLabel={isCreatingPreview ? '正在生成试穿效果' : '打扮，选择服装'}
-              disabled={!canDressUp}
-              onPress={() => setGarmentSheetVisible(true)}
-            />
-          </GlassToolbar>
+          ) : (
+            <GlassToolbar accessibilityLabel="打扮操作栏" style={styles.footerBar}>
+              <BarAction
+                icon="image-outline"
+                label={photoActionLabel}
+                disabled={photoBusy}
+                onPress={pickPhoto}
+              />
+              <BarAction
+                icon="shirt-outline"
+                label={isCreatingPreview ? '生成中…' : '打扮'}
+                accessibilityLabel={isCreatingPreview ? '正在生成试穿效果' : '打扮，选择服装'}
+                disabled={!canDressUp}
+                onPress={() => setGarmentSheetVisible(true)}
+              />
+            </GlassToolbar>
+          )}
         </View>
       </View>
 
@@ -366,11 +389,13 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   resetButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   modelCanvas: { flex: 1, overflow: 'hidden', justifyContent: 'space-between' },
   canvasOverlay: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingTop: 4 },
-  // 胶囊靠右悬浮，宽度随内容收紧。
+  // 胶囊靠右悬浮，宽度随内容收紧。示例状态下上传按钮横向拉满。
   footer: { alignItems: 'flex-end' },
+  exampleFooter: { alignSelf: 'stretch', alignItems: 'stretch' },
+  exampleUpload: { alignSelf: 'stretch' },
   // 高度、内边距和项圆角沿用首页 TabBar：最小高度 58、内边距 4、项圆角 25。
   footerBar: { minHeight: 58, alignItems: 'stretch', columnGap: 4, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 30 },
-  // 最小宽度容得下最长的状态文字（「正在打开…」），文字切换时胶囊宽度不跳动。
+  // 为「生成中…」预留宽度，避免胶囊宽度跳动。
   barAction: { minWidth: 84, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 25 },
   barActionPressed: { backgroundColor: palette.pressedOverlay },
   barActionLabel: { ...Typography.caption1Emphasized, color: palette.foreground, textAlign: 'center' },
@@ -384,7 +409,8 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   canvasControls: { marginLeft: 'auto', gap: 8 },
   roundControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: dark ? 'rgba(28,28,30,0.95)' : 'rgba(255,255,255,0.95)' },
   sheetContent: { gap: 14, paddingBottom: 4 },
-  sheetSubmit: { flexShrink: 0 },
+  // 弹窗内容底边距是 20，再叠加底部安全区。收回 8，让按钮离底边更近，同时仍避开横条。
+  sheetSubmit: { flexShrink: 0, marginBottom: -8 },
   pressed: { opacity: DIMMED_OPACITY },
   disabled: { opacity: DISABLED_OPACITY },
   // 抵消弹窗的左右内边距，让筛选条滚到弹窗边缘；内容仍从内边距处起排。

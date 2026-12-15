@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  interpolate,
+    interpolate,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
 } from 'react-native-reanimated';
 
 interface AnimatedIconProps {
@@ -11,7 +11,7 @@ interface AnimatedIconProps {
   children: React.ReactNode;
   duration?: number;
   rotation?: number; // Rotation angle in degrees (default 180)
-  style?: any;
+  style?: React.ComponentProps<typeof Animated.View>['style'];
 }
 
 export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
@@ -24,11 +24,11 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
   const animatedValue = useSharedValue(0);
 
   useEffect(() => {
-    animatedValue.value = withTiming(isExpanded ? 1 : 0, { duration });
-  }, [isExpanded, duration]);
+    animatedValue.set(withTiming(isExpanded ? 1 : 0, { duration }));
+  }, [isExpanded, duration, animatedValue]);
 
   const animatedStyle = useAnimatedStyle(() => {
-    const rotate = interpolate(animatedValue.value, [0, 1], [0, rotation]);
+    const rotate = interpolate(animatedValue.get(), [0, 1], [0, rotation]);
 
     return {
       transform: [{ rotate: `${rotate}deg` }],

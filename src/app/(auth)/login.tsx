@@ -9,6 +9,7 @@ import { ApiError } from '@/utils';
 import { useAuth } from '@/store/AuthContext';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
 
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
@@ -25,7 +26,11 @@ const PHONE_LENGTH = 11;
 const CODE_LENGTH = 6;
 const MIN_TARGET = 44;
 const CHECK_SIZE = 22;
-type Feedback = { message: string; field?: 'phone' | 'code' | 'agreement'; error?: boolean };
+const POLICIES = [
+  { title: '用户协议', url: process.env.EXPO_PUBLIC_USER_AGREEMENT_URL?.trim() },
+  { title: '隐私政策', url: process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL?.trim() },
+];
+type Feedback = { message: string; field?: 'phone' | 'code' | 'agreement' | 'policy'; error?: boolean };
 
 /** Autofill and paste can add the country code and separators, e.g. "+86 138 0013 8000". */
 function nationalNumber(value: string) {
@@ -40,10 +45,9 @@ export default function LoginScreen() {
   const inputHeight = useInputHeight();
   const { fontScale, width } = useWindowDimensions();
   const { highContrast } = useGlassAccessibility();
-  const stackedCodeButton = fontScale >= 1.5 || width < 360;
+  // Reserve the full row for digits on narrow screens and at larger text sizes.
+  const stackedFields = width < 360 || fontScale >= 1.2;
   const checkSize = Math.round(CHECK_SIZE * Math.min(fontScale, 2));
-  // Center the mark on the first line. The target stays 44pt and extends below the mark.
-  const checkOffset = (Typography.footnote.lineHeight * fontScale - checkSize) / 2;
   const phoneInput = useRef<TextInputInstance>(null);
   const codeInput = useRef<TextInputInstance>(null);
   const [phone, setPhone] = useState('');
@@ -179,8 +183,13 @@ export default function LoginScreen() {
         roles: [],
       });
 
-      router.replace(response.onboarding_completed ? '/(tabs)' : '/(auth)/basic-info');
-
+      if (response.onboarding_completed) {
+        router.replace('/(tabs)');
+      } else {
+        // Keep login in the onboarding stack without retaining the used code.
+        setCode('');
+        router.push('/(auth)/basic-info');
+      }
     } catch (error) {
       console.error('登录失败:', error);
 
@@ -200,6 +209,20 @@ export default function LoginScreen() {
   function changeAgreement(checked: boolean) {
     setAgreed(checked);
     if (agreementInvalid) setFeedback(undefined);
+  }
+
+  async function openPolicy({ title, url }: (typeof POLICIES)[number]) {
+    Keyboard.dismiss();
+    if (!url?.startsWith('https://')) {
+      showFeedback({ field: 'policy', error: true, message: `《${title}》暂不可用` });
+      return;
+    }
+    if (feedback?.field === 'policy') setFeedback(undefined);
+    try {
+      await openBrowserAsync(url);
+    } catch {
+      showFeedback({ field: 'policy', error: true, message: `无法打开《${title}》，请稍后重试` });
+    }
   }
 
   function changePhone(value: string) {
@@ -224,10 +247,22 @@ export default function LoginScreen() {
     borderColor: invalid ? palette.destructive : highContrast ? palette.primary : 'transparent',
   });
 
+  const clearPhoneButton = phone.length > 0 && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="清除手机号码"
+      disabled={submitting}
+      style={({ pressed }) => [styles.clearButton, pressed && styles.dimmed]}
+      onPress={() => { changePhone(''); phoneInput.current?.focus(); }}
+    >
+      <Ionicons name="close-circle" size={20} color={palette.mutedForeground} />
+    </Pressable>
+  );
+
   const codeRequestDisabled = sendingCode || submitting || resendWait > 0;
   const codeRequestButton = (
     <Pressable accessibilityRole="button" disabled={codeRequestDisabled} onPress={requestCode} style={({ pressed }) => [styles.codeRequestButton, (pressed || codeRequestDisabled) && styles.dimmed]}>
-      <View style={[styles.codeRequestBezel, stackedCodeButton && styles.codeRequestBezelStacked]}>
+      <View style={[styles.codeRequestBezel, stackedFields && styles.codeRequestBezelStacked]}>
         <Text dynamicTypeRamp="footnote" style={styles.codeRequestLabel}>{sendingCode ? '发送中...' : resendWait > 0 ? `${resendWait}s 后重试` : '获取验证码'}</Text>
       </View>
     </Pressable>
@@ -247,11 +282,20 @@ export default function LoginScreen() {
 
               <ContentSurface style={styles.form}>
                 <View style={styles.field}>
-                  <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>手机号码</Text>
+                  <View style={[styles.phoneHeader, stackedFields && styles.phoneHeaderStacked]}>
+                    <Text dynamicTypeRamp="subheadline" style={[styles.mutedSubhead, styles.fill]}>
+                      {stackedFields ? '手机号码（+86）' : '手机号码'}
+                    </Text>
+                    {stackedFields && clearPhoneButton}
+                  </View>
                   <Input style={[styles.phoneInput, fieldFrame(phoneInvalid)]} isInvalid={phoneInvalid}>
                     {/* Only mainland numbers are supported, so the prefix is a label; the field's own label reads it out. */}
-                    <Text dynamicTypeRamp="body" style={styles.countryCode} accessibilityElementsHidden importantForAccessibility="no">+86</Text>
-                    <View style={styles.inputDivider} />
+                    {!stackedFields && (
+                      <>
+                        <Text dynamicTypeRamp="body" style={styles.countryCode} accessibilityElementsHidden importantForAccessibility="no">+86</Text>
+                        <View style={styles.inputDivider} />
+                      </>
+                    )}
                     <InputField style={styles.phoneField}
                       // The creator infers props as the ref type, but forwards a native TextInput.
                       ref={(input) => { phoneInput.current = input as unknown as TextInputInstance | null; }}
@@ -265,11 +309,7 @@ export default function LoginScreen() {
                       placeholder="请输入手机号码"
                       value={phone}
                     />
-                    {phone.length > 0 && (
-                      <Pressable accessibilityRole="button" accessibilityLabel="清除手机号码" disabled={submitting} style={({ pressed }) => [styles.clearButton, pressed && styles.dimmed]} onPress={() => { changePhone(''); phoneInput.current?.focus(); }}>
-                        <Ionicons name="close-circle" size={18} color={palette.placeholder} />
-                      </Pressable>
-                    )}
+                    {!stackedFields && clearPhoneButton}
                   </Input>
                   {feedbackFor('phone')}
                 </View>
@@ -299,9 +339,9 @@ export default function LoginScreen() {
                       placeholder={codeAvailable ? '请输入6位验证码' : '请先获取验证码'}
                       value={code}
                     />
-                    {!stackedCodeButton && codeRequestButton}
+                    {!stackedFields && codeRequestButton}
                   </Input>
-                  {stackedCodeButton && codeRequestButton}
+                  {stackedFields && codeRequestButton}
                   {feedbackFor('code')}
                 </View>
 
@@ -317,21 +357,31 @@ export default function LoginScreen() {
               </ContentSurface>
 
               <View style={styles.agreement}>
-                <Pressable accessibilityRole="checkbox" accessibilityLabel="我已阅读并同意用户协议和隐私政策" aria-checked={agreed} onPress={() => changeAgreement(!agreed)} style={({ pressed }) => [styles.agreementToggle, pressed && styles.dimmed]}>
-                  <Ionicons name={agreed ? 'checkmark-circle' : 'ellipse-outline'} size={checkSize} color={agreementInvalid ? palette.destructive : agreed ? palette.primary : palette.mutedForeground} accessible={false} style={{ marginTop: checkOffset }} />
-                </Pressable>
-                <View style={styles.agreementText}>
-                  {/* Tapping the sentence also toggles the agreement; VoiceOver uses the labelled checkbox instead. */}
-                  <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={() => changeAgreement(!agreed)} style={({ pressed }) => [styles.agreementCopy, pressed && styles.dimmed]}>
-                    <Text dynamicTypeRamp="footnote" style={styles.agreementSentence}>
-                      我已阅读并同意
-                      <Text dynamicTypeRamp="footnote" style={styles.policyLabel}>《用户协议》《隐私政策》</Text>
-                    </Text>
+                <View style={styles.agreementRow}>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityLabel="我已阅读并同意用户协议和隐私政策"
+                    aria-checked={agreed}
+                    onPress={() => changeAgreement(!agreed)}
+                    style={({ pressed }) => [styles.agreementToggle, pressed && styles.dimmed]}
+                  >
+                    <Ionicons name={agreed ? 'checkmark-circle' : 'ellipse-outline'} size={checkSize} color={agreementInvalid ? palette.destructive : agreed ? palette.primary : palette.mutedForeground} accessible={false} />
+                    <Text dynamicTypeRamp="footnote" style={styles.agreementSentence}>我已阅读并同意</Text>
                   </Pressable>
-                  {agreementInvalid && (
-                    <Text dynamicTypeRamp="footnote" style={styles.agreementError} accessibilityLiveRegion="polite">{feedback?.message}</Text>
-                  )}
+                  {POLICIES.map(policy => (
+                    <Pressable
+                      key={policy.title}
+                      accessibilityRole="link"
+                      accessibilityLabel={policy.title}
+                      onPress={() => openPolicy(policy)}
+                      style={({ pressed }) => [styles.policyLink, pressed && styles.dimmed]}
+                    >
+                      <Text dynamicTypeRamp="footnote" style={styles.policyLabel}>《{policy.title}》</Text>
+                    </Pressable>
+                  ))}
                 </View>
+                {feedbackFor('agreement')}
+                {feedbackFor('policy')}
               </View>
             </View>
           </ScrollView>
@@ -346,18 +396,21 @@ const useStyles = createStyles(palette => ({
   scrollContent: { flexGrow: 1 },
   page: { width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32 },
   dimmed: { opacity: DIMMED_OPACITY },
-  brand: { alignItems: 'center', paddingTop: 8, paddingBottom: 32 },
-  logo: { width: 128, height: 128 },
+  brand: { alignItems: 'center', paddingTop: 8, paddingBottom: 24 },
+  logo: { width: 108, height: 108 },
   title: { ...Typography.title1, marginBottom: 6, color: palette.foreground },
   mutedSubhead: { ...Typography.subhead, color: palette.mutedForeground },
   form: { gap: 16, padding: 20, borderRadius: 28 },
   field: { gap: 4 },
+  phoneHeader: { flexDirection: 'row', alignItems: 'center' },
+  // Keep the field in place when the clear button appears after the first digit.
+  phoneHeaderStacked: { minHeight: MIN_TARGET },
   // gluestack's tva padding compiles to paddingInline, which outranks paddingHorizontal.
   phoneInput: { gap: 0, paddingInline: 0 },
   countryCode: { ...Typography.body, paddingHorizontal: 12, color: palette.foreground },
   inputDivider: { height: 20, width: 1, backgroundColor: palette.controlBorder },
   phoneField: { ...Typography.body, minWidth: 0, paddingInline: 12 },
-  clearButton: { height: '100%', minWidth: MIN_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  clearButton: { minHeight: MIN_TARGET, minWidth: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
   // 5pt + the 1pt border puts the bezel 6pt from the field's edge on every side.
   codeInput: { gap: 0, paddingLeft: 12, paddingRight: 5 },
   codeField: { ...Typography.body, minWidth: 0, paddingInline: 8 },
@@ -370,13 +423,10 @@ const useStyles = createStyles(palette => ({
   submitButton: { marginTop: 8, boxShadow: '0 1px 3px rgba(23, 23, 23, 0.1)' },
   feedback: { ...Typography.footnote, color: palette.mutedForeground },
   feedbackError: { color: palette.destructive },
-  // One sentence beside the mark. The 44pt targets extend below the text.
-  agreement: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12, paddingHorizontal: 6 },
-  // 6pt + 14pt lines the mark up with the form's 20pt content inset.
-  agreementToggle: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'flex-start', paddingLeft: 14, paddingRight: 8 },
-  agreementText: { minWidth: 0, flex: 1 },
-  agreementCopy: { minHeight: MIN_TARGET, justifyContent: 'flex-start' },
-  agreementSentence: { ...Typography.footnote, color: palette.mutedForeground },
-  policyLabel: { color: palette.selection },
-  agreementError: { ...Typography.footnote, marginTop: 4, color: palette.destructive },
+  agreement: { marginTop: 12, paddingHorizontal: 20, gap: 4 },
+  agreementRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  agreementToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: MIN_TARGET, maxWidth: '100%' },
+  agreementSentence: { ...Typography.footnote, flexShrink: 1, color: palette.mutedForeground },
+  policyLink: { minHeight: MIN_TARGET, maxWidth: '100%', justifyContent: 'center' },
+  policyLabel: { ...Typography.footnote, color: palette.selection },
 }));

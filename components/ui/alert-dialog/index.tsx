@@ -12,8 +12,8 @@ import Animated, {
   Easing,
   FadeIn,
   FadeOut,
-  ZoomIn
 } from 'react-native-reanimated';
+import { overlayEntering } from '../modal/overlay-entering';
 
 const SCOPE = 'ALERT_DIALOG';
 
@@ -135,10 +135,7 @@ const AlertDialogContent = React.forwardRef<
   return (
     <UIAccessibleAlertDialog.Content
       pointerEvents="auto"
-      entering={ZoomIn.duration(200).withInitialValues({
-        transform: [{ scale: 0.9 }],
-        opacity: 0,
-      })}
+      entering={overlayEntering(200)}
       exiting={FadeOut.duration(200)}
       ref={ref}
       {...props}

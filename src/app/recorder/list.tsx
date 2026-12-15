@@ -1,9 +1,9 @@
 import { ContentSurface } from '@/components/content-surface';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { RecordingEmptyState } from '@/components/recording-empty-state';
-import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import { getRecordingSessions } from '@/services/recordingService';
 import type { RecordingSession } from '@/types/recording';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,7 +109,7 @@ export default function RecordingListPage() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <GlassBackToolbar title="历史" onBack={() => router.back()} />
+        <GlassBackToolbar title="" onBack={() => router.back()} />
       </View>
 
       {loading && recordings.length === 0 ? (

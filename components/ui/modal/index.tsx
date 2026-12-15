@@ -9,17 +9,19 @@ import Animated, {
   Easing,
   FadeIn,
   FadeOut,
-  ZoomIn
 } from 'react-native-reanimated';
+import { overlayEntering } from './overlay-entering';
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const AnimatedView = Animated.createAnimatedComponent(View);
 const SCOPE = 'MODAL';
 
-const StyledAnimatedPressable = styled(AnimatedPressable, { className: 'style' });
-const StyledAnimatedView = styled(AnimatedView, { className: 'style' });
+const StyledAnimatedPressable = Animated.createAnimatedComponent(
+  styled(Pressable, { className: 'style' })
+);
+const StyledAnimatedView = Animated.createAnimatedComponent(
+  styled(View, { className: 'style' })
+);
 const UIModal = createModal({
-  Root: withStyleContext(View as any, SCOPE),
+  Root: withStyleContext(View, SCOPE),
   Backdrop: StyledAnimatedPressable,
   Content: StyledAnimatedView,
   Body: ScrollView,
@@ -134,10 +136,7 @@ const ModalContent = React.forwardRef<
   return (
     <UIModal.Content
       ref={ref}
-      entering={ZoomIn.duration(200).withInitialValues({
-        transform: [{ scale: 0.9 }],
-        opacity: 0,
-      })}
+      entering={overlayEntering(200)}
       exiting={FadeOut.duration(200)}
       {...props}
       className={modalContentStyle({

@@ -8,6 +8,8 @@ import {
   Dimensions,
   TouchableOpacity,
   FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -15,7 +17,7 @@ import Animated, {
   withSpring,
   withTiming,
   interpolate,
-  Extrapolate,
+  Extrapolation,
   FadeIn,
   FadeOut,
   Easing,
@@ -112,27 +114,30 @@ const useImageViewerContext = () => {
   return context;
 };
 
+interface ZoomableImageHandle {
+  resetZoom: () => void;
+  isZoomed: () => boolean;
+}
+
 // Single Zoomable Image Component
 const ZoomableImage = React.memo(
   React.forwardRef(function ZoomableImage(
     {
       image,
-      index,
-      currentIndex,
+      isZoomed,
       onSwipeLeft,
       onSwipeRight,
       onDismiss,
       onZoomChange,
     }: {
       image: ImageItem;
-      index: number;
-      currentIndex: number;
+      isZoomed: boolean;
       onSwipeLeft: () => void;
       onSwipeRight: () => void;
       onDismiss: () => void;
       onZoomChange?: (isZoomed: boolean) => void;
     },
-    ref
+    ref: React.ForwardedRef<ZoomableImageHandle>
   ) {
     const scale = useSharedValue(1);
     const savedScale = useSharedValue(1);
@@ -143,81 +148,80 @@ const ZoomableImage = React.memo(
     const dismissProgress = useSharedValue(0);
     const opacity = useSharedValue(1);
 
-    // Notify parent when zoom changes
+    // Sync the newly active image without reading a shared value during render.
     useEffect(() => {
-      const isZoomed = scale.value > 1;
-      if (index === currentIndex && onZoomChange) {
-        onZoomChange(isZoomed);
-      }
-    }, [scale.value, index, currentIndex, onZoomChange]);
+      onZoomChange?.(savedScale.get() > 1);
+    }, [savedScale, onZoomChange]);
 
     // Expose reset method to parent
     React.useImperativeHandle(ref, () => ({
       resetZoom: () => {
-        scale.value = 1;
-        savedScale.value = 1;
-        translateX.value = 0;
-        translateY.value = 0;
-        savedTranslateX.value = 0;
-        savedTranslateY.value = 0;
-        if (onZoomChange) {
-          onZoomChange(false);
-        }
+        scale.set(1);
+        savedScale.set(1);
+        translateX.set(0);
+        translateY.set(0);
+        savedTranslateX.set(0);
+        savedTranslateY.set(0);
+        onZoomChange?.(false);
       },
-      isZoomed: () => scale.value > 1,
+      isZoomed: () => scale.get() > 1,
     }));
+
+    const animateZoomReset = () => {
+      'worklet';
+      scale.set(withSpring(1));
+      savedScale.set(1);
+      translateX.set(withSpring(0));
+      translateY.set(withSpring(0));
+      savedTranslateX.set(0);
+      savedTranslateY.set(0);
+      if (onZoomChange) runOnJS(onZoomChange)(false);
+    };
 
     const pinchGesture = Gesture.Pinch()
       .onUpdate((event) => {
-        scale.value = savedScale.value * event.scale;
+        scale.set(savedScale.get() * event.scale);
       })
       .onEnd(() => {
-        if (scale.value < 1) {
-          scale.value = withSpring(1);
-          savedScale.value = 1;
-          translateX.value = withSpring(0);
-          translateY.value = withSpring(0);
-          savedTranslateX.value = 0;
-          savedTranslateY.value = 0;
-          if (onZoomChange) runOnJS(onZoomChange)(false);
-        } else if (scale.value > 4) {
-          scale.value = withSpring(4);
-          savedScale.value = 4;
+        const zoom = scale.get();
+        if (zoom < 1) {
+          animateZoomReset();
+        } else if (zoom > 4) {
+          scale.set(withSpring(4));
+          savedScale.set(4);
           if (onZoomChange) runOnJS(onZoomChange)(true);
         } else {
-          savedScale.value = scale.value;
-          if (onZoomChange) runOnJS(onZoomChange)(scale.value > 1);
+          savedScale.set(zoom);
+          if (onZoomChange) runOnJS(onZoomChange)(zoom > 1);
         }
       });
 
     // Pan gesture for when zoomed - allows free movement with edge detection
     const panGesture = Gesture.Pan()
-      .enabled(scale.value > 1)
+      .enabled(isZoomed)
       .onUpdate((event) => {
         // Calculate max translation bounds for zoomed image
-        const maxTranslateX = ((scale.value - 1) * SCREEN_WIDTH) / 2;
-        const maxTranslateY = ((scale.value - 1) * SCREEN_HEIGHT * 0.8) / 2;
+        const maxTranslateX = ((scale.get() - 1) * SCREEN_WIDTH) / 2;
+        const maxTranslateY = ((scale.get() - 1) * SCREEN_HEIGHT * 0.8) / 2;
 
         // Allow panning within bounds
-        const newTranslateX = savedTranslateX.value + event.translationX;
-        const newTranslateY = savedTranslateY.value + event.translationY;
+        const newTranslateX = savedTranslateX.get() + event.translationX;
+        const newTranslateY = savedTranslateY.get() + event.translationY;
 
         // Clamp to bounds
-        translateX.value = Math.max(
-          -maxTranslateX,
-          Math.min(maxTranslateX, newTranslateX)
+        translateX.set(
+          Math.max(-maxTranslateX, Math.min(maxTranslateX, newTranslateX))
         );
-        translateY.value = Math.max(
-          -maxTranslateY,
-          Math.min(maxTranslateY, newTranslateY)
+        translateY.set(
+          Math.max(-maxTranslateY, Math.min(maxTranslateY, newTranslateY))
         );
       })
       .onEnd((event) => {
-        const maxTranslateX = ((scale.value - 1) * SCREEN_WIDTH) / 2;
+        const maxTranslateX = ((scale.get() - 1) * SCREEN_WIDTH) / 2;
 
         // Check if at horizontal edge and swiped further (outer range offset)
-        const isAtRightEdge = translateX.value >= maxTranslateX - 5;
-        const isAtLeftEdge = translateX.value <= -maxTranslateX + 5;
+        const isAtRightEdge = translateX.get() >= maxTranslateX - 5;
+        const isAtLeftEdge = translateX.get() <= -maxTranslateX + 5;
         const swipeThreshold = 50;
 
         // If at edge and swiped with enough velocity/distance, navigate
@@ -228,14 +232,7 @@ const ZoomableImage = React.memo(
         ) {
           // At left edge, swiped right -> go to previous
           runOnJS(onSwipeRight)();
-          // Reset zoom after navigation
-          scale.value = withSpring(1);
-          savedScale.value = 1;
-          translateX.value = withSpring(0);
-          translateY.value = withSpring(0);
-          savedTranslateX.value = 0;
-          savedTranslateY.value = 0;
-          if (onZoomChange) runOnJS(onZoomChange)(false);
+          animateZoomReset();
         } else if (
           isAtRightEdge &&
           event.translationX < -swipeThreshold &&
@@ -243,44 +240,33 @@ const ZoomableImage = React.memo(
         ) {
           // At right edge, swiped left -> go to next
           runOnJS(onSwipeLeft)();
-          // Reset zoom after navigation
-          scale.value = withSpring(1);
-          savedScale.value = 1;
-          translateX.value = withSpring(0);
-          translateY.value = withSpring(0);
-          savedTranslateX.value = 0;
-          savedTranslateY.value = 0;
-          if (onZoomChange) runOnJS(onZoomChange)(false);
+          animateZoomReset();
         } else {
           // Save position within bounds
-          savedTranslateX.value = translateX.value;
-          savedTranslateY.value = translateY.value;
+          savedTranslateX.set(translateX.get());
+          savedTranslateY.set(translateY.get());
         }
       });
 
     // Vertical pan gesture for dismiss - only when NOT zoomed
     const dismissGesture = Gesture.Pan()
-      .enabled(scale.value <= 1)
+      .enabled(!isZoomed)
       .activeOffsetY([-10, 10]) // Activate only for vertical movement
       .failOffsetX([-20, 20]) // Fail if horizontal movement is too much
       .onUpdate((event) => {
-        dismissProgress.value =
-          Math.abs(event.translationY) / (SCREEN_HEIGHT * 0.3);
-        translateY.value = event.translationY;
-        opacity.value = interpolate(
-          dismissProgress.value,
-          [0, 1],
-          [1, 0.3],
-          Extrapolate.CLAMP
+        dismissProgress.set(Math.abs(event.translationY) / (SCREEN_HEIGHT * 0.3));
+        translateY.set(event.translationY);
+        opacity.set(
+          interpolate(dismissProgress.get(), [0, 1], [1, 0.3], Extrapolation.CLAMP)
         );
       })
       .onEnd((event) => {
         if (Math.abs(event.translationY) > 120) {
           runOnJS(onDismiss)();
         } else {
-          translateY.value = withSpring(0);
-          opacity.value = withTiming(1, { duration: 200 });
-          dismissProgress.value = withTiming(0, { duration: 200 });
+          translateY.set(withSpring(0));
+          opacity.set(withTiming(1, { duration: 200 }));
+          dismissProgress.set(withTiming(0, { duration: 200 }));
         }
       });
 
@@ -290,34 +276,28 @@ const ZoomableImage = React.memo(
     const doubleTapGesture = Gesture.Tap()
       .numberOfTaps(2)
       .onBegin((event) => {
-        lastTapX.value = event.x;
-        lastTapY.value = event.y;
+        lastTapX.set(event.x);
+        lastTapY.set(event.y);
       })
       .onEnd(() => {
-        if (scale.value > 1) {
-          scale.value = withSpring(1);
-          savedScale.value = 1;
-          translateX.value = withSpring(0);
-          translateY.value = withSpring(0);
-          savedTranslateX.value = 0;
-          savedTranslateY.value = 0;
-          if (onZoomChange) runOnJS(onZoomChange)(false);
+        if (scale.get() > 1) {
+          animateZoomReset();
         } else {
           const zoomScale = 2.5;
-          scale.value = withSpring(zoomScale);
-          savedScale.value = zoomScale;
+          scale.set(withSpring(zoomScale));
+          savedScale.set(zoomScale);
 
           const centerX = SCREEN_WIDTH / 2;
           const centerY = SCREEN_HEIGHT * 0.4;
-          const deltaX = centerX - lastTapX.value;
-          const deltaY = centerY - lastTapY.value;
+          const deltaX = centerX - lastTapX.get();
+          const deltaY = centerY - lastTapY.get();
           const targetX = (deltaX * zoomScale) / zoomScale;
           const targetY = (deltaY * zoomScale) / zoomScale;
 
-          translateX.value = withSpring(targetX);
-          translateY.value = withSpring(targetY);
-          savedTranslateX.value = targetX;
-          savedTranslateY.value = targetY;
+          translateX.set(withSpring(targetX));
+          translateY.set(withSpring(targetY));
+          savedTranslateX.set(targetX);
+          savedTranslateY.set(targetY);
           if (onZoomChange) runOnJS(onZoomChange)(true);
         }
       });
@@ -332,11 +312,11 @@ const ZoomableImage = React.memo(
 
     const animatedStyle = useAnimatedStyle(() => ({
       transform: [
-        { translateX: translateX.value },
-        { translateY: translateY.value },
-        { scale: scale.value },
+        { translateX: translateX.get() },
+        { translateY: translateY.get() },
+        { scale: scale.get() },
       ],
-      opacity: opacity.value,
+      opacity: opacity.get(),
     }));
 
     return (
@@ -367,10 +347,10 @@ const SlidableImageGallery = React.memo(function SlidableImageGallery({
   onIndexChange: (index: number) => void;
   onDismiss: () => void;
 }) {
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef<FlatList<ImageItem>>(null);
   const [localIndex, setLocalIndex] = useState(currentIndex);
   const scrollOffsetRef = useRef(0);
-  const imageRefsRef = useRef<Map<number, any>>(new Map());
+  const imageRefsRef = useRef(new Map<number, ZoomableImageHandle>());
   const [isCurrentImageZoomed, setIsCurrentImageZoomed] = useState(false);
 
   // Handle zoom change from current image
@@ -398,16 +378,16 @@ const SlidableImageGallery = React.memo(function SlidableImageGallery({
       setLocalIndex(currentIndex);
       prevCurrentIndexRef.current = currentIndex;
     }
-  }, [currentIndex]);
+  }, [currentIndex, localIndex]);
 
   // Handle scroll - track position without updating state
-  const handleScroll = useCallback((event: any) => {
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.x;
   }, []);
 
   // Handle scroll end - update index when scroll completes
   const handleMomentumScrollEnd = useCallback(
-    (event: any) => {
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const contentOffsetX = event.nativeEvent.contentOffset.x;
       const newIndex = Math.round(contentOffsetX / SCREEN_WIDTH);
 
@@ -449,8 +429,7 @@ const SlidableImageGallery = React.memo(function SlidableImageGallery({
             }
           }}
           image={item}
-          index={index}
-          currentIndex={localIndex}
+          isZoomed={index === localIndex && isCurrentImageZoomed}
           onSwipeLeft={goNext}
           onSwipeRight={goPrevious}
           onDismiss={onDismiss}
@@ -458,12 +437,12 @@ const SlidableImageGallery = React.memo(function SlidableImageGallery({
         />
       </View>
     ),
-    [localIndex, goNext, goPrevious, onDismiss, handleZoomChange]
+    [localIndex, isCurrentImageZoomed, goNext, goPrevious, onDismiss, handleZoomChange]
   );
 
   // Get item layout for better performance
   const getItemLayout = useCallback(
-    (_: any, index: number) => ({
+    (_: ArrayLike<ImageItem> | null | undefined, index: number) => ({
       length: SCREEN_WIDTH,
       offset: SCREEN_WIDTH * index,
       index,
@@ -506,7 +485,8 @@ const SlidableImageGallery = React.memo(function SlidableImageGallery({
 });
 
 // Main ImageViewer Component
-const ImageViewer = React.forwardRef<View, ImageViewerProps>(
+type ViewRef = React.ComponentRef<typeof View>;
+const ImageViewer = React.forwardRef<ViewRef, ImageViewerProps>(
   function ImageViewer(
     {
       images,
@@ -596,7 +576,7 @@ const ImageViewerTrigger = React.forwardRef<
 // Content Component (Uses gluestack Overlay for proper portal rendering)
 // Context provider is placed INSIDE the Overlay so portaled content has access
 const ImageViewerContent = React.forwardRef<
-  View,
+  ViewRef,
   { children?: React.ReactNode }
 >(function ImageViewerContent({ children }, ref) {
   const context = useImageViewerContext();
@@ -677,7 +657,7 @@ const ImageViewerCloseButton = React.forwardRef<
 });
 
 // Navigation Component
-const ImageViewerNavigation = React.forwardRef<View, { className?: string }>(
+const ImageViewerNavigation = React.forwardRef<ViewRef, { className?: string }>(
   function ImageViewerNavigation({ className }, ref) {
     const { goPrevious, goNext, currentIndex, images } =
       useImageViewerContext();
@@ -717,7 +697,7 @@ const ImageViewerNavigation = React.forwardRef<View, { className?: string }>(
 );
 
 // Counter Component
-const ImageViewerCounter = React.forwardRef<View, { className?: string }>(
+const ImageViewerCounter = React.forwardRef<ViewRef, { className?: string }>(
   function ImageViewerCounter({ className }, ref) {
     const { currentIndex, images } = useImageViewerContext();
 

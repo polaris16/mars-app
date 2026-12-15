@@ -1,14 +1,10 @@
 import { useCallback } from 'react';
-import { LayoutChangeEvent, View } from 'react-native';
+import type { LayoutChangeEvent, View } from 'react-native';
 import {
   useAnimatedRef,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-
-interface UseMessageRenderedHeightProps {
-  targetHeight?: SharedValue<number>; 
-}
 
 export function useMessageHeight(targetHeight?: SharedValue<number>) {
   const internalHeight = useSharedValue(0);
@@ -19,7 +15,7 @@ export function useMessageHeight(targetHeight?: SharedValue<number>) {
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
       'worklet';
-      heightToUse.value = event.nativeEvent.layout.height;
+      heightToUse.set(event.nativeEvent.layout.height);
     },
     [heightToUse]
   );

@@ -11,14 +11,13 @@ import {
   TouchableOpacity,
   Alert,
   Image,
-  ViewStyle,
 } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import type { UIMessage } from 'ai';
 import Animated from 'react-native-reanimated';
 import { useUserMessageAnimation } from './userAnimation';
 import { useBlankSize } from './useBlank';
-import Markdown from 'react-native-markdown-display';
+import Markdown, { type RenderRules } from 'react-native-markdown-display';
 
 type MessageContextType = {
   role: UIMessage['role'];
@@ -38,14 +37,14 @@ const useMessageContext = () => {
 };
 
 const mergeRefs = <T,>(
-  ...refs: Array<React.Ref<T> | null | undefined>
+  ...refs: (React.Ref<T> | undefined)[]
 ): React.RefCallback<T> => {
   return (node: T | null) => {
     refs.forEach((ref) => {
       if (typeof ref === 'function') {
         ref(node);
       } else if (ref != null) {
-        (ref as React.MutableRefObject<T | null>).current = node;
+        ref.current = node;
       }
     });
   };
@@ -65,7 +64,7 @@ export type MessageContentProps = {
 };
 
 export const Message = memo(
-  ({ role, children, className, index, message }: MessageProps) => {
+  function Message({ role, children, className, index, message }: MessageProps) {
     const isUserFirstMessage = index === 0;
 
     const {
@@ -95,7 +94,7 @@ export const Message = memo(
               animOnLayout?.(event);
               blankOnLayout?.(event);
             }}
-            style={animationStyle as ViewStyle}
+            style={animationStyle}
             className={`group mt-4 flex w-full max-w-[95%] flex-col gap-2 ${className || ''}`}
           >
             {children}
@@ -119,7 +118,7 @@ export const Message = memo(
 );
 
 export const MessageContent = memo(
-  ({ children, className }: MessageContentProps) => {
+  function MessageContent({ children, className }: MessageContentProps) {
     const { role } = useMessageContext();
 
     const roleStyles =
@@ -135,9 +134,9 @@ export const MessageContent = memo(
   }
 );
 
-export const MessageResponse = memo(({ message }: { message: UIMessage }) => {
-  const markdownRules = {
-    text: (node, children, parent) => {
+export const MessageResponse = memo(function MessageResponse({ message }: { message: UIMessage }) {
+  const markdownRules: RenderRules = {
+    text: (node) => {
       return (
         <Text key={node.key} className="text-lg text-foreground ">
           {node.content}
@@ -153,8 +152,8 @@ export const MessageResponse = memo(({ message }: { message: UIMessage }) => {
       );
     },
 
-    list_item: (node, children, parent) => {
-      const isOrdered = parent?.type === 'ordered_list';
+    list_item: (node, children, parents) => {
+      const isOrdered = parents[0]?.type === 'ordered_list';
       const index = node.index ?? 0;
       return (
         <View key={node.key} className="flex-row items-start mb-1">
@@ -211,7 +210,10 @@ export const MessageResponse = memo(({ message }: { message: UIMessage }) => {
   };
 
   if (!message?.parts) {
-    return <Markdown rules={markdownRules}>{message?.content || ''}</Markdown>;
+    const content = message && 'content' in message && typeof message.content === 'string'
+      ? message.content
+      : '';
+    return <Markdown rules={markdownRules}>{content}</Markdown>;
   }
 
   const hasText = message.parts.some((p) => p.type === 'text');
@@ -236,7 +238,10 @@ export const MessageResponse = memo(({ message }: { message: UIMessage }) => {
           let uri = '';
 
           if (part.url) uri = part.url;
-          else if (part.data && part.mimeType) {
+          else if (
+            'data' in part && typeof part.data === 'string' && part.data &&
+            'mimeType' in part && typeof part.mimeType === 'string' && part.mimeType
+          ) {
             uri = `data:${part.mimeType};base64,${part.data}`;
           }
 
@@ -265,7 +270,7 @@ export type MessageToolbarProps = {
 };
 
 export const MessageToolbar = memo(
-  ({ children, className }: MessageToolbarProps) => {
+  function MessageToolbar({ children, className }: MessageToolbarProps) {
     const { role, message } = useMessageContext();
 
     const roleStyles = role === 'user' ? 'self-end' : 'self-start';
@@ -316,8 +321,7 @@ interface MessageBranchContextType {
   totalBranches: number;
   goToPrevious: () => void;
   goToNext: () => void;
-  branches: React.ReactElement[];
-  setBranches: (branches: React.ReactElement[]) => void;
+  setTotalBranches: (count: number) => void;
 }
 
 const MessageBranchContext = createContext<MessageBranchContextType | null>(
@@ -346,7 +350,7 @@ export const MessageBranch = ({
   className?: string;
 }) => {
   const [currentBranch, setCurrentBranch] = useState(defaultBranch);
-  const [branches, setBranches] = useState<React.ReactElement[]>([]);
+  const [totalBranches, setTotalBranches] = useState(0);
 
   const handleBranchChange = (newBranch: number) => {
     setCurrentBranch(newBranch);
@@ -355,23 +359,22 @@ export const MessageBranch = ({
 
   const goToPrevious = () => {
     const newBranch =
-      currentBranch > 0 ? currentBranch - 1 : branches.length - 1;
+      currentBranch > 0 ? currentBranch - 1 : totalBranches - 1;
     handleBranchChange(newBranch);
   };
 
   const goToNext = () => {
     const newBranch =
-      currentBranch < branches.length - 1 ? currentBranch + 1 : 0;
+      currentBranch < totalBranches - 1 ? currentBranch + 1 : 0;
     handleBranchChange(newBranch);
   };
 
   const contextValue: MessageBranchContextType = {
-    branches,
     currentBranch,
     goToNext,
     goToPrevious,
-    setBranches,
-    totalBranches: branches.length,
+    setTotalBranches,
+    totalBranches,
   };
 
   return (
@@ -386,20 +389,16 @@ export const MessageBranchContent = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const { currentBranch, setBranches } = useMessageBranch();
-  const childrenArray = React.Children.toArray(
-    children
-  ) as React.ReactElement[];
+  const { currentBranch, setTotalBranches } = useMessageBranch();
+  const childrenArray = React.Children.toArray(children);
 
   React.useEffect(() => {
-    if (branches.length !== childrenArray.length) {
-      setBranches(childrenArray);
-    }
-  }, [childrenArray, branches.length]);
+    setTotalBranches(childrenArray.length);
+  }, [childrenArray.length, setTotalBranches]);
 
   return childrenArray.map((branch, index) => (
     <View
-      key={branch.key || index}
+      key={React.isValidElement(branch) ? branch.key ?? index : index}
       className={index === currentBranch ? 'flex' : 'hidden'}
     >
       {branch}

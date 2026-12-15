@@ -12,18 +12,18 @@ import { tabsAnimationConfig } from './animation-config';
 import { Platform } from 'react-native';
 
 interface TabsAnimatedIndicatorProps {
-  selectedKey: any;
+  selectedKey: React.Key | null;
   orientation: 'horizontal' | 'vertical';
-  triggerLayouts: Map<any, LayoutData>;
+  triggerLayouts: Map<React.Key, LayoutData>;
   scrollOffset?: number;
   animatedScrollOffset?: SharedValue<number>;
   className?: string;
-  style?: any;
+  style?: React.ComponentProps<typeof Animated.View>['style'];
 }
 const isWeb = Platform.OS === 'web';
 
 export const TabsAnimatedIndicator = React.forwardRef<
-  any,
+  React.ComponentRef<typeof Animated.View>,
   TabsAnimatedIndicatorProps
 >(
   (
@@ -49,7 +49,7 @@ export const TabsAnimatedIndicator = React.forwardRef<
     // Update scroll offset shared value when scrollOffset changes
     useEffect(() => {
       if (!animatedScrollOffset) {
-        scrollOffsetShared.value = scrollOffset;
+        scrollOffsetShared.set(scrollOffset);
       }
     }, [scrollOffset, scrollOffsetShared, animatedScrollOffset]);
 
@@ -65,25 +65,11 @@ export const TabsAnimatedIndicator = React.forwardRef<
             : tabsAnimationConfig.indicatorDuration;
 
           // Store the absolute x position (not adjusted for scroll)
-          animatedX.value = withDelay(
-            20,
-            withTiming(layout.x, {
-              duration: duration,
-              easing: Easing.ease,
-            })
-          );
-          animatedY.value = withTiming(layout.y, {
-            duration: duration,
-            easing: Easing.ease,
-          });
-          animatedWidth.value = withTiming(layout.width, {
-            duration: duration,
-            easing: Easing.ease,
-          });
-          animatedHeight.value = withTiming(layout.height, {
-            duration: duration,
-            easing: Easing.ease,
-          });
+          const timing = { duration, easing: Easing.ease };
+          animatedX.set(withDelay(20, withTiming(layout.x, timing)));
+          animatedY.set(withTiming(layout.y, timing));
+          animatedWidth.set(withTiming(layout.width, timing));
+          animatedHeight.set(withTiming(layout.height, timing));
 
           if (!hasLayout) {
             setHasLayout(true);
@@ -103,13 +89,11 @@ export const TabsAnimatedIndicator = React.forwardRef<
     const animatedStyle = useAnimatedStyle(() => {
       'worklet';
 
-      const scrollOffsetValue = animatedScrollOffset
-        ? animatedScrollOffset.value
-        : scrollOffsetShared.value;
+      const scrollOffsetValue = (animatedScrollOffset ?? scrollOffsetShared).get();
 
       const xPos = orientation === 'horizontal'
-        ? animatedX.value - scrollOffsetValue
-        : animatedX.value;
+        ? animatedX.get() - scrollOffsetValue
+        : animatedX.get();
 
       // Web: react-native-reanimated does not reliably flush the transform
       // array to a CSS transform string, so use left/top instead.
@@ -117,21 +101,24 @@ export const TabsAnimatedIndicator = React.forwardRef<
       if (isWeb) {
         return {
           left: xPos,
-          top: animatedY.value,
-          width: animatedWidth.value,
-          height: animatedHeight.value,
+          top: animatedY.get(),
+          width: animatedWidth.get(),
+          height: animatedHeight.get(),
         };
       }
 
       return {
         transform: [
-          { translateX: xPos } as { translateX: number },
-          { translateY: animatedY.value } as { translateY: number },
+          { translateX: xPos },
+          { translateY: animatedY.get() },
         ],
-        width: animatedWidth.value,
-        height: animatedHeight.value,
+        width: animatedWidth.get(),
+        height: animatedHeight.get(),
       };
-    }, [orientation, animatedX, animatedY, animatedWidth, animatedHeight]);
+    }, [
+      orientation, animatedX, animatedY, animatedWidth, animatedHeight,
+      animatedScrollOffset, scrollOffsetShared,
+    ]);
 
     // Don't render indicator until we have valid layout data
     if (!hasLayout) {

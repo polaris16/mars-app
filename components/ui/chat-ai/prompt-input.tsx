@@ -10,10 +10,9 @@ import React, {
 } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { Platform } from 'react-native';
+import { Platform, View, TextInput, TouchableOpacity, Text } from 'react-native';
 
 import { Menu, MenuItem, MenuItemLabel } from '@/components/ui/menu';
-import { View, TextInput, TouchableOpacity, Text } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
@@ -61,7 +60,6 @@ export const usePromptInputAttachments = () => {
 };
 
 export const PromptInputProvider = ({ children }: { children: ReactNode }) => {
-  const [textInput, setTextInput] = useState('');
   const [attachmentFiles, setAttachmentFiles] = useState<
     (FileUIPart & { id: string })[]
   >([]);
@@ -78,7 +76,6 @@ export const PromptInputProvider = ({ children }: { children: ReactNode }) => {
 
   const clear = useCallback(() => {
     setAttachmentFiles([]);
-    setTextInput('');
   }, []);
 
   // ====================== FIXED IMAGE PICKER ======================
@@ -102,7 +99,7 @@ export const PromptInputProvider = ({ children }: { children: ReactNode }) => {
 
         return {
           id: generateId(),
-          filename: asset.fileName || asset.name || `image-${Date.now()}.jpg`,
+          filename: asset.fileName || asset.file?.name || `image-${Date.now()}.jpg`,
           mediaType: asset.mimeType || 'image/jpeg',
           type: 'file' as const,
           url,
@@ -157,7 +154,7 @@ export const PromptInput = ({
     () => ({
       transform: [{ translateY: height.value }],
     }),
-    [height.value]
+    [height]
   );
 
   return (

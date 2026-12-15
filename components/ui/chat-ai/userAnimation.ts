@@ -1,15 +1,15 @@
 import {
   useAnimatedReaction,
-  useSharedValue,
-  withTiming,
   useAnimatedStyle,
-  withSpring,
   useDerivedValue,
+  useSharedValue,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
-import { useMessageHeight } from './useMessageHeight';
-import { useBlankContext } from './blank-context';
 import { useWindowDimensions } from 'react-native';
+import { useBlankContext } from './blank-context';
+import { useMessageHeight } from './useMessageHeight';
 
 export const useUserMessageAnimation = ({
   disabled,
@@ -26,7 +26,7 @@ export const useUserMessageAnimation = ({
       return targetHeight.value;
     },
     (messageHeight) => {
-      userMessageHeight.value = messageHeight;
+      userMessageHeight.set(messageHeight);
     }
   );
   useAnimatedReaction(
@@ -41,22 +41,24 @@ export const useUserMessageAnimation = ({
     (messageHeight) => {
       if (messageHeight <= 0) return;
 
-      userMessageHeight.value = messageHeight;
+      userMessageHeight.set(messageHeight);
 
       const startY = Math.max(20, windowHeight - messageHeight);
 
-      translateY.value = withTiming(startY, { duration: 0 }, () => {
-        translateY.value = withSpring(0, {
-          damping: 22,
-          stiffness: 160,
-          mass: 1,
-          overshootClamping: true,
-        });
-      });
+      translateY.set(
+        withTiming(startY, { duration: 0 }, () => {
+          translateY.set(
+            withSpring(0, {
+              damping: 22,
+              stiffness: 160,
+              mass: 1,
+              overshootClamping: true,
+            })
+          );
+        })
+      );
 
-      progress.value = withTiming(1, {
-        duration: 380,
-      });
+      progress.set(withTiming(1, { duration: 380 }));
     }
   );
 
@@ -65,7 +67,7 @@ export const useUserMessageAnimation = ({
       transform: [{ translateY: translateY.value }],
       opacity: disabled ? 1 : progress.value,
     };
-  }, [disabled, progress.value, translateY.value]);
+  }, [disabled, progress, translateY]);
 
   const didUserMessageAnimate = useDerivedValue(() =>
     disabled ? 1 : progress.get() === 1

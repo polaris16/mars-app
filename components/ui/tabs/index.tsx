@@ -9,19 +9,28 @@ import {
   type VariantProps,
 } from '@gluestack-ui/utils/nativewind-utils';
 import { styled } from 'nativewind';
-import { Pressable, Text, View, FlatList, Platform } from 'react-native';
+import {
+  Pressable, Text, View, FlatList, Platform,
+  type NativeScrollEvent, type NativeSyntheticEvent,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   useAnimatedScrollHandler,
   runOnJS,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { TabsAnimatedIndicator } from './TabsAnimatedIndicator';
 
 const SCOPE = 'TABS';
 const AnimatedView = Animated.createAnimatedComponent(View);
-const AnimatedFlatList = Animated.createAnimatedComponent(FlatList);
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<React.ReactNode>);
+const TabsScrollContext = React.createContext<SharedValue<number> | undefined>(undefined);
+
+function getTabValue(child: React.ReactNode) {
+  return React.isValidElement<{ value?: string }>(child) ? child.props.value : undefined;
+}
 /** Styles */
 
 const tabsStyle = tva({
@@ -137,8 +146,7 @@ const Tabs = React.forwardRef<React.ComponentRef<typeof UITabs>, ITabsProps>(
         ref={ref}
         {...props}
         className={tabsStyle({ class: className })}
-        // @ts-ignore - pass variants to context
-        context={{ variant}}
+        context={{ variant }}
       />
     );
   }
@@ -150,24 +158,22 @@ const TabsList = React.forwardRef<
 >(({ className, children, ...props }, ref) => {
   const context = React.useContext(TabsContext);
 
-  const flatListRef = useRef<any>(null);
-
-  if (!context) return null;
-
-  const { orientation, setScrollOffset, selectedKey, listRef } = context;
-
-  // Shared value for indicator sync
+  const flatListRef = useRef<FlatList<React.ReactNode>>(null);
+  const orientation = context?.orientation;
+  const selectedKey = context?.selectedKey;
+  const setScrollOffset = context?.setScrollOffset;
   const animatedScrollOffset = useSharedValue(0);
 
-  /**
-   * Expose shared value to context
-   */
-  useEffect(() => {
-    if (context) {
-      // @ts-ignore
-      context.animatedScrollOffset = animatedScrollOffset;
-    }
-  }, [context, animatedScrollOffset]);
+  // Keep FlatList data stable while scroll events update the tabs context.
+  const { triggers, indicator } = useMemo(() => {
+    const childArray = React.Children.toArray(children);
+    const isIndicator = (child: React.ReactNode) =>
+      React.isValidElement(child) && child.type === TabsIndicator;
+    return {
+      triggers: childArray.filter((child) => !isIndicator(child)),
+      indicator: childArray.find(isIndicator),
+    };
+  }, [children]);
 
   /**
    * Auto scroll to selected tab
@@ -175,19 +181,14 @@ const TabsList = React.forwardRef<
   useEffect(() => {
     if (orientation !== 'horizontal' || !selectedKey) return;
 
-    const childArray = React.Children.toArray(children);
-    const triggers = childArray.filter(
-      (child: any) => child?.type?.displayName !== 'TabsIndicator'
-    );
-
     const selectedIndex = triggers.findIndex(
-      (child: any) => child?.props?.value === selectedKey
+      (child) => getTabValue(child) === selectedKey
     );
 
     if (selectedIndex >= 0 && flatListRef.current) {
       const timer = setTimeout(() => {
         try {
-          flatListRef.current.scrollToIndex({
+          flatListRef.current?.scrollToIndex({
             index: selectedIndex,
             animated: true,
             viewPosition: 0.5,
@@ -197,67 +198,50 @@ const TabsList = React.forwardRef<
 
       return () => clearTimeout(timer);
     }
-  }, [selectedKey, orientation, children]);
+  }, [selectedKey, orientation, triggers]);
 
   /**
    * Native animated scroll handler (ONLY for iOS / Android)
    */
-  const nativeScrollHandler =
-    Platform.OS === 'web'
-      ? undefined
-      : useAnimatedScrollHandler({
-          onScroll: (event) => {
-            'worklet';
-            const x = event.contentOffset.x;
-            animatedScrollOffset.value = x;
-            runOnJS(setScrollOffset)(x);
-          },
-        });
+  const nativeScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      'worklet';
+      const x = event.contentOffset.x;
+      animatedScrollOffset.set(x);
+      if (setScrollOffset) runOnJS(setScrollOffset)(x);
+    },
+  });
 
   /**
    * Web scroll handler (JS thread)
    */
-  const handleWebScroll = (e: any) => {
+  const handleWebScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x;
-    animatedScrollOffset.value = x;
-    setScrollOffset(x);
+    animatedScrollOffset.set(x);
+    setScrollOffset?.(x);
   };
+
+  if (!context) return null;
 
   /**
    * Horizontal tabs → FlatList
    */
-  // Memoize the split so FlatList's `data` prop stays referentially stable
-  // across scroll-driven re-renders (scrollOffset in context ticks on every
-  // scroll event; without this, FlatList re-renders every cell every frame,
-  // firing onLayout → measureTrigger on every scroll tick).
-  const { triggers, indicator } = useMemo(() => {
-    const childArray = React.Children.toArray(children);
-    return {
-      triggers: childArray.filter(
-        (child: any) => child?.type?.displayName !== 'TabsIndicator'
-      ),
-      indicator: childArray.find(
-        (child: any) => child?.type?.displayName === 'TabsIndicator'
-      ),
-    };
-  }, [children]);
-
   if (orientation === 'horizontal') {
     return (
       <View
-        ref={listRef}
+        ref={context.listRef}
         className={tabsListStyle({ orientation, class: className })}
       >
-        {indicator}
+        <TabsScrollContext.Provider value={animatedScrollOffset}>
+          {indicator}
+        </TabsScrollContext.Provider>
 
         <AnimatedFlatList
           ref={flatListRef}
           horizontal
           data={triggers}
-          renderItem={({ item }) => item as any}
-          keyExtractor={(item: any, index) =>
-            item?.props?.value ?? `tab-${index}`
-          }
+          renderItem={({ item }) => <>{item}</>}
+          keyExtractor={(item, index) => getTabValue(item) ?? `tab-${index}`}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           style={{ zIndex: 100 }}
@@ -330,7 +314,7 @@ const TabsContent = React.forwardRef<
 const TabsContentWrapper = React.forwardRef<
   React.ComponentRef<typeof UITabs.ContentWrapper>,
   ITabsContentWrapperProps
->(({ className, targetHeight, ...props }: any, ref) => {
+>(({ className, targetHeight, ...props }, ref) => {
   const context = React.useContext(TabsContext);
 
   // Get the height of the selected content from the layouts Map
@@ -348,11 +332,11 @@ const TabsContentWrapper = React.forwardRef<
     if (height > 0) {
       if (isFirstRender.current) {
         // Set initial height without animation
-        heightValue.value = height;
+        heightValue.set(height);
         isFirstRender.current = false;
       } else {
         // Animate height changes
-        heightValue.value = withSpring(height,{duration:100});
+        heightValue.set(withSpring(height, { duration: 100 }));
       }
     }
   }, [height, heightValue]);
@@ -360,9 +344,9 @@ const TabsContentWrapper = React.forwardRef<
   // Animated style for height transitions
   const animatedStyle = useAnimatedStyle(() => {
     return {
-      height: heightValue.value > 0 ? heightValue.value : 'auto',
+      height: heightValue.get() > 0 ? heightValue.get() : 'auto',
     };
-  }, []);
+  }, [heightValue]);
 
   return (
     <UITabs.ContentWrapper
@@ -402,7 +386,7 @@ const TabsTriggerIcon = React.forwardRef<
   const safeProps =
     Platform.OS === 'web'
       ? (() => {
-          const { dataSet, ...rest } = props as any;
+          const { dataSet, ...rest } = props;
           return rest;
         })()
       : props;
@@ -421,10 +405,11 @@ const TabsTriggerIcon = React.forwardRef<
 
 
 const TabsIndicator = React.forwardRef<
-  React.ComponentRef<typeof UITabs.Indicator>,
+  React.ComponentRef<typeof Animated.View>,
   ITabsIndicatorProps
 >(({ className, ...props }, ref) => {
   const context = React.useContext(TabsContext);
+  const animatedScrollOffset = React.useContext(TabsScrollContext);
 
   const { variant } = useStyleContext(SCOPE);
 
@@ -433,8 +418,6 @@ const TabsIndicator = React.forwardRef<
   }
 
   const { selectedKey, orientation, triggerLayouts, scrollOffset } = context;
-  // @ts-ignore - Get animated scroll offset from context
-  const animatedScrollOffset = context.animatedScrollOffset;
 
   return (
     <TabsAnimatedIndicator

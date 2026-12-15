@@ -94,17 +94,22 @@ const BadgeText = React.forwardRef<
 type IBadgeIconProps = React.ComponentPropsWithoutRef<typeof PrimitiveIcon> &
   VariantProps<typeof badgeIconStyle> & {
     size?: number;
-};
-  
-const StyledUIIcon = styled(UIIcon, {
+  };
+
+// UIIcon also accepts a fill/stroke-only union member. Map the full icon props.
+function BadgeIconRoot(props: React.ComponentPropsWithRef<typeof PrimitiveIcon>) {
+  return <UIIcon {...props} />;
+}
+
+const StyledUIIcon = styled(BadgeIconRoot, {
   className: {
     target: 'style',
-    nativeStyleToProp: {
-      height: true,
-      width: true,
-      fill: true,
+    nativeStyleMapping: {
+      height: 'height',
+      width: 'width',
+      fill: 'fill',
       color: 'classNameColor',
-      stroke: true,
+      stroke: 'stroke',
     },
   },
 });

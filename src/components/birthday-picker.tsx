@@ -1,3 +1,4 @@
+import { GlassCloseButton } from '@/components/glass-surface';
 import { createStyles } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
@@ -69,11 +70,13 @@ export function BirthdayPicker({ value, onConfirm, onClose }: {
   const date = new Date(draft.year, draft.month - 1, draft.day);
   return <Modal transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
     <View style={styles.backdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="取消选择出生日期" onPress={onClose} style={StyleSheet.absoluteFill} />
+      <Pressable accessibilityRole="button" accessibilityLabel="关闭出生日期选择器" onPress={onClose} style={StyleSheet.absoluteFill} />
       <SafeAreaView accessibilityViewIsModal edges={['bottom']} style={styles.sheet}>
         <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.scroll}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}><Text dynamicTypeRamp="body" style={styles.cancel}>取消</Text></Pressable>
+          <View style={styles.action}>
+            <GlassCloseButton onPress={onClose} />
+          </View>
           <Text dynamicTypeRamp="headline" style={styles.title}>出生日期</Text>
           <Pressable accessibilityRole="button" onPress={() => onConfirm(date)} style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}><Text dynamicTypeRamp="headline" style={styles.confirm}>确定</Text></Pressable>
         </View>
@@ -90,13 +93,12 @@ export function BirthdayPicker({ value, onConfirm, onClose }: {
 }
 
 const useStyles = createStyles(palette => ({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '90%', backgroundColor: palette.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingBottom: 16 },
   scroll: { flexGrow: 0 },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 },
   action: { minWidth: 56, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   actionPressed: { opacity: DIMMED_OPACITY },
-  cancel: { ...Typography.body, color: palette.mutedForeground },
   confirm: { ...Typography.headline, color: palette.foreground },
   title: { ...Typography.headline, color: palette.foreground },
   preview: { ...Typography.title3, marginVertical: 12, textAlign: 'center', color: palette.foreground },

@@ -361,7 +361,7 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
 
       <Modal visible={Boolean(playingVideo)} transparent animationType="fade" onRequestClose={() => setPlayingVideo(null)}>
         <View style={styles.videoModal}>
-          <Pressable onPress={() => setPlayingVideo(null)} accessibilityRole="button" accessibilityLabel="关闭视频" style={({ pressed }) => [styles.videoClose, pressed && styles.pressedDim]}><Ionicons name="close" size={28} color={palette.mediaForeground} /></Pressable>
+          <Pressable onPress={() => setPlayingVideo(null)} accessibilityRole="button" accessibilityLabel="关闭视频" style={({ pressed }) => [styles.videoClose, pressed && styles.pressedDim]}><Ionicons name="close" size={28} color={palette.primaryForeground} /></Pressable>
           {playingVideo?.asset?.download_url && <AttachmentVideoPlayer key={playingVideo.attachment_id} uri={playingVideo.asset.download_url} />}
         </View>
       </Modal>
@@ -405,7 +405,7 @@ const useStyles = createStyles(palette => ({
   addMediaButton: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.surface },
   addIcon: { backgroundColor: palette.muted, alignItems: 'center', justifyContent: 'center' },
   addMediaLabel: { ...Typography.caption1Emphasized, marginTop: 6, color: palette.mutedForeground },
-  videoModal: { flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.92)', padding: 16 },
-  videoClose: { alignSelf: 'flex-end', padding: 12 },
+  videoModal: { flex: 1, justifyContent: 'center', padding: 16, gap: 8 },
+  videoClose: { alignSelf: 'flex-end', padding: 8, borderRadius: 22, backgroundColor: palette.primary },
   videoPlayer: { width: '100%', aspectRatio: 16 / 9 },
 }));

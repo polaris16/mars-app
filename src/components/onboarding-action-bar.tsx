@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ContentSurface } from '@/components/content-surface';
 
 /** Bottom bar holding an onboarding page's primary action. */
-export function OnboardingActionBar({ children }: { children: ReactNode }) {
-  return <ContentSurface style={styles.bar}>{children}</ContentSurface>;
+export function OnboardingActionBar({ children, transparent = false }: { children: ReactNode; transparent?: boolean }) {
+  const Container = transparent ? View : ContentSurface;
+  return <Container style={styles.bar}>{children}</Container>;
 }
 
 const styles = StyleSheet.create({

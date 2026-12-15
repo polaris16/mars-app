@@ -11,7 +11,7 @@ import GorhomBottomSheet, {
   BottomSheetScrollView as GorhomBottomSheetScrollView,
   BottomSheetSectionList as GorhomBottomSheetSectionList,
   BottomSheetView as GorhomBottomSheetView,
-  type BottomSheetBackdropProps,
+  useBottomSheet,
 } from '@gorhom/bottom-sheet';
 import { styled } from 'nativewind';
 import React, {
@@ -24,10 +24,20 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { PressableProps, TextInputProps, TextProps } from 'react-native';
-import { Keyboard, Platform, Text, View } from 'react-native';
-import { Pressable as RNPressable } from 'react-native';
-import { Pressable as GGHPressable } from 'react-native-gesture-handler';
+import {
+  Keyboard,
+  Platform,
+  Pressable as RNPressable,
+  Text,
+  View,
+  type PressableProps,
+  type TextInputProps,
+  type TextProps,
+} from 'react-native';
+import {
+  Pressable as GGHPressable,
+  type PressableEvent,
+} from 'react-native-gesture-handler';
 
 const bottomSheetBackdropStyle = tva({
   base: 'absolute inset-0 bg-black opacity-50',
@@ -61,7 +71,7 @@ const bottomSheetTextInputStyle = tva({
 });
 
 type BottomSheetContextValue = {
-  bottomSheetRef: React.RefObject<GorhomBottomSheet>;
+  bottomSheetRef: React.RefObject<GorhomBottomSheet | null>;
   handleClose: () => void;
   handleOpen: (index?: number) => void;
   isVisible: boolean;
@@ -70,7 +80,7 @@ type BottomSheetContextValue = {
 };
 
 const BottomSheetContext = createContext<BottomSheetContextValue>({
-  bottomSheetRef: { current: null! },
+  bottomSheetRef: { current: null },
   handleClose: () => { },
   handleOpen: () => { },
   isVisible: false,
@@ -208,37 +218,28 @@ export const BottomSheetPortal = ({
   const { bottomSheetRef, handleSheetChanges, isVisible, currentIndex } =
     useContext(BottomSheetContext);
 
-  const memoizedSnapPoints = useMemo(
-    () => snapPoints,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(snapPoints)]
-  );
-
   if (!isVisible) return null;
 
-  // Defensive index check to prevent Invariant Violation
+  // Gorhom tracks shared snap points on the UI thread.
   const validIndex =
-    memoizedSnapPoints && memoizedSnapPoints.length > 0
-      ? Math.min(currentIndex, memoizedSnapPoints.length - 1)
+    Array.isArray(snapPoints) && snapPoints.length > 0
+      ? Math.min(currentIndex, snapPoints.length - 1)
       : currentIndex;
 
   return (
     <Overlay isOpen={true} isKeyboardDismissable={false} style={{ flex: 1 }}>
       <StyledGorhomBottomSheet
         ref={bottomSheetRef}
-        snapPoints={memoizedSnapPoints}
+        snapPoints={snapPoints}
         index={validIndex}
         enableDynamicSizing={enableDynamicSizing}
-        onChange={(idx) => {
+        onChange={(idx, position, type) => {
           handleSheetChanges(idx);
-          onChange?.(idx);
+          onChange?.(idx, position, type);
         }}
         enablePanDownToClose={enablePanDownToClose}
-        // @ts-ignore
         className={className}
-        // @ts-ignore
         backgroundClassName={`${backgroundClassName} bg-background border border-border/90 rounded-xl`}
-        // @ts-ignore
         handleIndicatorClassName={`${handleIndicatorClassName} bg-primary`}
         {...props}
       >
@@ -269,7 +270,13 @@ export const BottomSheetTrigger = ({
   );
 };
 
-type IBottomSheetBackdropProps = BottomSheetBackdropProps & {
+const StyledGorhomBottomSheetBackdrop = styled(GorhomBottomSheetBackdrop, {
+  className: 'style',
+});
+
+type IBottomSheetBackdropProps = React.ComponentProps<
+  typeof GorhomBottomSheetBackdrop
+> & {
   className?: string;
 };
 
@@ -281,9 +288,11 @@ export const BottomSheetBackdrop = ({
   pressBehavior = 'close',
   ...props
 }: Partial<IBottomSheetBackdropProps>) => {
+  const { animatedIndex, animatedPosition } = useBottomSheet();
   return (
-    <GorhomBottomSheetBackdrop
-      // @ts-ignore
+    <StyledGorhomBottomSheetBackdrop
+      animatedIndex={animatedIndex}
+      animatedPosition={animatedPosition}
       className={bottomSheetBackdropStyle({ className })}
       disappearsOnIndex={disappearsOnIndex}
       appearsOnIndex={appearsOnIndex}
@@ -296,6 +305,7 @@ export const BottomSheetBackdrop = ({
 
 const StyledGorhomBottomSheetHandle = styled(GorhomBottomSheetHandle, {
   className: 'style',
+  indicatorClassName: 'indicatorStyle',
 });
 
 type IBottomSheetHandleProps = React.ComponentProps<
@@ -311,11 +321,14 @@ export const BottomSheetDragIndicator = ({
   indicatorClassName,
   ...props
 }: Partial<IBottomSheetHandleProps>) => {
+  const { animatedIndex, animatedPosition } = useBottomSheet();
   return (
     <StyledGorhomBottomSheetHandle
+      animatedIndex={animatedIndex}
+      animatedPosition={animatedPosition}
       {...props}
-      // @ts-ignore
       className={bottomSheetHandleStyle({ className })}
+      indicatorClassName={indicatorClassName}
     >
       {children}
     </StyledGorhomBottomSheetHandle>
@@ -340,17 +353,12 @@ export const BottomSheetContent = ({
 }: IBottomSheetContentProps) => {
   const { handleClose, isVisible } = useContext(BottomSheetContext);
 
-  const keyDownHandlers = useMemo(() => {
-    if (Platform.OS !== 'web') return {};
-    return {
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          handleClose();
-        }
-      },
-    };
-  }, [handleClose]);
+  const handleKeyDown: IBottomSheetContentProps['onKeyDown'] = (event) => {
+    if (event.nativeEvent.key === 'Escape') {
+      event.preventDefault();
+      handleClose();
+    }
+  };
 
   const content = props.children;
   const wrappedContent =
@@ -365,9 +373,7 @@ export const BottomSheetContent = ({
   return (
     <StyledGorhomBottomSheetView
       {...props}
-      // @ts-ignore
-      {...keyDownHandlers}
-      // @ts-ignore
+      onKeyDown={Platform.OS === 'web' ? handleKeyDown : props.onKeyDown}
       className={bottomSheetContentStyle({ className })}
     >
       {wrappedContent}
@@ -389,22 +395,34 @@ export const BottomSheetFooter = ({
 }: IBottomSheetFooterProps) => {
   return (
     <GorhomBottomSheetFooter {...props}>
-      <View
-        // @ts-ignore
-        className={bottomSheetFooterStyle({ className })}
-      >
+      <View className={bottomSheetFooterStyle({ className })}>
         {children}
       </View>
     </GorhomBottomSheetFooter>
   );
 };
 
-type IBottomSheetItemProps = PressableProps & {
+// Web uses React Native's synthetic events; native uses Gesture Handler events.
+type ItemHandler =
+  | 'onHoverIn'
+  | 'onHoverOut'
+  | 'onPress'
+  | 'onPressIn'
+  | 'onPressOut'
+  | 'onLongPress';
+type ItemPressableProps = Omit<PressableProps, ItemHandler> & {
+  [K in ItemHandler]?: (
+    event: Parameters<NonNullable<PressableProps[K]>>[0] | PressableEvent
+  ) => void;
+};
+
+type IBottomSheetItemProps = ItemPressableProps & {
   className?: string;
   closeOnSelect?: boolean;
 };
 
-const StyledGGHPressable = styled(GGHPressable, {
+const NativeItemPressable: React.FC<ItemPressableProps> = GGHPressable;
+const StyledGGHPressable = styled(NativeItemPressable, {
   className: 'style',
 });
 
@@ -421,7 +439,6 @@ export const BottomSheetItem = ({
   return (
     <Pressable
       {...props}
-      // @ts-ignore
       className={bottomSheetItemStyle({ className })}
       onPress={(e) => {
         props.onPress?.(e);
@@ -450,9 +467,12 @@ export const BottomSheetItemText = ({
   );
 };
 
-const StyledGorhomBottomSheetInput = styled(GorhomBottomSheetInput, {
-  className: 'style',
-});
+// Limit NativeWind's nested property lookup to the only mapped input prop.
+const SheetInput: React.FC<TextInputProps> = GorhomBottomSheetInput;
+const StyledGorhomBottomSheetInput = styled<
+  React.FC<Pick<TextInputProps, 'style'>>,
+  { className: 'style' }
+>(SheetInput, { className: 'style' });
 
 export const BottomSheetTextInput = ({
   className,
@@ -461,7 +481,6 @@ export const BottomSheetTextInput = ({
   return (
     <StyledGorhomBottomSheetInput
       {...props}
-      // @ts-ignore
       className={bottomSheetTextInputStyle({ className })}
     />
   );

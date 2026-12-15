@@ -43,7 +43,7 @@ export function useBlankSize({
         context.messagesContainerHeight.value - pairedHeight - 46
       );
       console.log('blank', nextBlank);
-      context.blankSize.value = nextBlank;
+      context.blankSize.set(nextBlank);
     }
   );
 

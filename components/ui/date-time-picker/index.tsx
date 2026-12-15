@@ -5,13 +5,15 @@ import {
   DateTimePickerProvider,
   useDateTimePicker,
 } from '@gluestack-ui/core/date-time-picker/creator';
-import { UIIcon } from '@gluestack-ui/core/icon/creator';
+import { UIIcon } from '../icon';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import {
   useStyleContext,
   withStyleContext,
 } from '@gluestack-ui/utils/nativewind-utils';
-import DateTimePickerNative from '@react-native-community/datetimepicker';
+import DateTimePickerNative, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import { styled } from 'nativewind';
 import React, { useCallback, useMemo } from 'react';
 import {
@@ -57,7 +59,7 @@ const DateTimePickerTriggerWrapper = React.forwardRef<
 });
 
 const StyledTextInput = styled(TextInput, {
-  className: { target: 'style', nativeStyleToProp: { textAlign: true } },
+  className: { target: 'style', nativeStyleMapping: { textAlign: true } },
 });
 
 const StyledUIIcon = styled(UIIcon, {
@@ -100,7 +102,7 @@ const DateTimePicker = React.forwardRef<
   ref
 ) {
   const handleNativeChange = useCallback(
-    (event: any, selectedDate?: Date) => {
+    (selectedDate?: Date) => {
       // The native picker handles its own close
       if (selectedDate) {
         onChange?.(selectedDate);
@@ -198,27 +200,29 @@ function DateTimePickerNativeWrapper({
   maximumDate?: Date;
   timeZoneOffsetInMinutes?: number;
   is24Hour?: boolean;
-  onChange: (event: any, date?: Date) => void;
+  onChange: (date?: Date) => void;
 }) {
   const { isOpen, setIsOpen } = useDateTimePicker();
 
   const handleChange = useCallback(
-    (event: any, selectedDate?: Date) => {
+    (_event: DateTimePickerEvent, selectedDate?: Date) => {
       setIsOpen(false);
-      onChange(event, selectedDate);
+      onChange(selectedDate);
     },
     [onChange, setIsOpen]
   );
+
+  if (!isOpen) return null;
 
   // Android doesn't support 'datetime' mode - use two-step picker
   if (mode === 'datetime') {
     return (
       <AndroidDateTimePicker
+        key={value?.getTime()}
         value={value}
         minimumDate={minimumDate}
         maximumDate={maximumDate}
         is24Hour={is24Hour}
-        isOpen={isOpen}
         onChange={onChange}
         setIsOpen={setIsOpen}
       />
@@ -226,8 +230,6 @@ function DateTimePickerNativeWrapper({
   }
 
   // Android: Use display="default" which opens system dialogs for date/time
-  if (!isOpen) return null;
-
   return (
     <DateTimePickerNative
       key={`picker-${mode}`}
@@ -249,7 +251,6 @@ function AndroidDateTimePicker({
   minimumDate,
   maximumDate,
   is24Hour,
-  isOpen,
   onChange,
   setIsOpen,
 }: {
@@ -257,27 +258,16 @@ function AndroidDateTimePicker({
   minimumDate?: Date;
   maximumDate?: Date;
   is24Hour?: boolean;
-  isOpen: boolean;
-  onChange: (event: any, date?: Date) => void;
+  onChange: (date?: Date) => void;
   setIsOpen: (open: boolean) => void;
 }) {
-  const [step, setStep] = React.useState<'date' | 'time' | null>(null);
-  const [tempDate, setTempDate] = React.useState<Date | undefined>(value);
-
-  React.useEffect(() => {
-    if (isOpen) {
-      setStep('date');
-      setTempDate(value || new Date());
-    } else {
-      setStep(null);
-    }
-  }, [isOpen, value]);
+  const [initialDate] = React.useState(() => value ?? new Date());
+  const [tempDate, setTempDate] = React.useState<Date>();
 
   const handleDateChange = React.useCallback(
-    (event: any, selectedDate?: Date) => {
+    (_event: DateTimePickerEvent, selectedDate?: Date) => {
       if (selectedDate) {
         setTempDate(selectedDate);
-        setStep('time');
       } else {
         setIsOpen(false);
       }
@@ -286,29 +276,26 @@ function AndroidDateTimePicker({
   );
 
   const handleTimeChange = React.useCallback(
-    (event: any, selectedTime?: Date) => {
+    (_event: DateTimePickerEvent, selectedTime?: Date) => {
       setIsOpen(false);
-      setStep(null);
       if (selectedTime && tempDate) {
         // Combine date and time
         const combinedDate = new Date(tempDate);
         combinedDate.setHours(selectedTime.getHours());
         combinedDate.setMinutes(selectedTime.getMinutes());
-        onChange(event, combinedDate);
+        onChange(combinedDate);
       } else if (selectedTime) {
-        onChange(event, selectedTime);
+        onChange(selectedTime);
       }
     },
     [tempDate, onChange, setIsOpen]
   );
 
-  if (!isOpen || !step) return null;
-
-  if (step === 'date') {
+  if (!tempDate) {
     return (
       <DateTimePickerNative
         key="android-date"
-        value={tempDate || new Date()}
+        value={initialDate}
         mode="date"
         display="default"
         minimumDate={minimumDate}
@@ -321,7 +308,7 @@ function AndroidDateTimePicker({
   return (
     <DateTimePickerNative
       key="android-time"
-      value={tempDate || new Date()}
+      value={tempDate}
       mode="time"
       display="default"
       is24Hour={is24Hour}
@@ -348,24 +335,24 @@ function IOSDateTimePicker({
   timeZoneOffsetInMinutes?: number;
   is24Hour?: boolean;
   display: 'modal' | 'inline';
-  onChange: (event: any, date?: Date) => void;
+  onChange: (date?: Date) => void;
 }) {
   const { isOpen, setIsOpen } = useDateTimePicker();
-  const [tempValue, setTempValue] = React.useState(value || new Date());
-
-  // Update temp value when picker opens
-  React.useEffect(() => {
-    if (isOpen) {
-      setTempValue(value || new Date());
-    }
-  }, [isOpen, value]);
+  const [draft, setDraft] = React.useState(() => ({
+    isOpen, value, tempValue: value ?? new Date(),
+  }));
+  // Reset on reopen or controlled updates without remounting the spinner.
+  if (draft.isOpen !== isOpen || draft.value !== value) {
+    setDraft({ isOpen, value, tempValue: value ?? new Date() });
+  }
+  const { tempValue } = draft;
 
   const handleChange = React.useCallback(
-    (event: any, selectedDate?: Date) => {
+    (_event: DateTimePickerEvent, selectedDate?: Date) => {
       if (selectedDate) {
-        setTempValue(selectedDate);
+        setDraft(current => ({ ...current, tempValue: selectedDate }));
         // Update the parent immediately for live feedback
-        onChange(event, selectedDate);
+        onChange(selectedDate);
       }
     },
     [onChange]
@@ -379,7 +366,7 @@ function IOSDateTimePicker({
     setIsOpen(false);
     // Revert to original value
     if (value) {
-      onChange({ type: 'dismissed' }, value);
+      onChange(value);
     }
   }, [setIsOpen, onChange, value]);
 

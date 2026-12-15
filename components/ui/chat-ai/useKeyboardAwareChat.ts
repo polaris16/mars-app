@@ -8,8 +8,6 @@ import {
 import { Gesture } from 'react-native-gesture-handler';
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
 
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
-
 export const useKeyboardAwareChat = () => {
 
   const keyboardHeight = useSharedValue(0);
@@ -19,14 +17,14 @@ export const useKeyboardAwareChat = () => {
     onInteractive: (e) => {
       'worklet';
 
-      keyboardHeight.value = e.height;
-      keyboardProgress.value = e.progress;
+      keyboardHeight.set(e.height);
+      keyboardProgress.set(e.progress);
     },
   });
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => {
-      scrollY.value = e.contentOffset.y;
+      scrollY.set(e.contentOffset.y);
     },
   });
 
@@ -42,14 +40,14 @@ export const useKeyboardAwareChat = () => {
         },
       ],
     };
-  },[keyboardHeight.value, keyboardProgress.value]);
+  }, [keyboardOffset]);
 
 
   const listContentStyle = useAnimatedStyle(() => {
     return {
       paddingBottom: keyboardOffset.value,
     };
-  },[keyboardOffset.value]);
+  }, [keyboardOffset]);
 
 
   const panGesture = useMemo(() => {

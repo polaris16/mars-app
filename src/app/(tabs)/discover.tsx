@@ -41,9 +41,6 @@ export default function DiscoverScreen() {
               </View>
               <View style={styles.artworkTag}><Ionicons name="images-outline" size={14} color={featureColors.tryOnArtwork.label} /><Text dynamicTypeRamp="caption1" style={styles.artworkTagText}>照片 · 视频</Text></View>
             </View>
-            <View style={styles.cardFooter}>
-              <View style={styles.arrowCircle}><Ionicons name="arrow-forward" size={17} color={palette.primaryForeground} accessible={false} /></View>
-            </View>
           </ContentPressable>
         </ScrollView>
       </SafeAreaView>
@@ -68,6 +65,4 @@ const useStyles = createStyles((palette, featureColors, dark) => ({
   artworkTileFront: { width: 94, height: 116, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: palette.surface, shadowColor: featureColors.tryOnArtwork.shadow, shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
   artworkTag: { position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, backgroundColor: dark ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.9)' },
   artworkTagText: { ...Typography.caption1, color: featureColors.tryOnArtwork.label },
-  cardFooter: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 16 },
-  arrowCircle: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: palette.primary },
 }));

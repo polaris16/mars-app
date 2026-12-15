@@ -36,7 +36,7 @@ export function ActionMenu({ title, actions, onSelect, accessibilityLabel, disab
         style: action.destructive ? ('destructive' as const) : undefined,
         onPress: () => onSelect(action.id),
       })),
-      { text: '取消', style: 'cancel' as const },
+      { text: '关闭', style: 'cancel' as const },
     ]);
   };
   return (

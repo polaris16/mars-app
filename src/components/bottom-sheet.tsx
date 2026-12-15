@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { Animated as NativeAnimated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -6,8 +5,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSlideModal } from '@/components/bottom-slide-modal';
 import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
-import { GlassPressable } from '@/components/glass-surface';
-import { createStyles, usePalette } from '@/hooks/use-theme';
+import { GlassCloseButton } from '@/components/glass-surface';
+import { createStyles } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { confirmDiscard } from '@/utils/confirm-discard';
@@ -23,6 +22,7 @@ type BottomSheetProps = PropsWithChildren<{
   onClose?: () => void;
   closeLabel?: string;
   closeVariant?: 'text' | 'glass-icon';
+  closePosition?: 'left' | 'right';
   dismissOnBackdropPress?: boolean;
   avoidKeyboard?: boolean;
   expanded?: boolean;
@@ -47,6 +47,7 @@ export function BottomSheet({
   onClose,
   closeLabel = '关闭',
   closeVariant = 'text',
+  closePosition = 'left',
   dismissOnBackdropPress = false,
   avoidKeyboard = false,
   expanded = false,
@@ -55,7 +56,6 @@ export function BottomSheet({
   children,
 }: BottomSheetProps) {
   const styles = useStyles();
-  const palette = usePalette();
   const [dragOffset] = useState(() => new NativeAnimated.Value(0));
 
   /** Every way of dismissing the sheet comes through here. Returns whether the sheet is closing now. */
@@ -97,7 +97,7 @@ export function BottomSheet({
   const sheet = (
     <NativeAnimated.View
       pointerEvents="box-none"
-      style={[styles.dragLayer, { transform: [{ translateY: dragOffset }] }]}
+      style={[styles.fill, { transform: [{ translateY: dragOffset }] }]}
     >
       <KeyboardAvoidingView
         pointerEvents="box-none"
@@ -112,12 +112,9 @@ export function BottomSheet({
         >
           <SafeAreaView edges={['bottom']} style={styles.content}>
             {(title || onClose) && (
-              // The dismiss control leads and the title is centred, as in a system sheet; dragging this bar down also dismisses.
-              <View style={styles.header} {...dragHandlers}>
+              <View style={[styles.header, closePosition === 'right' && styles.headerReversed]} {...dragHandlers}>
                 {onClose && (closeVariant === 'glass-icon' ? (
-                  <GlassPressable accessibilityLabel={closeLabel} onPress={requestClose} surfaceStyle={styles.glassClose}>
-                    <Ionicons name="close" size={22} color={palette.foreground} accessible={false} />
-                  </GlassPressable>
+                  <GlassCloseButton accessibilityLabel={closeLabel} onPress={requestClose} />
                 ) : (
                   <Pressable
                     accessibilityRole="button"
@@ -146,7 +143,7 @@ export function BottomSheet({
   return (
     <BottomSlideModal visible={visible} onClose={onClose && requestClose} navigationBarTranslucent>
       <SafeAreaProvider>
-        <SafeAreaView edges={['top', 'left', 'right']} style={styles.overlay}>
+        <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
           {backdrop}
           {sheet}
         </SafeAreaView>
@@ -184,17 +181,16 @@ export function BottomSheetForm({ submitLabel, submitDisabled, onSubmit, childre
 }
 
 const useStyles = createStyles(palette => ({
-  overlay: { flex: 1, backgroundColor: 'rgba(17,17,17,0.35)' },
+  fill: { flex: 1 },
   dock: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   sheet: { width: '100%', maxWidth: 540, maxHeight: '92%', flexShrink: 1, borderRadius: 0, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden' },
   expanded: { minHeight: '48%' },
   content: { flexShrink: 1, padding: 20, paddingTop: 12, gap: 12 },
-  dragLayer: { flex: 1 },
   header: { minHeight: headerControlSize, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerReversed: { flexDirection: 'row-reverse' },
   titleSlot: { minWidth: 0, minHeight: headerControlSize, flex: 1, justifyContent: 'center' },
   title: { ...Typography.headline, color: palette.foreground, textAlign: 'center' },
   headerBalance: { width: headerControlSize },
-  glassClose: { width: headerControlSize, height: headerControlSize, borderRadius: headerControlSize / 2, alignItems: 'center', justifyContent: 'center' },
   close: { minWidth: headerControlSize, minHeight: headerControlSize, paddingHorizontal: 12, paddingVertical: 8, borderRadius: headerControlSize / 2, backgroundColor: palette.screen, alignItems: 'center', justifyContent: 'center' },
   closeLabel: { ...Typography.body, color: palette.foreground },
   pressed: { opacity: DIMMED_OPACITY },

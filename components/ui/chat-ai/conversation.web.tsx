@@ -82,8 +82,8 @@ export const ConversationContent = ({
     []
   );
 
-  const { scrollHandler } = useKeyboardAwareChat();
-  const { blankSize } = useBlankContext();
+  useKeyboardAwareChat();
+  const { blankSize, messagesContainerHeight } = useBlankContext();
 
   const prevLengthRef = useRef(messages.length);
 
@@ -98,14 +98,12 @@ export const ConversationContent = ({
     prevLengthRef.current = messages.length;
   }, [messages]);
 
-  const { messagesContainerHeight } = useBlankContext();
-
   return (
     <View
       className="flex-1"
       onLayout={(e) => {
         const height = e.nativeEvent.layout.height;
-        messagesContainerHeight.value = height;
+        messagesContainerHeight.set(height);
       }}
     >
       <FlatList
@@ -155,6 +153,7 @@ export const ConversationDownload = ({
       })
       .join('\n\n');
     Alert.alert('Download', `Markdown ready (${messages.length} messages)`);
+    return markdown;
   }, [messages]);
 
   return (

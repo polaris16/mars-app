@@ -45,7 +45,7 @@ export default function RoleSelectScreen() {
   };
 
   const handleBack = () => {
-    router.back();
+    router.dismissTo('/(auth)/interests');
   };
 
   const handleConfirm = () => {

@@ -5,18 +5,17 @@
  * rotate when the accordion expands/collapses.
  */
 
-import React from 'react';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native'; // or your icon library
 import {
-  Accordion,
-  AccordionItem,
-  AccordionHeader,
-  AccordionTrigger,
-  AccordionTitleText,
-  AccordionIcon,
-  AccordionContent,
-  AccordionContentText,
+    Accordion,
+    AccordionContent,
+    AccordionContentText,
+    AccordionHeader,
+    AccordionIcon,
+    AccordionItem,
+    AccordionTitleText,
+    AccordionTrigger,
 } from './index';
-import { ChevronDownIcon } from 'lucide-react-native'; // or your icon library
 
 // ============================================================================
 // BASIC USAGE - With Automatic Icon Rotation
@@ -72,7 +71,7 @@ export function BasicAccordionExample() {
 export function OldApproach() {
   return (
     <AccordionTrigger>
-      {({ isExpanded }) => (
+      {({ isExpanded }: { isExpanded: boolean }) => (
         <>
           <AccordionTitleText>Question?</AccordionTitleText>
           {/* Had to manually switch icons */}
@@ -105,7 +104,7 @@ export function NewApproach() {
 export function ManualControlExample() {
   return (
     <AccordionTrigger>
-      {({ isExpanded }) => (
+      {({ isExpanded }: { isExpanded: boolean }) => (
         <>
           <AccordionTitleText>
             {isExpanded ? 'Click to collapse' : 'Click to expand'}

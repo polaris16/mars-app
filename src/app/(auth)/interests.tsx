@@ -5,7 +5,7 @@ import { GlassScreen } from '@/components/glass-surface';
 import { ContentPressable } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { OnboardingActionBar } from '@/components/onboarding-action-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,6 +28,8 @@ export default function InterestsScreen() {
   const styles = useStyles();
   const palette = usePalette();
   const { user, roles, completeInterests } = useAuth();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const editingProfile = from === 'profile' && user?.profileCompleted && user.interestsCompleted;
   const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
   const [selectedInterestIds, setSelectedInterestIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,22 +102,25 @@ export default function InterestsScreen() {
         .filter(option => selectedInterestIds.includes(option.interest_id))
         .map(option => option.name));
 
-      if (!user?.interestsCompleted && roles.length > 1) {
-        router.replace('/(auth)/role-select');
+      if (editingProfile) {
+        handleBack();
+      } else if (!user?.profileCompleted) {
+        router.replace('/(auth)/basic-info');
+      } else if (roles.length > 1) {
+        router.push('/(auth)/role-select');
       } else {
-        router.replace(homeRouteFor(user?.identity));
+        router.replace(homeRouteFor(user.identity));
       }
     } catch (error) {
       console.error('保存兴趣标签失败:', error);
       Alert.alert('保存失败', error instanceof Error ? error.message : '请稍后重试。');
+    } finally {
       setSubmitting(false);
     }
   }
 
-  /** The profile tab when opened from it; the profile form when opened during onboarding. */
   function handleBack() {
-    if (router.canGoBack()) router.back();
-    else router.replace(user?.interestsCompleted ? homeRouteFor(user.identity) : '/(auth)/basic-info');
+    router.dismissTo(editingProfile ? '/(tabs)/profile' : '/(auth)/basic-info');
   }
 
   return (
@@ -189,12 +194,6 @@ export default function InterestsScreen() {
                     surfaceStyle={styles.chip}
                   >
                     <Text dynamicTypeRamp="subheadline"
-                      style={[styles.chipMark, selected && styles.chipTextSelected]}
-                    >
-                      {selected ? '✓' : '+'}
-                    </Text>
-
-                    <Text dynamicTypeRamp="subheadline"
                       style={[styles.chipLabel, selected && styles.chipTextSelected]}
                     >
                       {option.name}
@@ -204,36 +203,16 @@ export default function InterestsScreen() {
               })}
             </View>
 
-            {/* 选择状态 */}
-            <View style={styles.status}>
-              <Text dynamicTypeRamp="footnote" style={styles.statusLabel}>
-                已选择 {selectedCount} 个标签
+            {selectedCount > maxSelection && (
+              <Text dynamicTypeRamp="footnote" style={styles.statusError}>
+                请减少 {selectedCount - maxSelection} 个标签
               </Text>
-
-              {selectedCount < minSelection && interestOptions.length > 0 && (
-                <Text dynamicTypeRamp="footnote" style={styles.statusLabel}>
-                  还需选择 {minSelection - selectedCount} 个
-                </Text>
-              )}
-
-              {selectedCount >= minSelection &&
-                selectedCount <= maxSelection && interestOptions.length > 0 && (
-                  <Text dynamicTypeRamp="footnote" style={styles.statusReady}>
-                    已满足推荐要求
-                  </Text>
-                )}
-
-              {selectedCount > maxSelection && (
-                <Text dynamicTypeRamp="footnote" style={styles.statusError}>
-                  请减少 {selectedCount - maxSelection} 个标签
-                </Text>
-              )}
-            </View>
+            )}
 
           </ScrollView>
 
           {/* 底部操作区域 */}
-          <OnboardingActionBar>
+          <OnboardingActionBar transparent>
             <DarkButton
               size="large"
               label="保存"
@@ -268,12 +247,8 @@ const useStyles = createStyles(palette => ({
   errorMessage: { ...Typography.subhead, color: palette.destructive },
   retryButton: { marginTop: 12 },
   emptyLabel: { ...Typography.subhead, width: '100%', paddingVertical: 32, textAlign: 'center', color: palette.mutedForeground },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 16, paddingVertical: 10 },
-  chipMark: { ...Typography.subheadEmphasized, color: palette.mutedForeground },
+  chip: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 16, paddingVertical: 10 },
   chipLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
   chipTextSelected: { color: palette.primaryForeground },
-  status: { marginTop: 28, alignItems: 'center', gap: 8 },
-  statusLabel: { ...Typography.footnote, color: palette.mutedForeground },
-  statusReady: { ...Typography.footnoteEmphasized, color: palette.foreground },
-  statusError: { ...Typography.footnote, color: palette.destructive },
+  statusError: { ...Typography.footnote, marginTop: 28, textAlign: 'center', color: palette.destructive },
 }));

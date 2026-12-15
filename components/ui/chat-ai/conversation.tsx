@@ -4,7 +4,6 @@ import React, {
   useEffect,
   type ReactElement,
 } from 'react';
-import { GestureDetector } from 'react-native-gesture-handler';
 import { useKeyboardAwareChat } from './useKeyboardAwareChat';
 import {
   View,
@@ -14,6 +13,7 @@ import {
   Alert,
   type FlatListProps,
   type ListRenderItem,
+  type ListRenderItemInfo,
   Platform,
 } from 'react-native';
 
@@ -21,8 +21,10 @@ import { ArrowDown, Download } from 'lucide-react-native';
 import type { UIMessage } from 'ai';
 import { Message, MessageContent, MessageResponse } from './message';
 import { BlankProvider, useBlankContext } from './blank-context';
-import type { LegendListRef } from '@legendapp/list';
+import type { LegendListRef } from '@legendapp/list/react-native';
 import { AnimatedLegendList } from '@legendapp/list/reanimated';
+
+export type ConversationProps = React.PropsWithChildren<{ className?: string }>;
 
 export const Conversation = ({ children, className }: ConversationProps) => (
   <BlankProvider>
@@ -60,12 +62,19 @@ export const ConversationContent = ({
   messages,
   renderItem,
   estimatedItemSize = 140,
+  columnWrapperStyle,
+  ItemSeparatorComponent,
+  stickyHeaderIndices,
   ...flatListProps
 }: ConversationContentProps) => {
-  const flatListRef = useRef<FlatList<UIMessage> | LegendListRef>(null);
+  const flatListRef = useRef<FlatList<UIMessage>>(null);
+  const legendListRef = useRef<LegendListRef>(null);
 
-  const defaultRenderItem: ListRenderItem<UIMessage> = useCallback(
-    ({ item: message, index }) => (
+  const defaultRenderItem = useCallback(
+    ({
+      item: message,
+      index,
+    }: Pick<ListRenderItemInfo<UIMessage>, 'item' | 'index'>) => (
       <Message role={message.role} index={index} message={message}>
         <MessageContent>
           {message.parts
@@ -79,8 +88,8 @@ export const ConversationContent = ({
     []
   );
 
-  const { scrollHandler, panGesture } = useKeyboardAwareChat();
-  const { blankSize } = useBlankContext();
+  useKeyboardAwareChat();
+  const { blankSize, messagesContainerHeight } = useBlankContext();
 
   const prevLengthRef = useRef(messages.length);
 
@@ -90,48 +99,56 @@ export const ConversationContent = ({
       messages[messages.length - 1].role === 'user';
 
     if (shouldScroll && Platform.OS !== 'web') {
-      flatListRef.current?.scrollToEnd?.();
+      flatListRef.current?.scrollToEnd();
+      legendListRef.current?.scrollToEnd();
     }
     prevLengthRef.current = messages.length;
   }, [messages]);
 
-  const { messagesContainerHeight } = useBlankContext();
-
-
+  // FlatList supports separator actions, element separators and arbitrary column styles.
+  const needsFlatList = renderItem || columnWrapperStyle || ItemSeparatorComponent;
+  const listProps = {
+    data: messages,
+    keyboardDismissMode: Platform.OS === 'ios' ? 'interactive' : 'on-drag',
+    showsVerticalScrollIndicator: false,
+    keyExtractor: (item: UIMessage) => item.id,
+    scrollEventThrottle: 16,
+    removeClippedSubviews: Platform.OS !== 'web',
+    initialNumToRender: 15,
+    windowSize: 10,
+    maxToRenderPerBatch: 10,
+    stickyHeaderIndices: stickyHeaderIndices?.slice(),
+    contentContainerStyle: { paddingBottom: blankSize.value },
+    ...flatListProps,
+  } satisfies FlatListProps<UIMessage>;
 
   return (
-   
     <View
       className="flex-1"
       onLayout={(e) => {
         const height = e.nativeEvent.layout.height;
-        messagesContainerHeight.value = height;
+        messagesContainerHeight.set(height);
       }}
     >
       {messages.length === 0 ? (
         <ConversationEmptyState />
+      ) : needsFlatList ? (
+        <FlatList
+          ref={flatListRef}
+          {...listProps}
+          columnWrapperStyle={columnWrapperStyle}
+          ItemSeparatorComponent={ItemSeparatorComponent}
+          renderItem={renderItem ?? defaultRenderItem}
+        />
       ) : (
         <AnimatedLegendList
-          ref={flatListRef}
-          data={messages}
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-          showsVerticalScrollIndicator={false}
-          renderItem={renderItem || defaultRenderItem}
-          keyExtractor={(item) => item.id}
-          scrollEventThrottle={16}
+          ref={legendListRef}
+          {...listProps}
+          renderItem={defaultRenderItem}
           estimatedItemSize={estimatedItemSize}
-          removeClippedSubviews={Platform.OS !== 'web'}
-          initialNumToRender={15}
-          windowSize={10}
-          maxToRenderPerBatch={10}
-          contentContainerStyle={{
-            paddingBottom: blankSize.value,
-          }}
-          {...flatListProps}
         />
       )}
     </View>
-  
   );
 };
 
@@ -162,6 +179,7 @@ export const ConversationDownload = ({
       })
       .join('\n\n');
     Alert.alert('Download', `Markdown ready (${messages.length} messages)`);
+    return markdown;
   }, [messages]);
 
   return (

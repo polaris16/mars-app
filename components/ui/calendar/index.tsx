@@ -30,7 +30,7 @@ import {
 // Styled Root Component
 const CalendarRoot = React.forwardRef<
   React.ElementRef<typeof View>,
-  ICalendarProps & React.ComponentProps<typeof View> & { className?: string }
+  CalendarProps
 >(({ className, ...props }, ref) => {
   return (
     <View
@@ -109,7 +109,7 @@ const MONTH_NAMES = [
 
 type SelectRootProps = React.ComponentProps<typeof View> & {
   className?: string;
-  items?: Array<{ label: string; value: number }>;
+  items?: { label: string; value: number }[];
   selectedValue?: number;
   onValueChange?: (value: number) => void;
 };
@@ -363,6 +363,24 @@ const CalendarFooterRoot = React.forwardRef<
   );
 });
 
+CalendarRoot.displayName = 'CalendarRoot';
+CalendarHeaderRoot.displayName = 'CalendarHeaderRoot';
+CalendarHeaderPrevButtonRoot.displayName = 'CalendarHeaderPrevButtonRoot';
+CalendarHeaderNextButtonRoot.displayName = 'CalendarHeaderNextButtonRoot';
+CalendarHeaderTitleRoot.displayName = 'CalendarHeaderTitleRoot';
+CalendarHeaderMonthSelectRoot.displayName = 'CalendarHeaderMonthSelectRoot';
+CalendarHeaderYearSelectRoot.displayName = 'CalendarHeaderYearSelectRoot';
+CalendarWeekDaysHeaderRoot.displayName = 'CalendarWeekDaysHeaderRoot';
+CalendarWeekDayRoot.displayName = 'CalendarWeekDayRoot';
+CalendarBodyRoot.displayName = 'CalendarBodyRoot';
+CalendarGridRoot.displayName = 'CalendarGridRoot';
+CalendarWeekRoot.displayName = 'CalendarWeekRoot';
+CalendarDayRoot.displayName = 'CalendarDayRoot';
+CalendarDayTextRoot.displayName = 'CalendarDayTextRoot';
+CalendarDayIndicatorRoot.displayName = 'CalendarDayIndicatorRoot';
+CalendarWeekNumberRoot.displayName = 'CalendarWeekNumberRoot';
+CalendarFooterRoot.displayName = 'CalendarFooterRoot';
+
 // Create Calendar using the factory
 const UICalendar = createCalendar({
   Root: CalendarRoot,
@@ -419,7 +437,7 @@ const CalendarComponent = React.forwardRef<
   React.ElementRef<typeof View>,
   CalendarProps
 >((props, ref) => {
-  return <UICalendar ref={ref} {...(props as any)} />;
+  return <UICalendar ref={ref} {...props} />;
 });
 CalendarComponent.displayName = 'Calendar';
 

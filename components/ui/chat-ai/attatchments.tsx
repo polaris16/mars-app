@@ -6,8 +6,7 @@ import React, {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Platform } from 'react-native';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Button } from '@/components/ui/button';
 import { Image } from '@/components/ui/image';
@@ -97,14 +96,23 @@ export const Attachments = ({
   variant = 'grid',
   className = '',
   children,
+  ref,
   ...props
 }: AttachmentsProps) => {
   const contextValue = useMemo(() => ({ variant }), [variant]);
+  const setScrollRef = useCallback<React.RefCallback<React.ComponentRef<typeof ScrollView>>>(
+    (node) => {
+      if (typeof ref === 'function') return ref(node);
+      if (ref) ref.current = node;
+    },
+    [ref]
+  );
 
   return (
     <AttachmentsContext.Provider value={contextValue}>
       <Box>
         <ScrollView
+          ref={setScrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{
@@ -302,7 +310,7 @@ export const AttachmentHoverCard = ({
       openDelay={openDelay}
       closeDelay={closeDelay}
       trigger={(triggerProps) => {
-        if (React.isValidElement(triggerElement)) {
+        if (React.isValidElement<object>(triggerElement)) {
           return React.cloneElement(triggerElement, {
             ...triggerProps,
             ...triggerElement.props,

@@ -260,7 +260,7 @@ export default function HomeScreen() {
           <View style={styles.header}>
             <View style={styles.brand}>
               <View style={styles.fill}>
-                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>首页</Text>
+                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>美刻</Text>
                 <Text dynamicTypeRamp="subheadline" style={styles.caption}>此刻，即美好</Text>
               </View>
             </View>

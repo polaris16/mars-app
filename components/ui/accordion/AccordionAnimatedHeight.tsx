@@ -1,16 +1,16 @@
 import React from 'react';
 import { LayoutChangeEvent } from 'react-native';
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
 } from 'react-native-reanimated';
 
 interface AnimatedHeightProps {
   isExpanded: boolean;
   children: React.ReactNode;
   duration?: number;
-  style?: any;
+  style?: React.ComponentProps<typeof Animated.View>['style'];
 }
 
 export const AnimatedHeight: React.FC<AnimatedHeightProps> = ({
@@ -24,21 +24,21 @@ export const AnimatedHeight: React.FC<AnimatedHeightProps> = ({
 
   const onLayout = (event: LayoutChangeEvent) => {
     const height = event.nativeEvent.layout.height;
-    if (height > 0 && measuredHeight.value !== height) {
-      measuredHeight.value = height;
+    if (height > 0 && measuredHeight.get() !== height) {
+      measuredHeight.set(height);
     }
   };
 
   // Update progress when isExpanded changes
   React.useEffect(() => {
-    progress.value = withTiming(isExpanded ? 1 : 0, { duration });
-  }, [isExpanded, duration]);
+    progress.set(withTiming(isExpanded ? 1 : 0, { duration }));
+  }, [isExpanded, duration, progress]);
 
   const animatedStyle = useAnimatedStyle(() => {
-    const height = progress.value * measuredHeight.value;
+    const opacity = progress.get();
     return {
-      height,
-      opacity: progress.value,
+      height: opacity * measuredHeight.get(),
+      opacity,
       overflow: 'hidden',
     };
   }, [progress, measuredHeight]);

@@ -6,9 +6,8 @@ import { tva } from '@gluestack-ui/utils/nativewind-utils';
 import { styled } from 'nativewind';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
-
-const AnimatedView = Animated.createAnimatedComponent(ScrollView);
+import Animated, { FadeOut } from 'react-native-reanimated';
+import { overlayEntering } from '../modal/overlay-entering';
 
 const menuStyle = tva({
   base: 'rounded-md bg-popover text-popover-foreground border border-border p-1 shadow-hard-5 max-h-[300px] overflow-y-auto',
@@ -103,9 +102,9 @@ const Separator = React.forwardRef<
   );
 });
 
-const StyledAnimatedView = styled(AnimatedView, {
-  className: 'style',
-});
+const StyledAnimatedView = Animated.createAnimatedComponent(
+  styled(ScrollView, { className: 'style' })
+);
 export const UIMenu = createMenu({
   Root: StyledAnimatedView,
   Item: Item,
@@ -124,10 +123,7 @@ const Menu = React.forwardRef<React.ComponentRef<typeof UIMenu>, IMenuProps>(
   function Menu({ className, ...props }, ref) {
     return (
       <UIMenu
-        entering={ZoomIn.duration(150).withInitialValues({
-          transform: [{ scale: 0.9 }],
-          opacity: 0,
-        })}
+        entering={overlayEntering(150)}
         exiting={FadeOut.duration(150)}
         ref={ref}
         className={menuStyle({
@@ -162,13 +158,13 @@ const MenuItemLabel = React.forwardRef<
     <UIMenu.ItemLabel
       ref={ref}
       className={menuItemLabelStyle({
-        isTruncated: isTruncated as boolean,
-        bold: bold as boolean,
-        underline: underline as boolean,
-        strikeThrough: strikeThrough as boolean,
-        sub: sub as boolean,
-        italic: italic as boolean,
-        highlight: highlight as boolean,
+        isTruncated,
+        bold,
+        underline,
+        strikeThrough,
+        sub,
+        italic,
+        highlight,
         class: className,
       })}
       {...props}

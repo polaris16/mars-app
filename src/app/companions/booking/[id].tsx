@@ -191,7 +191,7 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
         <DarkButton size="large" label="确定" disabled={!selectedSlot} onPress={confirm} />
       </View>
 
-      <BottomSheet visible={editingAddress} title="更换地址" closeLabel="取消" closeVariant="glass-icon" avoidKeyboard dismissOnBackdropPress hasUnsavedChanges={addressDirty} onClose={() => { Keyboard.dismiss(); setEditingAddress(false); }}>
+      <BottomSheet visible={editingAddress} title="更换地址" closeVariant="glass-icon" avoidKeyboard dismissOnBackdropPress hasUnsavedChanges={addressDirty} onClose={() => { Keyboard.dismiss(); setEditingAddress(false); }}>
         {editingAddress && <AddressForm initialAddress={address} onDirtyChange={setAddressDirty} onSelect={value => {
           Keyboard.dismiss();
           setAddress(value);

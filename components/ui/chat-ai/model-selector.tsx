@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/modal';
 import { X } from 'lucide-react-native';
 import { Pressable, Text, View, TextInput, ScrollView } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 // Context
 const ModelSelectorContext = React.createContext<{
@@ -88,17 +89,19 @@ export const ModelSelectorTrigger = ({
 }: ModelSelectorTriggerProps) => {
   const { onOpenChange } = useModelSelector();
 
-  const handlePress = () => {
+  const handlePress: NonNullable<ModelSelectorTriggerProps['onPress']> = (
+    event
+  ) => {
     onOpenChange(true);
-    userOnPress?.();
+    userOnPress?.(event);
   };
 
-  if (asChild && isValidElement(children)) {
+  if (asChild && isValidElement<ComponentProps<typeof Pressable>>(children)) {
     return cloneElement(children, {
       ...props,
       onPress: handlePress,
       className: `${children.props.className || ''} ${className || ''}`,
-    } as any);
+    });
   }
 
   return (
@@ -115,6 +118,8 @@ export const ModelSelectorTrigger = ({
 // ─────────────────────────────────────────────────────────────
 // Content — NOW passes size to ModalContent (this fixes the crash)
 // ─────────────────────────────────────────────────────────────
+const AnimatedModalBody = Animated.createAnimatedComponent(ModalBody);
+
 export type ModelSelectorContentProps = ComponentProps<typeof ModalContent> & {
   title?: ReactNode;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'full'; // ← added
@@ -135,7 +140,7 @@ export const ModelSelectorContent = ({
       </ModalCloseButton>
     </ModalHeader>
     <ScrollView className="max-h-[500px]">
-      <ModalBody>{children}</ModalBody>
+      <AnimatedModalBody>{children}</AnimatedModalBody>
     </ScrollView>
   </ModalContent>
 );

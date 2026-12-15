@@ -1,7 +1,6 @@
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen } from '@/components/glass-surface';
 import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
@@ -11,7 +10,7 @@ import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
 import { useInputHeight } from '@/hooks/use-input-height';
 import { formatDate, MIN_BIRTHDAY_YEAR, parseBirthday } from '@/utils/profile-date';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
@@ -30,7 +29,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '@/store/AuthContext';
 import { updateMyProfile, uploadMyAvatar } from '@/services/userService';
-import { homeRouteFor } from '@/utils/home-route';
 
 type Gender = 'male' | 'female';
 
@@ -50,6 +48,8 @@ export default function BasicInfoScreen() {
   const palette = usePalette();
   const inputHeight = useInputHeight();
   const { user, completeBasicInfo } = useAuth();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const editingProfile = from === 'profile' && user?.profileCompleted && user.interestsCompleted;
 
   const [avatar, setAvatar] = useState(user?.avatar ?? '');
   const [avatarMimeType, setAvatarMimeType] = useState<string | null>(null);
@@ -116,12 +116,6 @@ export default function BasicInfoScreen() {
     setShowDatePicker(false);
   }
 
-  /** The profile tab when opened from it; the login page when opened during onboarding. */
-  function goBack() {
-    if (router.canGoBack()) router.back();
-    else router.replace(user?.profileCompleted ? homeRouteFor(user.identity) : '/(auth)/login');
-  }
-
   // 提交资料
   async function handleSave() {
     if (submitting || !formValid || !birthday) return;
@@ -147,10 +141,17 @@ export default function BasicInfoScreen() {
         birthday: formatDate(birthday),
       });
 
-      router.replace(user?.profileCompleted ? homeRouteFor(user.identity) : '/(auth)/interests');
+      if (editingProfile) {
+        router.dismissTo('/(tabs)/profile');
+      } else {
+        // This form stays mounted when the user goes back from interests.
+        setAvatar(savedAvatar);
+        router.push('/(auth)/interests');
+      }
     } catch (error) {
       console.error('保存基础资料失败:', error);
       Alert.alert('保存失败', error instanceof Error ? error.message : '请稍后重试。');
+    } finally {
       setSubmitting(false);
     }
   }
@@ -163,11 +164,6 @@ export default function BasicInfoScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.fill}>
-            {/* 顶部导航 */}
-            <View style={styles.nav}>
-              <GlassBackToolbar onBack={goBack} />
-            </View>
-
             <ScrollView
               style={styles.fill}
               contentContainerStyle={styles.scrollContent}
@@ -322,10 +318,10 @@ export default function BasicInfoScreen() {
             </ScrollView>
 
             {/* 底部按钮 */}
-            <OnboardingActionBar>
+            <OnboardingActionBar transparent>
               <DarkButton
                 size="large"
-                label="保存"
+                label="下一步"
                 onPress={handleSave}
                 loading={submitting}
                 disabled={!formValid}
@@ -343,8 +339,6 @@ export default function BasicInfoScreen() {
 
 const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  // Same bar as the other pushed pages, so the back button sits in the same place everywhere.
-  nav: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
   header: { marginBottom: 28, gap: 6 },
   title: { ...Typography.title1, color: palette.foreground },

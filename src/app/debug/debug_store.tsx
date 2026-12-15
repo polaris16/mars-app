@@ -107,7 +107,7 @@ export default function StorageDebugPage() {
       '删除确认',
       `确定删除 ${title} 吗？`,
       [
-        { text: '取消', style: 'cancel' },
+        { text: '关闭', style: 'cancel' },
         {
           text: '删除',
           style: 'destructive',
@@ -130,7 +130,7 @@ export default function StorageDebugPage() {
       '清空全部数据',
       '确定退出登录并清空所有认证信息吗？',
       [
-        { text: '取消', style: 'cancel' },
+        { text: '关闭', style: 'cancel' },
         {
           text: '确认清空',
           style: 'destructive',

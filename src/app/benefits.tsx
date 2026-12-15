@@ -214,7 +214,6 @@ function BenefitsPage({ accountId, authenticated }: { accountId: string; authent
       <BottomSheet
         visible={showBinding}
         title="添加"
-        closeLabel="取消"
         closeVariant="glass-icon"
         onClose={closeBinding}
         dismissOnBackdropPress

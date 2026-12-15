@@ -8,6 +8,8 @@
     "@expo/vector-icons": "^15.0.2",
     "@gluestack-ui/core": "^5.0.15",
     "@gluestack-ui/utils": "^5.0.6",
+    "@gorhom/bottom-sheet": "^5.2.14",
+    "@legendapp/list": "^3.9.4",
     "@legendapp/motion": "^2.5.3",
     "@react-native-community/datetimepicker": "9.2.1",
     "expo": "~58.0.23",
@@ -32,6 +34,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-video": "~58.0.14",
     "expo-web-browser": "~58.0.7",
+    "lucide-react-native": "^1.92.0",
     "nativewind": "^5.0.0-preview.2",
     "pinyin-pro": "^3.29.5",
     "react": "19.3.0",
@@ -40,6 +43,8 @@
     "react-native": "0.88.1",
     "react-native-css": "^3.0.7",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-keyboard-controller": "1.22.7",
+    "react-native-markdown-display": "^7.0.2",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "^5.11.1",
     "react-native-screens": "~4.30.1",
@@ -52,11 +57,13 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "~19.3.0",
+    "ai": "^7.1.5",
     "babel-plugin-module-resolver": "^5.0.3",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "start": "expo start",

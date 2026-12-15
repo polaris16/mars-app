@@ -1,6 +1,6 @@
 'use client';
 import { createCheckbox } from '@gluestack-ui/core/checkbox/creator';
-import { UIIcon } from '@gluestack-ui/core/icon/creator';
+import { UIIcon } from '../icon';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import { tva, withStyleContext } from '@gluestack-ui/utils/nativewind-utils';
 import { styled } from 'nativewind';
@@ -28,7 +28,7 @@ const StyledUIIcon = styled(UIIcon, {
 
 const IconWrapper = React.forwardRef<
   React.ComponentRef<typeof UIIcon>,
-  React.ComponentPropsWithoutRef<typeof UIIcon>
+  React.ComponentPropsWithoutRef<typeof UIIcon> & ViewProps
 >(function IconWrapper({ ...props }, ref) {
   return <StyledUIIcon {...props} ref={ref} />;
 });
@@ -37,11 +37,7 @@ const SCOPE = 'CHECKBOX';
 
 
 const UICheckbox = createCheckbox({
-  // @ts-expect-error : internal implementation for r-19/react-native-web
-  Root:
-    Platform.OS === 'web'
-      ? withStyleContext(View, SCOPE)
-      : withStyleContext(Pressable, SCOPE),
+  Root: withStyleContext(Platform.OS === 'web' ? View : Pressable, SCOPE),
   Group: View,
   Icon: IconWrapper,
   Label: LabelWrapper,

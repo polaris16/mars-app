@@ -1,4 +1,5 @@
 import React, { createContext, useMemo, useContext } from 'react';
+import { mergeRefs } from '@gluestack-ui/utils/common';
 import {
   Table as ExpoTable,
   THead as ExpoTHead,
@@ -35,14 +36,20 @@ type ITableProps = React.ComponentProps<typeof ExpoTable>;
 type ITableHeaderProps = React.ComponentProps<typeof ExpoTHead>;
 type ITableBodyProps = React.ComponentProps<typeof ExpoTBody>;
 type ITableFooterProps = React.ComponentProps<typeof ExpoTFoot>;
-type ITableHeadProps = React.ComponentProps<typeof View | typeof Text> & {
-  useRNView?: boolean;
-};
+type TableCellProps =
+  | (React.ComponentPropsWithoutRef<typeof View> & { useRNView: true })
+  | (React.ComponentPropsWithoutRef<typeof Text> & { useRNView?: false });
 type ITableRowProps = React.ComponentProps<typeof ExpoTR>;
-type ITableDataProps = React.ComponentProps<typeof View | typeof Text> & {
-  useRNView?: boolean;
-};
 type ITableCaptionProps = React.ComponentProps<typeof ExpoTCaption>;
+
+// Expo HTML elements declare both component and native instance refs.
+// A callback accepts either while preserving object refs and callback cleanup.
+function useTableRef<T>(ref: React.ForwardedRef<T>) {
+  return useMemo(
+    () => (ref && typeof ref !== 'function' ? mergeRefs<T>([ref]) : ref),
+    [ref]
+  );
+}
 
 const Table = React.forwardRef<
   React.ComponentRef<typeof ExpoTable>,
@@ -50,7 +57,7 @@ const Table = React.forwardRef<
 >(({ className, ...props }, ref) => {
   return (
     <ExpoTable
-      ref={ref}
+      ref={useTableRef(ref)}
       className={tableStyle({ class: className })}
       {...props}
     />
@@ -69,7 +76,7 @@ const TableHeader = React.forwardRef<
   return (
     <TableHeaderContext.Provider value={contextValue}>
       <ExpoTHead
-        ref={ref}
+        ref={useTableRef(ref)}
         className={tableHeaderStyle({ class: className })}
         {...props}
       />
@@ -83,7 +90,7 @@ const TableBody = React.forwardRef<
 >(function TableBody({ className, ...props }, ref) {
   return (
     <ExpoTBody
-      ref={ref}
+      ref={useTableRef(ref)}
       className={tableBodyStyle({ class: className })}
       {...props}
     />
@@ -102,7 +109,7 @@ const TableFooter = React.forwardRef<
   return (
     <TableFooterContext.Provider value={contextValue}>
       <ExpoTFoot
-        ref={ref}
+        ref={useTableRef(ref)}
         className={tableFooterStyle({ class: className })}
         {...props}
       />
@@ -112,9 +119,10 @@ const TableFooter = React.forwardRef<
 
 const TableHead = React.forwardRef<
   React.ComponentRef<typeof View | typeof Text>,
-  ITableHeadProps
->(function TableHead({ useRNView = false, className, ...props }, ref) {
-  if (useRNView) {
+  TableCellProps
+>(function TableHead(cell, ref) {
+  if (cell.useRNView) {
+    const { useRNView, className, ...props } = cell;
     return (
       <View
         ref={ref}
@@ -123,6 +131,7 @@ const TableHead = React.forwardRef<
       />
     );
   } else {
+    const { useRNView, className, ...props } = cell;
     return (
       <Text
         ref={ref}
@@ -142,7 +151,7 @@ const TableRow = React.forwardRef<
 
   return (
     <ExpoTR
-      ref={ref}
+      ref={useTableRef(ref)}
       className={tableRowStyleStyle({
         isHeaderRow,
         isFooterRow,
@@ -155,9 +164,10 @@ const TableRow = React.forwardRef<
 
 const TableData = React.forwardRef<
   React.ComponentRef<typeof View | typeof Text>,
-  ITableDataProps
->(function TableData({ useRNView = false, className, ...props }, ref) {
-  if (useRNView) {
+  TableCellProps
+>(function TableData(cell, ref) {
+  if (cell.useRNView) {
+    const { useRNView, className, ...props } = cell;
     return (
       <View
         ref={ref}
@@ -166,6 +176,7 @@ const TableData = React.forwardRef<
       />
     );
   } else {
+    const { useRNView, className, ...props } = cell;
     return (
       <Text
         ref={ref}
@@ -182,7 +193,7 @@ const TableCaption = React.forwardRef<
 >(({ className, ...props }, ref) => {
   return (
     <ExpoTCaption
-      ref={ref}
+      ref={useTableRef(ref)}
       className={tableCaptionStyle({ class: className })}
       {...props}
     />

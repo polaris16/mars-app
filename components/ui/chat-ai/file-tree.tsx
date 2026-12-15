@@ -29,14 +29,17 @@ type CollapsibleProps = {
 const Collapsible = ({ open, children }: CollapsibleProps) => {
   const progress = useSharedValue(open ? 1 : 0);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    maxHeight: progress.value * 9999,
-  }),[progress.value]);
+  const animatedStyle = useAnimatedStyle(
+    () => ({
+      opacity: progress.value,
+      maxHeight: progress.value * 9999,
+    }),
+    [progress]
+  );
 
   React.useEffect(() => {
-    progress.value = withTiming(open ? 1 : 0, { duration: 180 });
-  }, [open]);
+    progress.set(withTiming(open ? 1 : 0, { duration: 180 }));
+  }, [open, progress]);
 
   return <Animated.View style={animatedStyle}>{children}</Animated.View>;
 };

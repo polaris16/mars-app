@@ -36,7 +36,6 @@ export function ContactsSheet({ visible, panel, directory, onClose, onSearch, on
       visible={visible}
       title={titles[panel.kind]}
       onClose={onClose}
-      closeLabel={panel.kind === 'add' ? '取消' : '关闭'}
       closeVariant="glass-icon"
       dismissOnBackdropPress
       hasUnsavedChanges={panel.kind === 'add' && formDirty}

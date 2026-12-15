@@ -2,7 +2,7 @@ import { ActionMenu, type ActionMenuItem } from '@/components/action-menu';
 import { ContentSurface } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassPressable, GlassToolbar } from '@/components/glass-surface';
+import { GlassCloseButton, GlassPressable, GlassToolbar } from '@/components/glass-surface';
 import { RecordingEmptyState } from '@/components/recording-empty-state';
 import { useGlassAccessibility } from '@/components/ui/liquid-glass';
 import { createStyles, usePalette } from '@/hooks/use-theme';
@@ -31,11 +31,10 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View
 } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { Easing, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -301,7 +300,7 @@ function RecordingCard({
 // 录音面板
 // =====================================================
 
-/** Slides up over the page; the caller renders the fading scrim that blocks touches behind it. */
+/** Slides up over the page while the caller disables touches on the underlying content. */
 function RecordingPanel({
   isRecording,
   isPreparing,
@@ -337,16 +336,8 @@ function RecordingPanel({
       style={styles.panelDock}
     >
       <ContentSurface style={[styles.panel, { paddingBottom: insets.bottom + 20 }]}>
-        {/* 取消在面板左上角：不保存也能离开面板 */}
         <View style={styles.panelHeader}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={onCancel}
-            style={({ pressed }) => [styles.panelCancel, busy ? styles.disabledFade : pressed && styles.pressedFade]}
-          >
-            <Text dynamicTypeRamp="body" style={styles.panelCancelLabel}>取消</Text>
-          </Pressable>
+          <GlassCloseButton disabled={busy} onPress={onCancel} />
         </View>
 
         <Text
@@ -903,7 +894,7 @@ export default function RecordingPage() {
       title: `删除“${title}”？`,
       message: '删除后无法恢复。',
       discardLabel: '删除',
-      keepLabel: '取消',
+      keepLabel: '关闭',
       onDiscard: () => void removeRecording(item),
     });
   };
@@ -933,6 +924,7 @@ export default function RecordingPage() {
       <SafeAreaView
         style={styles.screen}
         edges={['top', 'bottom']}
+        pointerEvents={sheetVisible ? 'none' : 'auto'}
         importantForAccessibility={sheetVisible ? 'no-hide-descendants' : 'auto'}
       >
         <View style={styles.screen}>
@@ -1052,17 +1044,6 @@ export default function RecordingPage() {
         </View>
       </SafeAreaView>
 
-      {/* ================================= */}
-      {/* 录音面板：模态，遮罩原地淡入并挡住背后的点击，只有面板滑动 */}
-      {/* ================================= */}
-
-      {sheetVisible && (
-        <Animated.View
-          entering={FadeIn.duration(250)}
-          exiting={FadeOut.duration(200)}
-          style={[StyleSheet.absoluteFill, styles.scrim]}
-        />
-      )}
       {sheetVisible && (
         <RecordingPanel
           isRecording={isRecording}
@@ -1118,8 +1099,6 @@ const useStyles = createStyles(palette => ({
   pressedFade: { opacity: DIMMED_OPACITY },
   disabledFade: { opacity: DISABLED_OPACITY },
 
-  // 比可关闭弹层的遮罩浅，录音时仍能看清背后的列表。
-  scrim: { backgroundColor: 'rgba(17,17,17,0.2)' },
   panelDock: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
   panel: {
     width: '100%',
@@ -1132,9 +1111,6 @@ const useStyles = createStyles(palette => ({
     borderTopRightRadius: 32,
   },
   panelHeader: { flexDirection: 'row' },
-  // Same pill as the text close button of the shared bottom sheet.
-  panelCancel: { minWidth: 44, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 22, backgroundColor: palette.screen, alignItems: 'center', justifyContent: 'center' },
-  panelCancelLabel: { ...Typography.body, color: palette.foreground },
   elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: palette.foreground, textAlign: 'center' },
   sheetWaveform: {
     height: 64,

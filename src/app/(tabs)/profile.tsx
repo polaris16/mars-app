@@ -14,7 +14,6 @@ export default function ProfileScreen() {
   const palette = usePalette();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
-  // Both are optional at sign-up, so this is where people come back to fill them in.
   const profileSummary = user?.profileCompleted ? '姓名、性别和出生日期' : '还没有填写';
   const interestsSummary = user?.interests?.length ? user.interests.join('、') : user?.interestsCompleted ? '已选择' : '还没有选择';
   return <GlassScreen>
@@ -40,12 +39,12 @@ export default function ProfileScreen() {
           <Text dynamicTypeRamp="title2" style={styles.name}>{user?.nickname || '个人中心'}</Text>
         </ContentSurface>
         <Text dynamicTypeRamp="footnote" style={styles.sectionTitle}>我的资料</Text>
-        <ContentPressable accessibilityLabel={`个人资料，${profileSummary}`} onPress={() => router.push('/(auth)/basic-info')} surfaceStyle={styles.row}>
+        <ContentPressable accessibilityLabel={`个人资料，${profileSummary}`} onPress={() => router.push({ pathname: '/(auth)/basic-info', params: { from: 'profile' } })} surfaceStyle={styles.row}>
           <View style={styles.icon}><Ionicons name="person-outline" size={22} color={palette.accent} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>个人资料</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>{profileSummary}</Text></View>
           <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
         </ContentPressable>
-        <ContentPressable accessibilityLabel={`兴趣，${interestsSummary}`} onPress={() => router.push('/(auth)/interests')} style={styles.nextRow} surfaceStyle={styles.row}>
+        <ContentPressable accessibilityLabel={`兴趣，${interestsSummary}`} onPress={() => router.push({ pathname: '/(auth)/interests', params: { from: 'profile' } })} style={styles.nextRow} surfaceStyle={styles.row}>
           <View style={styles.icon}><Ionicons name="heart-outline" size={22} color={palette.accent} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>兴趣</Text><Text dynamicTypeRamp="subheadline" numberOfLines={2} style={styles.description}>{interestsSummary}</Text></View>
           <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />

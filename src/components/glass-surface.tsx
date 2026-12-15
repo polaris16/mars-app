@@ -1,6 +1,7 @@
 import { GlassView } from '@/components/ui/liquid-glass';
 import { createStyles, useTheme } from '@/hooks/use-theme';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View, type PressableProps, type ViewProps } from 'react-native';
 import type { ComponentProps, PropsWithChildren } from 'react';
 
@@ -43,6 +44,26 @@ export function GlassPressable({ children, disabled, tone, surfaceStyle, style, 
   </Pressable>;
 }
 
+export function GlassCloseButton({ onPress, disabled, accessibilityLabel = '关闭' }: {
+  onPress: () => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const styles = useStyles();
+  const { palette } = useTheme();
+  return (
+    <GlassPressable
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      disabled={disabled}
+      style={disabled && styles.disabled}
+      surfaceStyle={styles.closeButton}
+    >
+      <Ionicons name="close" size={22} color={palette.foreground} accessible={false} />
+    </GlassPressable>
+  );
+}
+
 export function GlassToolbar({ children, accessibilityLabel, style }: PropsWithChildren<{
   accessibilityLabel: string;
   style?: ViewProps['style'];
@@ -73,6 +94,8 @@ const useStyles = createStyles(palette => ({
   },
   dark: { borderColor: 'rgba(255,255,255,0.18)', borderTopColor: 'rgba(255,255,255,0.3)' },
   pressed: { opacity: DIMMED_OPACITY },
+  disabled: { opacity: DISABLED_OPACITY },
+  closeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   toolbar: {
     flexDirection: 'row',
     flexShrink: 0,

@@ -8,14 +8,17 @@ import {
   Text,
   ScrollView,
   VirtualizedList,
+  type VirtualizedListProps,
   FlatList,
   SectionList,
   ViewStyle,
 } from 'react-native';
 import { UIIcon } from '@gluestack-ui/core/icon/creator';
-import { tva } from '@gluestack-ui/utils/nativewind-utils';
-import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
-import { withStyleContext } from '@gluestack-ui/utils/nativewind-utils';
+import {
+  tva,
+  type VariantProps,
+  withStyleContext,
+} from '@gluestack-ui/utils/nativewind-utils';
 import { styled } from 'nativewind';
 import {
   Motion,
@@ -45,7 +48,12 @@ const StyledScrollView = styled(ScrollView, {
   contentContainerClassName: 'contentContainerStyle',
   indicatorClassName: 'indicatorStyle',
 });
-const StyledVirtualizedList = styled(VirtualizedList, {
+
+function VirtualizedListWrapper(props: VirtualizedListProps) {
+  return <VirtualizedList {...props} />;
+}
+
+const StyledVirtualizedList = styled(VirtualizedListWrapper, {
   className: 'style',
   ListFooterComponentClassName: 'ListFooterComponentStyle',
   ListHeaderComponentClassName: 'ListHeaderComponentStyle',
