@@ -1,6 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { get } from '@/utils';
+
 export type BenefitEnterprise = {
   enterprise_id: number;
   code: string;
@@ -62,6 +64,21 @@ export type BenefitPlansResponse = {
   page_size: number;
   total: number;
 };
+
+export function enterpriseBenefits({ enterprise, packages }: BenefitPlan) {
+  const items = packages.flatMap(plan => plan.cards.map(benefit => ({
+    id: `${plan.package_id}-${benefit.service_version_id}-${benefit.sort_order}`,
+    planName: plan.plan_name,
+    benefit,
+  })));
+  return { enterprise, items };
+}
+
+export function fetchBenefitPlans(page: number) {
+  return get<BenefitPlansResponse>(
+    `/api/users/me/benefit-plans?paginate=true&sort=default&group_by=enterprise&page=${page}&page_size=20`
+  );
+}
 
 export const demoServiceCode = 'MEIKE-DEMO';
 export const demoCodePlan: BenefitPackage = {
