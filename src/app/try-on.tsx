@@ -58,6 +58,7 @@ export default function TryOnScreen() {
   const [previewStatus, setPreviewStatus] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [garmentSheetVisible, setGarmentSheetVisible] = useState(false);
+  const [cartProductIds, setCartProductIds] = useState<number[]>([]);
   const gap = 12;
   const useSingleColumn = fontScale >= 1.5 || width < 340;
   // 服装列表在弹窗内：弹窗最宽 540，左右各留 SHEET_PADDING 内边距。
@@ -212,7 +213,13 @@ export default function TryOnScreen() {
   };
 
   const selectedProduct = products.find(item => item.product_id === selectedProductId);
+  const selectedInCart = selectedProductId !== null && cartProductIds.includes(selectedProductId);
   const canDressUp = uploadedPhotoId !== null && !isUploadingPhoto && !isCreatingPreview;
+
+  const addToCart = () => {
+    if (selectedProductId === null || cartProductIds.includes(selectedProductId)) return;
+    setCartProductIds(current => [...current, selectedProductId]);
+  };
   const showingExample = !originalPhoto;
   const photoBusy = isPickingPhoto || isUploadingPhoto || isCreatingPreview;
   const photoActionLabel = isPickingPhoto ? '正在打开…' : isUploadingPhoto ? '上传中…' : '更换照片';
@@ -257,6 +264,7 @@ export default function TryOnScreen() {
                 <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
                 <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
                 <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
+                <RoundControl label="商品列表" icon="list-outline" onPress={() => setGarmentSheetVisible(true)} />
               </View>
             )}
           </View>
@@ -292,6 +300,13 @@ export default function TryOnScreen() {
                 accessibilityLabel={isCreatingPreview ? '正在生成试穿效果' : '打扮，选择服装'}
                 disabled={!canDressUp}
                 onPress={() => setGarmentSheetVisible(true)}
+              />
+              <BarAction
+                icon={selectedInCart ? 'cart' : 'cart-outline'}
+                label={selectedInCart ? '已加购' : '加购'}
+                accessibilityLabel={selectedInCart ? '已加入购物车' : '添加购物车'}
+                disabled={!selectedProduct || photoBusy}
+                onPress={addToCart}
               />
             </GlassToolbar>
           )}
