@@ -9,6 +9,7 @@ import { BirthdayPicker } from '@/components/birthday-picker';
 import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
 import { useInputHeight } from '@/hooks/use-input-height';
 import { formatDate, MIN_BIRTHDAY_YEAR, parseBirthday } from '@/utils/profile-date';
+import { redirectToError } from '@/utils/redirect-to-error';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -104,9 +105,8 @@ export default function BasicInfoScreen() {
       setAvatar(asset.uri);
       setAvatarMimeType(asset.mimeType ?? null);
       setAvatarFilename(asset.fileName ?? null);
-    } catch (error) {
-      console.error('选择头像失败:', error);
-      Alert.alert('操作失败', '暂时无法选择头像，请重试。');
+    } catch {
+      redirectToError();
     }
   }
 
@@ -148,9 +148,8 @@ export default function BasicInfoScreen() {
         setAvatar(savedAvatar);
         router.push('/(auth)/interests');
       }
-    } catch (error) {
-      console.error('保存基础资料失败:', error);
-      Alert.alert('保存失败', error instanceof Error ? error.message : '请稍后重试。');
+    } catch {
+      redirectToError();
     } finally {
       setSubmitting(false);
     }

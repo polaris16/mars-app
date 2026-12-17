@@ -23,6 +23,7 @@ import {
 
 import type { RecordingItem, RecordingSessionDetail } from '@/types/recording';
 import { confirmDiscard } from '@/utils/confirm-discard';
+import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -423,10 +424,8 @@ export default function RecordingPage() {
   const [recordingPhase, setRecordingPhase] = useState<'idle' | 'starting' | 'preparing' | 'active' | 'stopping' | 'discarding'>('idle');
   const [recordings, setRecordings] = useState<RecordingItem[]>([]);
   const [sessionLoadState, setSessionLoadState] = useState<SessionLoadState | null>(null);
-  const [sessionRetry, setSessionRetry] = useState(0);
   const currentSessionLoadState = sessionLoadState?.sessionId === recordingId ? sessionLoadState : null;
   const sessionLoading = Boolean(recordingId && !isNewSession && (!currentSessionLoadState || currentSessionLoadState.status === 'loading'));
-  const sessionLoadError = currentSessionLoadState?.status === 'error' ? currentSessionLoadState.message : null;
   const [waveHeights, setWaveHeights] = useState(REST_WAVE);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
@@ -530,25 +529,13 @@ export default function RecordingPage() {
         ));
         setSessionLoadState({ sessionId: recordingId, status: 'loaded' });
       })
-      .catch(error => {
-        if (!active) return;
-        console.error('获取录音会话详情失败：', error);
-        setSessionLoadState({
-          sessionId: recordingId,
-          status: 'error',
-          message: error instanceof Error ? error.message : '无法加载录音详情，请稍后重试。',
-        });
-        void loadPendingRecordings(recordingSessionId).then(entries => {
-          if (active) setRecordings(current => mergeServerAndPendingRecordings([], [
-            ...current.filter(item => item.uploadStatus),
-            ...entries.map(mapPendingEntry),
-          ]));
-        }).catch(storageError => console.error('读取本地待上传录音失败：', storageError));
+      .catch(() => {
+        if (active) redirectToError();
       });
     return () => {
       active = false;
     };
-  }, [recordingId, recordingSessionId, isNewSession, sessionRetry]);
+  }, [recordingId, recordingSessionId, isNewSession]);
 
   // 开始录音
   const startRecording = async () => {
@@ -577,10 +564,9 @@ export default function RecordingPage() {
       recorder.record();
 
       setRecordingPhase('active');
-    } catch (error) {
+    } catch {
       setRecordingPhase('idle');
-      console.error('开始录音失败：', error);
-      Alert.alert('录音失败', '无法启动麦克风，请检查设备权限。');
+      redirectToError();
     }
   };
 
@@ -623,8 +609,8 @@ export default function RecordingPage() {
                 if (replaced) {
                   await removePendingRecording(item.local_id, item.uri);
                 }
-              } catch (refreshError) {
-                console.error('录音上传成功后刷新会话详情失败：', refreshError);
+              } catch {
+                redirectToError();
               }
             }
             break;
@@ -638,9 +624,9 @@ export default function RecordingPage() {
             return [...remainingPendingItems, serverItem, ...remainingServerItems];
           });
           break;
-        } catch (error) {
-          console.warn('录音后台任务暂时无法继续，将自动重试。', error);
-          await new Promise<void>(resolve => setTimeout(resolve, 60_000));
+        } catch {
+          redirectToError();
+          break;
         }
       }
     } finally {
@@ -658,7 +644,7 @@ export default function RecordingPage() {
           void uploadRecording(mapPendingEntry(entry));
         }
       })
-      .catch(error => console.error('读取待上传录音队列失败：', error));
+      .catch(() => redirectToError());
     return () => {
       active = false;
     };
@@ -714,8 +700,8 @@ export default function RecordingPage() {
             sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
             uri,
           }, uri);
-        } catch (storageError) {
-          console.error('保存待上传录音队列失败：', storageError);
+        } catch {
+          redirectToError();
         }
         setRecordings(previous => [
           newRecording,
@@ -730,11 +716,10 @@ export default function RecordingPage() {
         setWaveHeights(REST_WAVE);
         stopInProgressRef.current = false;
       }
-    } catch (error) {
+    } catch {
       setRecordingPhase(recorder.uri ? 'idle' : 'active');
       stopInProgressRef.current = false;
-      console.error('保存录音失败：', error);
-      Alert.alert('保存失败', error instanceof Error ? error.message : '音频文件未能成功保存。');
+      redirectToError();
     }
   }, [recordingPhase, recorder, recorderState.durationMillis, recordingSessionId, topic, topicId, uploadRecording]);
 
@@ -760,11 +745,9 @@ export default function RecordingPage() {
       }
       setRecordingPhase('idle');
       setWaveHeights(REST_WAVE);
-    } catch (error) {
-      // 录音器可能还在录，留在面板里让用户再试。
+    } catch {
       setRecordingPhase('active');
-      console.error('放弃录音失败：', error);
-      Alert.alert('无法放弃录音', '请再试一次，或点“停止并保存”后在列表中删除。');
+      redirectToError();
     } finally {
       stopInProgressRef.current = false;
     }
@@ -809,9 +792,8 @@ export default function RecordingPage() {
 
       player.play();
       setPlayingId(item.local_id);
-    } catch (error) {
-      console.error('播放录音失败：', error);
-      Alert.alert('播放失败', '无法播放该录音文件。');
+    } catch {
+      redirectToError();
     }
   };
 
@@ -829,9 +811,8 @@ export default function RecordingPage() {
         mimeType: 'audio/m4a',
         dialogTitle: '分享',
       });
-    } catch (error) {
-      console.error('分享录音失败：', error);
-      Alert.alert('分享失败', '无法分享该录音文件。');
+    } catch {
+      redirectToError();
     }
   };
 
@@ -876,9 +857,8 @@ export default function RecordingPage() {
         setPlayingId(null);
       }
       setRecordings(previous => previous.filter(record => record.local_id !== item.local_id));
-    } catch (error) {
-      console.error('删除录音片段失败：', error);
-      Alert.alert('删除失败', error instanceof Error ? error.message : '无法删除该录音片段，请稍后重试。');
+    } catch {
+      redirectToError();
     } finally {
       setDeletingIds(previous => {
         const next = new Set(previous);
@@ -972,20 +952,6 @@ export default function RecordingPage() {
                   <View style={styles.listStatus}>
                     <Text dynamicTypeRamp="body" style={styles.loadingText}>正在加载录音记录…</Text>
                   </View>
-                ) : sessionLoadError ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      if (!recordingId) return;
-                      setSessionLoadState({ sessionId: recordingId, status: 'loading' });
-                      setSessionRetry(value => value + 1);
-                    }}
-                    style={({ pressed }) => [styles.listStatus, pressed && styles.pressedFade]}
-                  >
-                    <Text dynamicTypeRamp="body" style={styles.errorText}>
-                      {sessionLoadError} 点击重试
-                    </Text>
-                  </Pressable>
                 ) : (
                   <RecordingEmptyState icon="mic-outline" description="点按下方麦克风开始录音" />
                 )
@@ -1143,7 +1109,6 @@ const useStyles = createStyles(palette => ({
   listContent: { flexGrow: 1 },
   listStatus: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
   loadingText: { ...Typography.body, color: palette.mutedForeground },
-  errorText: { ...Typography.body, textAlign: 'center', color: palette.destructive },
   cardList: { gap: 12 },
   controls: {
     position: 'absolute',
@@ -1160,6 +1125,4 @@ const useStyles = createStyles(palette => ({
   recordButton: { height: 80, width: 80, alignItems: 'center', justifyContent: 'center', borderRadius: 40 },
 }));
 
-type SessionLoadState =
-  | { sessionId: string; status: 'loading' | 'loaded' }
-  | { sessionId: string; status: 'error'; message: string };
+type SessionLoadState = { sessionId: string; status: 'loading' | 'loaded' };

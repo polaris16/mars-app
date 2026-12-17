@@ -13,9 +13,9 @@ export default function EnterpriseBenefitsScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { code } = useLocalSearchParams<{ code: string }>();
-  const { groups, loading, error, authenticated } = useBenefits();
+  const { groups, loading, authenticated } = useBenefits();
   const group = groups.find(item => item.enterprise.code === code);
-  const emptyMessage = group ? '暂无会员权益' : error || (authenticated ? '未找到该企业的权益' : '登录后查看您的会员权益');
+  const emptyMessage = group ? '暂无会员权益' : (authenticated ? '未找到该企业的权益' : '登录后查看您的会员权益');
 
   return (
     <GlassScreen>

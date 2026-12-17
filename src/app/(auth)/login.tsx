@@ -5,8 +5,8 @@ import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { useInputHeight } from '@/hooks/use-input-height';
 import { loginWithPhoneCode, sendPhoneCode } from '@/services/authService';
-import { ApiError } from '@/utils';
 import { useAuth } from '@/store/AuthContext';
+import { redirectToError } from '@/utils/redirect-to-error';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
@@ -118,13 +118,9 @@ export default function LoginScreen() {
       setCode('');
       showFeedback({ message: response.message, field: 'code' });
       setCodeFocusRequests(count => count + 1);
-    } catch (error) {
+    } catch {
       if (!stillCurrent()) return;
-      showFeedback({
-        message: error instanceof ApiError ? error.message : '验证码发送失败，请稍后重试',
-        field: 'code',
-        error: true,
-      });
+      redirectToError();
     } finally {
       setSendingCode(false);
     }
@@ -190,17 +186,8 @@ export default function LoginScreen() {
         setCode('');
         router.push('/(auth)/basic-info');
       }
-    } catch (error) {
-      console.error('登录失败:', error);
-
-      // 400 and 401 mean the server refused the code, so the error goes to that field and focus returns to it.
-      const codeRefused = error instanceof ApiError && (error.status === 400 || error.status === 401);
-      showFeedback({
-        message: error instanceof ApiError ? error.message : '登录失败，请稍后重试',
-        field: codeRefused ? 'code' : undefined,
-        error: true,
-      });
-      if (codeRefused) setCodeFocusRequests(count => count + 1);
+    } catch {
+      redirectToError();
     } finally {
       setSubmitting(false);
     }
@@ -221,7 +208,7 @@ export default function LoginScreen() {
     try {
       await openBrowserAsync(url);
     } catch {
-      showFeedback({ field: 'policy', error: true, message: `无法打开《${title}》，请稍后重试` });
+      redirectToError();
     }
   }
 

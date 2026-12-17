@@ -1,6 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { redirectToError } from '@/utils/redirect-to-error';
+
 export interface PendingRecordingEntry {
   id: string;
   sessionId: number | null;
@@ -76,6 +78,7 @@ async function readNativeEntries(): Promise<PendingRecordingEntry[]> {
     const entries: unknown = JSON.parse(await file.text());
     return Array.isArray(entries) ? entries as PendingRecordingEntry[] : [];
   } catch {
+    redirectToError();
     return [];
   }
 }

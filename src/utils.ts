@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 const API_BASE_URL = Constants.expoConfig?.extra?.apiBaseUrl as string;
 const AUTH_TOKEN_KEY = 'access_token';
@@ -45,7 +46,7 @@ async function request<T>(path: string, method: string, body?: unknown, options:
     });
     responseText = await response.text();
   } catch {
-    // fetch rejects with a platform message such as "Network request failed".
+    redirectToError();
     throw new ApiError('网络连接失败，请检查网络后重试');
   }
 
@@ -63,6 +64,7 @@ async function request<T>(path: string, method: string, body?: unknown, options:
       : typeof errorData?.message === 'string'
         ? errorData.message
         : `请求失败 (${response.status})`;
+    redirectToError();
     throw new ApiError(message, response.status);
   }
 

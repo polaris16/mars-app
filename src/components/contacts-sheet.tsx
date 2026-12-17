@@ -8,6 +8,7 @@ import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getContactLabel, normalizeContactPhone, type ContactDirectory, type ContactRequestItem } from '@/services/contacts';
 import type { ContactSearchResult } from '@/services/contacts-api';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 export type ContactsPanel =
   | { kind: 'add' | 'requests' }
@@ -89,7 +90,6 @@ function ContactForm({ onSearch, onSendRequest, onDirtyChange, busy, saveError }
   const [results, setResults] = useState<ContactSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [sendingId, setSendingId] = useState<number | null>(null);
-  const [localError, setLocalError] = useState('');
   const normalizedPhone = normalizeContactPhone(phone);
   // Once the request has gone out, what is left in the fields is no longer waiting to be sent.
   const dirty = Boolean(phone.trim() || message.trim()) && !saveError.includes('已发送');
@@ -105,10 +105,8 @@ function ContactForm({ onSearch, onSendRequest, onDirtyChange, busy, saveError }
     setResults(null);
     try {
       setResults(await onSearch(normalizedPhone));
-      setLocalError('');
-    } catch (cause) {
-      setResults([]);
-      setLocalError(cause instanceof Error ? cause.message : '搜索用户失败。');
+    } catch {
+      redirectToError();
     } finally {
       setSearching(false);
     }
@@ -120,10 +118,10 @@ function ContactForm({ onSearch, onSendRequest, onDirtyChange, busy, saveError }
       submitDisabled={!normalizedPhone || searching || busy}
       onSubmit={() => { void search(); }}
     >
-      {saveError || localError ? <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={saveError.includes('已发送') ? styles.success : styles.error}>{saveError || localError}</Text> : null}
+      {saveError ? <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.success}>{saveError}</Text> : null}
       <TextInput
         value={phone}
-        onChangeText={value => { setPhone(value); setResults(null); setLocalError(''); }}
+        onChangeText={value => { setPhone(value); setResults(null); }}
         onBlur={() => setHasBlurred(true)}
         accessibilityLabel="手机号"
         placeholder="手机号"

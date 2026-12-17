@@ -11,6 +11,7 @@ import {
   requestAttachmentUploadAuthorizations,
 } from '@/services/recordingService';
 import type { AttachmentUploadAuthorizationItem, RecordingAttachment } from '@/types/recording';
+import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
@@ -149,7 +150,7 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
     let active = true;
     getRecordingAttachments(sessionId)
       .then(items => { if (active) { setAttachments(items); setLoadingAttachments(false); } })
-      .catch(error => { if (active) Alert.alert('加载附件失败', error instanceof Error ? error.message : '请稍后重试。'); })
+      .catch(() => { if (active) redirectToError(); })
       .finally(() => { if (active) setLoadingAttachments(false); });
     return () => { active = false; };
   }, [sessionId]);
@@ -220,42 +221,25 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
             if (sts?.type !== 'sts' || !bucket || !object_key) {
               throw new Error(`服务器未返回 ${localFile.filename} 的有效 OSS 上传凭据。`);
             }
-            try {
-              await uploadFileToOss(localFile.file, { bucket, object_key, authorization: sts }, localFile.contentType, localFile.filename);
-            } catch (error) {
-              throw new Error(`${localFile.filename} 上传 OSS 失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
-            }
+            await uploadFileToOss(localFile.file, { bucket, object_key, authorization: sts }, localFile.contentType, localFile.filename);
           } else if (authorization.status !== 'reused') {
             throw new Error(`服务器返回了无法处理的授权状态：${authorization.status}`);
           }
           completedItems.push({ client_file_id: localFile.item.localId, asset_id: authorization.asset_id });
         }
-        try {
-          await completeAndAttachRecordingAssets(sessionId, completedItems);
-        } catch (error) {
-          throw new Error(`文件已上传到 OSS，但绑定录音会话失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
-        }
+        await completeAndAttachRecordingAssets(sessionId, completedItems);
       }
 
       for (const attachmentId of removedAttachmentIds) {
-        try {
-          await deleteRecordingAttachment(sessionId, attachmentId);
-        } catch (error) {
-          throw new Error(`删除附件 ${attachmentId} 失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
-        }
+        await deleteRecordingAttachment(sessionId, attachmentId);
       }
-      let latest: RecordingAttachment[];
-      try {
-        latest = await getRecordingAttachments(sessionId);
-      } catch (error) {
-        throw new Error(`附件已保存，但刷新附件列表失败：${error instanceof Error ? error.message : '请稍后重试。'}`);
-      }
+      const latest = await getRecordingAttachments(sessionId);
       setAttachments(latest);
       setRemovedAttachmentIds([]);
       setMedia([]);
       Alert.alert('保存成功', '附件已同步到录音会话。');
-    } catch (error) {
-      Alert.alert('保存失败', error instanceof Error ? error.message : '请稍后重试。');
+    } catch {
+      redirectToError();
     } finally {
       setSaving(false);
     }

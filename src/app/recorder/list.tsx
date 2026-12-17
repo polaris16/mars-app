@@ -6,6 +6,7 @@ import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { getRecordingSessions } from '@/services/recordingService';
 import type { RecordingSession } from '@/types/recording';
+import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -42,7 +43,6 @@ export default function RecordingListPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState('');
   const pageRef = useRef(0);
   const totalRef = useRef(0);
   const loadingRef = useRef(false);
@@ -53,7 +53,6 @@ export default function RecordingListPage() {
     loadingRef.current = true;
     const requestId = ++requestIdRef.current;
     setLoading(true);
-    setError('');
     pageRef.current = 0;
     try {
       const response = await getRecordingSessions(1, PAGE_SIZE);
@@ -62,10 +61,8 @@ export default function RecordingListPage() {
       setTotal(response.total);
       totalRef.current = response.total;
       pageRef.current = response.page;
-    } catch (loadError) {
-      if (requestId === requestIdRef.current) {
-        setError(loadError instanceof Error ? loadError.message : '加载记录失败，请稍后重试。');
-      }
+    } catch {
+      if (requestId === requestIdRef.current) redirectToError();
     } finally {
       if (requestId === requestIdRef.current) {
         loadingRef.current = false;
@@ -79,7 +76,6 @@ export default function RecordingListPage() {
     loadingRef.current = true;
     const requestId = requestIdRef.current;
     setLoadingMore(true);
-    setError('');
     try {
       const response = await getRecordingSessions(pageRef.current + 1, PAGE_SIZE);
       if (requestId !== requestIdRef.current) return;
@@ -90,10 +86,8 @@ export default function RecordingListPage() {
       setTotal(response.total);
       totalRef.current = response.total;
       pageRef.current = response.page;
-    } catch (loadError) {
-      if (requestId === requestIdRef.current) {
-        setError(loadError instanceof Error ? loadError.message : '加载更多失败，请稍后重试。');
-      }
+    } catch {
+      if (requestId === requestIdRef.current) redirectToError();
     } finally {
       if (requestId === requestIdRef.current) {
         loadingRef.current = false;
@@ -114,10 +108,6 @@ export default function RecordingListPage() {
 
       {loading && recordings.length === 0 ? (
         <View style={styles.centered}><ActivityIndicator size="large" color={palette.mutedForeground} /></View>
-      ) : error && recordings.length === 0 ? (
-        <Pressable accessibilityRole="button" onPress={() => void loadFirstPage()} style={({ pressed }) => [styles.errorState, pressed && styles.pressed]}>
-          <Text dynamicTypeRamp="body" style={styles.errorLabel}>{error} 点击重试</Text>
-        </Pressable>
       ) : recordings.length === 0 ? (
         <ScrollView style={styles.fill} contentContainerStyle={styles.emptyContent} showsVerticalScrollIndicator={false}>
           <RecordingEmptyState icon="document-text-outline" />
@@ -160,7 +150,6 @@ export default function RecordingListPage() {
           </Pressable>
         ))}
         {loadingMore ? <ActivityIndicator style={styles.loadingMore} color={palette.mutedForeground} /> : null}
-        {error ? <Pressable accessibilityRole="button" onPress={() => void loadMore()} style={({ pressed }) => pressed && styles.pressed}><Text dynamicTypeRamp="caption1" style={styles.footerError}>{error} 点击重试</Text></Pressable> : null}
         {recordings.length >= total ? <Text dynamicTypeRamp="caption1" style={styles.footerEnd}>没有更多数据了</Text> : null}
       </ScrollView>}
     </SafeAreaView>
@@ -172,8 +161,6 @@ const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  errorState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  errorLabel: { ...Typography.body, textAlign: 'center', color: palette.destructive },
   emptyContent: { flexGrow: 1 },
   listContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 },
   listHeader: { marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
@@ -190,6 +177,5 @@ const useStyles = createStyles(palette => ({
   recordingMeta: { ...Typography.footnote, marginTop: 6, color: palette.mutedForeground },
   chevron: { width: 20, height: 20, textAlign: 'center', textAlignVertical: 'center' },
   loadingMore: { paddingVertical: 16 },
-  footerError: { ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: palette.destructive },
   footerEnd: { ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: palette.mutedForeground },
 }));

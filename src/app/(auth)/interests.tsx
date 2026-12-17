@@ -9,7 +9,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   Text,
   View,
@@ -20,6 +19,7 @@ import { useAuth } from '@/store/AuthContext';
 import { getInterests, updateMyInterests } from '@/services/userService';
 import type { InterestOption } from '@/types/user';
 import { homeRouteFor } from '@/utils/home-route';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 const MIN_SELECTION = 3;
 const MAX_SELECTION = 5;
@@ -33,9 +33,7 @@ export default function InterestsScreen() {
   const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
   const [selectedInterestIds, setSelectedInterestIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -49,16 +47,15 @@ export default function InterestsScreen() {
           .filter(option => existingNames.includes(option.name))
           .map(option => option.interest_id));
       })
-      .catch(error => {
-        if (!active) return;
-        setLoadError(error instanceof Error ? error.message : '兴趣列表加载失败，请重试。');
+      .catch(() => {
+        if (active) redirectToError();
       })
       .finally(() => {
         if (active) setLoading(false);
       });
 
     return () => { active = false; };
-  }, [reloadKey, user?.interests]);
+  }, [user?.interests]);
 
   const selectedCount = selectedInterestIds.length;
   const minSelection = Math.min(MIN_SELECTION, interestOptions.length || MIN_SELECTION);
@@ -69,8 +66,7 @@ export default function InterestsScreen() {
     selectedCount <= maxSelection &&
     interestOptions.length > 0 &&
     !submitting &&
-    !loading &&
-    !loadError;
+    !loading;
 
   // 切换兴趣标签
   function toggleInterest(id: number) {
@@ -111,9 +107,8 @@ export default function InterestsScreen() {
       } else {
         router.replace(homeRouteFor(user.identity));
       }
-    } catch (error) {
-      console.error('保存兴趣标签失败:', error);
-      Alert.alert('保存失败', error instanceof Error ? error.message : '请稍后重试。');
+    } catch {
+      redirectToError();
     } finally {
       setSubmitting(false);
     }
@@ -170,11 +165,6 @@ export default function InterestsScreen() {
                 <View style={styles.loadingState}>
                   <ActivityIndicator size="small" color={palette.primary} />
                   <Text dynamicTypeRamp="subheadline" style={styles.loadingLabel}>正在加载兴趣领域...</Text>
-                </View>
-              ) : loadError ? (
-                <View style={styles.errorState}>
-                  <Text dynamicTypeRamp="subheadline" style={styles.errorMessage}>{loadError}</Text>
-                  <DarkButton label="重试" onPress={() => { setLoadError(null); setLoading(true); setReloadKey(key => key + 1); }} style={styles.retryButton} />
                 </View>
               ) : interestOptions.length === 0 ? (
                 <Text dynamicTypeRamp="subheadline" style={styles.emptyLabel}>暂无可选兴趣领域</Text>
@@ -243,9 +233,6 @@ const useStyles = createStyles(palette => ({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   loadingState: { width: '100%', alignItems: 'center', paddingVertical: 40 },
   loadingLabel: { ...Typography.subhead, marginTop: 12, color: palette.mutedForeground },
-  errorState: { width: '100%', alignItems: 'center', paddingVertical: 32 },
-  errorMessage: { ...Typography.subhead, color: palette.destructive },
-  retryButton: { marginTop: 12 },
   emptyLabel: { ...Typography.subhead, width: '100%', paddingVertical: 32, textAlign: 'center', color: palette.mutedForeground },
   chip: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 16, paddingVertical: 10 },
   chipLabel: { ...Typography.subheadEmphasized, color: palette.foreground },

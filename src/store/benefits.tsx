@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type PropsWithChildren 
 import {
   demoCodePlan, demoServiceCode, enterpriseBenefits, fetchBenefitPlans, loadDemoBinding, saveDemoBinding,
 } from '@/services/benefits';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 const demoEnterprise = enterpriseBenefits({
   enterprise: { enterprise_id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
@@ -16,16 +17,13 @@ function useBenefitsState({ accountId, authenticated }: BenefitsProps) {
   const [groups, setGroups] = useState<ReturnType<typeof enterpriseBenefits>[]>([]);
   const [loading, setLoading] = useState(authenticated);
   const [hasBinding, setHasBinding] = useState<boolean | null>(null);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
     void loadDemoBinding(accountId)
       .then(bound => { if (active) setHasBinding(bound); })
       .catch(() => {
-        if (!active) return;
-        setHasBinding(false);
-        setError('无法读取本机的服务码绑定记录。');
+        if (active) redirectToError();
       });
     return () => { active = false; };
   }, [accountId]);
@@ -43,7 +41,7 @@ function useBenefitsState({ accountId, authenticated }: BenefitsProps) {
       }
     }
     void load()
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : '权益加载失败，请稍后重试。'); })
+      .catch(() => { if (active) redirectToError(); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [authenticated]);
@@ -53,8 +51,9 @@ function useBenefitsState({ accountId, authenticated }: BenefitsProps) {
     if (hasBinding) return '该服务码已绑定。';
     try {
       saveDemoBinding(accountId);
-    } catch {
-      return '暂时无法保存绑定记录，请重试。';
+    } catch (error) {
+      redirectToError();
+      throw error;
     }
     setHasBinding(true);
     return '';
@@ -65,7 +64,6 @@ function useBenefitsState({ accountId, authenticated }: BenefitsProps) {
     loading: loading || hasBinding === null,
     bindingLoaded: hasBinding !== null,
     authenticated,
-    error,
     bindServiceCode,
   };
 }

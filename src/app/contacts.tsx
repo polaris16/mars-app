@@ -15,6 +15,7 @@ import { Typography } from '@/constants/typography';
 import { getContactLabel, organizeContacts, type Contact, type ContactDirectory, type ContactRequestItem } from '@/services/contacts';
 import { fetchContacts, fetchIncomingRequests, resolveContactRequest, searchContacts, sendContactRequest, type ContactRequest, type ContactSearchResult } from '@/services/contacts-api';
 import { useAuth } from '@/store/AuthContext';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 type DirectoryRow =
   | { kind: 'heading'; key: string; title: string }
@@ -60,9 +61,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
   const [query, setQuery] = useState('');
   const [showDictationHint, setShowDictationHint] = useState(false);
   const [sheet, setSheet] = useState<{ panel: ContactsPanel; visible: boolean } | null>(null);
-  const [error, setError] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
   const listRef = useRef<FlatList<DirectoryRow>>(null);
@@ -87,12 +86,11 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
       if (!active) return;
       setDirectory(loaded.directory);
       setRequests(loaded.requests);
-      setError(false);
     }).catch(() => {
-      if (active) setError(true);
+      if (active) redirectToError();
     });
     return () => { active = false; };
-  }, [loadDirectory, accountId, loadAttempt]);
+  }, [loadDirectory, accountId]);
 
   const list = useMemo(() => (
     directory ? buildRows(organizeContacts(directory, query), searching) : null
@@ -137,8 +135,8 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
     try {
       await sendContactRequest(target.user_id, message);
       setSaveError('好友申请已发送。');
-    } catch (cause) {
-      setSaveError(cause instanceof Error ? cause.message : '发送好友申请失败。');
+    } catch {
+      redirectToError();
     } finally {
       setBusy(false);
     }
@@ -152,8 +150,8 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
       const loaded = await loadDirectory();
       setDirectory(loaded.directory);
       setRequests(loaded.requests);
-    } catch (cause) {
-      setSaveError(cause instanceof Error ? cause.message : '处理好友申请失败。');
+    } catch {
+      redirectToError();
     } finally {
       setBusy(false);
     }
@@ -251,12 +249,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
             />
           ) : (
             <View style={styles.status}>
-              {error ? (
-                <>
-                  <Text dynamicTypeRamp="subheadline" style={styles.emptyNote}>无法读取本机联系人。</Text>
-                  <DarkButton label="重试" onPress={() => { setError(false); setLoadAttempt(value => value + 1); }} />
-                </>
-              ) : <ActivityIndicator accessibilityLabel="正在加载联系人" color={palette.accent} />}
+              <ActivityIndicator accessibilityLabel="正在加载联系人" color={palette.accent} />
             </View>
           )}
         </View>

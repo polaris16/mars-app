@@ -13,6 +13,7 @@ import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import type { enterpriseBenefits } from '@/services/benefits';
 import { useBenefits } from '@/store/benefits';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 const maxWidth = 680;
 const gutter = 16;
@@ -22,7 +23,7 @@ export default function BenefitsScreen() {
   const styles = useStyles();
   const palette = usePalette();
   const router = useRouter();
-  const { groups, loading, authenticated, bindingLoaded, error, bindServiceCode } = useBenefits();
+  const { groups, loading, authenticated, bindingLoaded, bindServiceCode } = useBenefits();
   const [showBinding, setShowBinding] = useState(false);
   const [bindingDirty, setBindingDirty] = useState(false);
   const [notice, setNotice] = useState('');
@@ -64,12 +65,12 @@ export default function BenefitsScreen() {
               keyExtractor={group => group.enterprise.code}
               contentContainerStyle={styles.content}
               showsVerticalScrollIndicator={false}
-              ListHeaderComponent={error || notice ? (
-                <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{error || notice}</Text>
+              ListHeaderComponent={notice ? (
+                <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{notice}</Text>
               ) : undefined}
-              ListEmptyComponent={!error ? (
+              ListEmptyComponent={(
                 <Text dynamicTypeRamp="footnote" style={styles.empty}>{authenticated ? '暂无会员权益' : '登录后查看您的会员权益'}</Text>
-              ) : undefined}
+              )}
               renderItem={({ item }) => <EnterpriseRow group={item} previewWidth={previewWidth} />}
             />
           )}
@@ -141,7 +142,12 @@ function BindingForm({ onBind, onDirtyChange }: { onBind: (code: string) => stri
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
   const submit = () => {
-    if (code.trim()) setError(onBind(code));
+    if (!code.trim()) return;
+    try {
+      setError(onBind(code));
+    } catch {
+      redirectToError();
+    }
   };
 
   return (

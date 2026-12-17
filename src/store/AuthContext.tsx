@@ -8,6 +8,7 @@ import React, {
 
 import * as SecureStore from 'expo-secure-store';
 import type { LoginSession, User, UserRole } from '@/types/user';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 export type { LoginSession, User, UserRole } from '@/types/user';
 
@@ -202,9 +203,8 @@ async function restoreSession(
     // 未接入后端时，仅恢复 Token。
     // 正式项目应通过 loadSession 验证 Token 并获取用户资料。
     return { ...SIGNED_OUT, token: savedToken };
-  } catch (error) {
-    console.error('初始化用户状态失败:', error);
-
+  } catch {
+    redirectToError();
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(SESSION_KEY);
 
@@ -235,7 +235,10 @@ export function AuthProvider({
     let active = true;
 
     restoreSession(loadSession)
-      .catch(() => SIGNED_OUT)
+      .catch(() => {
+        redirectToError();
+        return SIGNED_OUT;
+      })
       .then(session => {
         if (!active) return;
 
@@ -264,8 +267,8 @@ export function AuthProvider({
         roles,
         currentRoleId: currentRole?.id ?? null,
       })
-    ).catch(error => {
-      console.error('保存会话失败:', error);
+    ).catch(() => {
+      redirectToError();
     });
   }, [token, user, roles, currentRole]);
 

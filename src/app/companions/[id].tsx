@@ -14,6 +14,7 @@ import { companions, type Companion, type CompanionFeedback } from '@/constants/
 import { Typography } from '@/constants/typography';
 import { formatBookingTime } from '@/services/companion-booking';
 import { useCompanionSession } from '@/store/companion-session';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 export default function CompanionDetailsScreen() {
   const styles = useStyles();
@@ -56,7 +57,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
         await Share.share({ title: name, message: shareMessage });
       }
     } catch (error) {
-      if (!(error instanceof Error && error.name === 'AbortError')) setPanel('share');
+      if (!(error instanceof Error && error.name === 'AbortError')) redirectToError();
     }
   };
 

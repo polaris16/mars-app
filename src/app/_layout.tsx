@@ -53,6 +53,7 @@ function ThemedApp() {
           <Stack.Screen name="recorder" />
           <Stack.Screen name="contacts" />
           <Stack.Screen name="benefits" />
+          <Stack.Screen name="error" />
         </Stack>
       </AuthProvider>
     </ThemeProvider>

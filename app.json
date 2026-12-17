@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F2F2F7",
     "extra": {
-      "apiBaseUrl": "http://192.168.161.150:8000"
+      "apiBaseUrl": "http://192.168.160.62:8000"
     },
     "ios": {
       "icon": "./assets/expo.icon"

@@ -1,5 +1,4 @@
 import { ContentPressable } from '@/components/content-surface';
-import { DarkButton } from '@/components/dark-button';
 import { GlassPressable, GlassScreen } from '@/components/glass-surface';
 import { HomeHeroCard } from '@/components/home-hero-card';
 import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
@@ -8,6 +7,7 @@ import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getRecommendedTopics } from '@/services/topicService';
 import type { TopicItem } from '@/types/topic';
+import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -57,8 +57,7 @@ export default function HomeScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const onEndReachedCalledDuringMomentum = useRef(true);
 
   const recommendations: Record<RecommendationFilter, TopicItem[]> = {
@@ -96,14 +95,9 @@ export default function HomeScreen() {
           setPage(targetPage);
         }
       })
-      .catch((err: unknown) => {
-        const message =
-          err instanceof Error ? err.message : '获取推荐话题失败';
-        if (targetPage === 1) {
-          setError(message);
-        } else {
-          setLoadMoreError(message);
-        }
+      .catch(() => {
+        if (targetPage === 1) setFailed(true);
+        redirectToError();
       })
       .finally(() => {
         setIsLoading(false);
@@ -121,8 +115,6 @@ export default function HomeScreen() {
     } else {
       setIsLoadingMore(true);
     }
-    if (targetPage === 1) setError(null);
-    setLoadMoreError(null);
     return fetchTopics(targetPage);
   }, [fetchTopics]);
 
@@ -160,20 +152,10 @@ export default function HomeScreen() {
   ]);
 
   const renderEmpty = () => {
-    if (isLoading) {
+    if (isLoading || failed) {
       return (
         <View style={styles.loadingState}>
           <ActivityIndicator size="large" color={palette.primary} />
-        </View>
-      );
-    }
-
-    if (error) {
-      return (
-        <View style={styles.errorState}>
-          <Ionicons name="alert-circle-outline" size={40} color={palette.destructive} />
-          <Text dynamicTypeRamp="subheadline" style={styles.errorMessage}>{error}</Text>
-          <DarkButton label="点击重试" onPress={() => loadTopics(1)} style={styles.retryButton} />
         </View>
       );
     }
@@ -196,23 +178,6 @@ export default function HomeScreen() {
           <ActivityIndicator size="small" color={palette.mutedForeground} />
           <Text dynamicTypeRamp="caption1" style={styles.statusCaption}>正在加载更多话题...</Text>
         </View>
-      );
-    }
-
-    if (loadMoreError) {
-      return (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            onEndReachedCalledDuringMomentum.current = false;
-            handleLoadMore();
-          }}
-          style={({ pressed }) => [styles.footerAction, pressed && styles.pressed]}
-        >
-          <Text dynamicTypeRamp="footnote" style={styles.loadMoreError}>
-            {loadMoreError}，点击重试
-          </Text>
-        </Pressable>
       );
     }
 
@@ -326,13 +291,8 @@ const useStyles = createStyles(palette => ({
   loadingState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 80 },
   loadingMore: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 20 },
   statusCaption: { ...Typography.caption1, color: palette.mutedForeground },
-  errorState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 64 },
-  errorMessage: { ...Typography.subhead, color: palette.mutedForeground, textAlign: 'center', paddingHorizontal: 24 },
-  retryButton: { marginTop: 8 },
   pressed: { opacity: DIMMED_OPACITY },
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
   emptyLabel: { ...Typography.body, color: palette.mutedForeground },
   refreshAction: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
-  footerAction: { alignItems: 'center', justifyContent: 'center', paddingVertical: 20 },
-  loadMoreError: { ...Typography.footnote, color: palette.destructive },
 }));

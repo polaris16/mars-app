@@ -16,6 +16,7 @@ import {
 
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
+import { redirectToError } from '@/utils/redirect-to-error';
 import * as SecureStore from 'expo-secure-store';
 
 import { useAuth } from '@/store/AuthContext';
@@ -65,9 +66,8 @@ export default function StorageDebugPage() {
       SecureStore.getItemAsync(SESSION_KEY),
     ])
       .then(([token, session]) => setData({ token, session }))
-      .catch((error) => {
-        console.error('读取 SecureStore 失败:', error);
-        Alert.alert('错误', '读取本地存储失败');
+      .catch(() => {
+        redirectToError();
       })
       .finally(() => setLoading(false))
   ), []);
@@ -116,7 +116,7 @@ export default function StorageDebugPage() {
               await SecureStore.deleteItemAsync(key);
               await loadStorage();
             } catch {
-              Alert.alert('错误', '删除失败');
+              redirectToError();
             }
           },
         },
@@ -149,10 +149,8 @@ export default function StorageDebugPage() {
               setExpanded(true);
 
               Alert.alert('完成', '认证信息已清空');
-            } catch (error) {
-              console.error(error);
-              Alert.alert('错误', '清空失败');
-              await loadStorage();
+            } catch {
+              redirectToError();
             } finally {
               setLoading(false);
             }

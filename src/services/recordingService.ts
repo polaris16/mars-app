@@ -1,4 +1,5 @@
 import { sha256File, uploadFileToOss } from '@/services/oss-utils';
+import { redirectToError } from '@/utils/redirect-to-error';
 import {
     getPendingRecordingBlob,
     updatePendingRecording,
@@ -6,7 +7,6 @@ import {
 } from '@/services/pending-recordings';
 import {
     RECORDING_STS_TOKEN_VALIDITY_MS,
-    RECORDING_UPLOAD_RETRY_INTERVAL_MS,
 } from '@/services/recording-upload-config';
 import type {
     AttachmentUploadAuthorizationItem,
@@ -55,24 +55,11 @@ function formatSha256(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const AUTHORIZATION_RETRY_INTERVAL_MS = 60_000;
-const MAX_UPLOAD_RETRIES_PER_AUTHORIZATION = 5;
 const TOKEN_EXPIRY_SAFETY_MS = 15_000;
 const DEFAULT_RECORDING_SAMPLE_RATE_HZ = 44_100;
 
 function wait(milliseconds: number) {
   return new Promise<void>(resolve => setTimeout(resolve, milliseconds));
-}
-
-async function waitForPendingRetry(entry: PendingRecordingEntry, intervalMs: number) {
-  const nextAttemptAt = Date.now() + intervalMs;
-  let updatedEntry: PendingRecordingEntry = { ...entry, nextAttemptAt };
-  await updatePendingRecording(updatedEntry);
-  await wait(intervalMs);
-  const { nextAttemptAt: _nextAttemptAt, ...entryWithoutNextAttempt } = updatedEntry;
-  updatedEntry = entryWithoutNextAttempt;
-  await updatePendingRecording(updatedEntry);
-  return updatedEntry;
 }
 
 async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
@@ -266,8 +253,9 @@ async function runPendingRecordingUpload(
           nextAttemptAt: undefined,
         };
         await updatePendingRecording(entry);
-      } catch {
-        entry = await waitForPendingRetry(entry, AUTHORIZATION_RETRY_INTERVAL_MS);
+      } catch (error) {
+        redirectToError();
+        throw error;
       }
       continue;
     }
@@ -285,17 +273,9 @@ async function runPendingRecordingUpload(
         const receipt = await localFile.upload(authorization);
         entry = { ...entry, stage: 'complete', uploadReceipt: receipt };
         await updatePendingRecording(entry);
-      } catch {
-        const retryCount = entry.uploadRetryCount ?? 0;
-        if (retryCount >= MAX_UPLOAD_RETRIES_PER_AUTHORIZATION) {
-          entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0, authorizationExpiresAt: undefined, uploadReceipt: undefined };
-          authorization = null;
-          await updatePendingRecording(entry);
-          continue;
-        }
-        entry = { ...entry, uploadRetryCount: retryCount + 1 };
-        await updatePendingRecording(entry);
-        entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
+      } catch (error) {
+        redirectToError();
+        throw error;
       }
       continue;
     }
@@ -352,10 +332,10 @@ async function runPendingRecordingUpload(
           client_file_id: entry.clientFileId,
           session_id: effectiveSessionId,
         };
-      } catch {
-        entry = await waitForPendingRetry(entry, RECORDING_UPLOAD_RETRY_INTERVAL_MS);
+      } catch (error) {
+        redirectToError();
+        throw error;
       }
-      continue;
     }
 
     if (entry.sessionId == null || !entry.assetId) {

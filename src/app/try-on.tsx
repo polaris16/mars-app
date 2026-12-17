@@ -16,6 +16,7 @@ import {
   uploadTryOnPhoto
 } from '@/services/productService';
 import type { Product, ProductCategory } from '@/types/product';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -44,7 +45,6 @@ export default function TryOnScreen() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadedCount, setLoadedCount] = useState(0);
-  const [requestError, setRequestError] = useState<string | null>(null);
   const requestInFlight = useRef(false);
   const loadedCountRef = useRef(0);
   const totalRef = useRef<number | null>(null);
@@ -78,7 +78,7 @@ export default function TryOnScreen() {
         setCategories(enabled);
         setCategoryId(null);
       })
-      .catch(error => { if (active) setRequestError(error instanceof Error ? error.message : '分类加载失败'); });
+      .catch(() => { if (active) redirectToError(); });
     return () => { active = false; };
   }, []);
 
@@ -89,7 +89,6 @@ export default function TryOnScreen() {
     requestInFlight.current = true;
     if (replace) setLoading(true);
     else setLoadingMore(true);
-    setRequestError(null);
     try {
       const response = await getTryOnProducts(pageToLoad, TRY_ON_PAGE_SIZE);
       setProducts(current => replace ? response.items : [...current, ...response.items]);
@@ -104,8 +103,8 @@ export default function TryOnScreen() {
           : loadedCountRef.current + response.items.length;
       loadedCountRef.current = nextLoadedCount;
       setLoadedCount(nextLoadedCount);
-    } catch (error) {
-      setRequestError(error instanceof Error ? error.message : '商品加载失败');
+    } catch {
+      redirectToError();
     } finally {
       requestInFlight.current = false;
       setLoading(false);
@@ -152,7 +151,7 @@ export default function TryOnScreen() {
         if (asset?.uri) void uploadPhoto(asset.uri, asset.fileName, asset.mimeType);
       }
     } catch {
-      Alert.alert('无法打开照片', '请稍后重试。');
+      redirectToError();
     } finally {
       setIsPickingPhoto(false);
     }
@@ -171,11 +170,11 @@ export default function TryOnScreen() {
     try {
       const uploadedPhoto = await uploadTryOnPhoto(uri, filename, mimeType);
       setUploadedPhotoId(uploadedPhoto.photo_id);
-    } catch (error) {
+    } catch {
       setPhoto(previous.photo);
       setOriginalPhoto(previous.originalPhoto);
       setUploadedPhotoId(previous.uploadedPhotoId);
-      Alert.alert('照片上传失败', error instanceof Error ? error.message : '请稍后重试。');
+      redirectToError();
     } finally {
       setIsUploadingPhoto(false);
     }
@@ -212,10 +211,9 @@ export default function TryOnScreen() {
         preview = await getTryOnPreview(previewId);
       }
       if (pollingRef.current) setPreviewStatus('生成时间较长，请稍后重试。');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '换装失败，请稍后重试。';
+    } catch {
       setPreviewStatus(null);
-      Alert.alert('换装未完成', message);
+      redirectToError();
     } finally {
       pollingRef.current = false;
       setIsCreatingPreview(false);
@@ -367,11 +365,10 @@ export default function TryOnScreen() {
             })}
           </View>
           {loading && <ActivityIndicator color={palette.primary} />}
-          {requestError && <View style={styles.listMessage}><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>{requestError}</Text><Pressable onPress={() => void loadPage(products.length ? page + 1 : 1, products.length === 0)} accessibilityRole="button" style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>重试</Text></Pressable></View>}
-          {!loading && !requestError && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
+          {!loading && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
           {loadingMore && <View style={styles.listMessage}><ActivityIndicator color={palette.primary} /><Text dynamicTypeRamp="footnote" style={styles.listMessageText}>正在加载更多…</Text></View>}
           {/* 筛选后列表可能不足一屏而无法滚动触发加载，保留一个可点击的入口。 */}
-          {!loading && !loadingMore && !requestError && hasMore && <Pressable onPress={loadMore} accessibilityRole="button" style={({ pressed }) => [styles.listMessage, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>加载更多</Text></Pressable>}
+          {!loading && !loadingMore && hasMore && <Pressable onPress={loadMore} accessibilityRole="button" style={({ pressed }) => [styles.listMessage, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>加载更多</Text></Pressable>}
           {!loading && !loadingMore && !hasMore && products.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>没有更多商品了</Text>}
         </BottomSheetScrollView>
         <DarkButton size="large" label="确定" disabled={!selectedProduct} onPress={() => void startTryOn()} style={styles.sheetSubmit} />
@@ -448,7 +445,6 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   listMessage: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   listMessageText: { ...Typography.footnote, color: palette.mutedForeground, textAlign: 'center' },
-  retryButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   retryText: { ...Typography.footnoteEmphasized, color: palette.primary },
   // 图片贴着卡片的上、左、右边铺满，由卡片的圆角裁切，不再是卡片里套一个带圆角的灰框。
   garmentCard: { overflow: 'hidden', borderWidth: 2, borderColor: palette.border, borderRadius: 16, backgroundColor: palette.surface },
