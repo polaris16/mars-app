@@ -109,7 +109,7 @@ export default function RecordingListPage() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <GlassBackToolbar title="" onBack={() => router.back()} />
+        <GlassBackToolbar title="我的录音" onBack={() => router.back()} />
       </View>
 
       {loading && recordings.length === 0 ? (

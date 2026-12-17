@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BenefitItemCard } from '@/components/benefit-item-card';
@@ -50,25 +50,29 @@ export default function BenefitsScreen() {
       <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.fill}>
         <View style={styles.container}>
           <View style={styles.header}>
-            <GlassBackToolbar onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
+            <GlassBackToolbar title="权益" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable disabled={!bindingLoaded} accessibilityLabel="添加" onPress={() => setShowBinding(true)} surfaceStyle={styles.addButton}>
               <Ionicons name="add" size={24} color={bindingLoaded ? palette.foreground : palette.disabledForeground} accessible={false} />
             </GlassPressable>
           </View>
 
-          <FlatList
-            data={groups}
-            keyExtractor={group => group.enterprise.code}
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
-            ListHeaderComponent={error || notice ? (
-              <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{error || notice}</Text>
-            ) : undefined}
-            ListEmptyComponent={!loading && !error ? (
-              <Text dynamicTypeRamp="footnote" style={styles.empty}>{authenticated ? '暂无会员权益' : '登录后查看您的会员权益'}</Text>
-            ) : undefined}
-            renderItem={({ item }) => <EnterpriseRow group={item} previewWidth={previewWidth} />}
-          />
+          {loading ? (
+            <View style={styles.loading}><ActivityIndicator size="large" color={palette.mutedForeground} accessible={false} /></View>
+          ) : (
+            <FlatList
+              data={groups}
+              keyExtractor={group => group.enterprise.code}
+              contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}
+              ListHeaderComponent={error || notice ? (
+                <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{error || notice}</Text>
+              ) : undefined}
+              ListEmptyComponent={!error ? (
+                <Text dynamicTypeRamp="footnote" style={styles.empty}>{authenticated ? '暂无会员权益' : '登录后查看您的会员权益'}</Text>
+              ) : undefined}
+              renderItem={({ item }) => <EnterpriseRow group={item} previewWidth={previewWidth} />}
+            />
+          )}
         </View>
       </SafeAreaView>
 
@@ -176,4 +180,5 @@ const useStyles = createStyles(palette => ({
   notice: { ...Typography.subhead, paddingHorizontal: gutter, color: palette.subtleForeground },
   input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: palette.screen, color: palette.foreground },
   error: { ...Typography.subhead, color: palette.destructive },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 }));
