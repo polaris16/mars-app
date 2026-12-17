@@ -62,7 +62,7 @@ export function createTryOnPreview(photoId: number, productId: number, productVe
 }
 
 export function getTryOnPreview(previewId: number) {
-  return get<ProductExperiencePreview>(`/api/v2/product-experiences/previews/${previewId}`);
+  return get<ProductExperiencePreview>(`/api/product-experiences/previews/${previewId}`);
 }
 
 export function createTryOnIdempotencyKey() {

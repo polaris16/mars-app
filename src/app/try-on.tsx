@@ -3,13 +3,14 @@ import { ContentPressable } from '@/components/content-surface';
 import { DarkButton } from '@/components/dark-button';
 import { GlassBackToolbar } from '@/components/glass-back-toolbar';
 import { GlassScreen, GlassToolbar } from '@/components/glass-surface';
-import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { createStyles, usePalette } from '@/hooks/use-theme';
 import {
   createTryOnIdempotencyKey,
   createTryOnPreview,
   getTryOnCategories,
+  getTryOnPreview,
   getTryOnProducts,
   TRY_ON_PAGE_SIZE,
   uploadTryOnPhoto
@@ -56,6 +57,7 @@ export default function TryOnScreen() {
   const [uploadedPhotoId, setUploadedPhotoId] = useState<number | null>(null);
   const [isCreatingPreview, setIsCreatingPreview] = useState(false);
   const [previewStatus, setPreviewStatus] = useState<string | null>(null);
+  const pollingRef = useRef(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const [garmentSheetVisible, setGarmentSheetVisible] = useState(false);
   const [cartProductIds, setCartProductIds] = useState<number[]>([]);
@@ -157,7 +159,7 @@ export default function TryOnScreen() {
   };
 
   const uploadPhoto = async (uri: string, filename?: string | null, mimeType?: string | null) => {
-    // 上传失败时回到上一张已上传成功的照片，避免画面与可用的 photo_id 不一致。
+      // 上传失败时回到上一张已上传成功的照片，避免画面与可用的 photo_id 不一致。
     const previous = { photo, originalPhoto, uploadedPhotoId };
     setIsUploadingPhoto(true);
     setUploadedPhotoId(null);
@@ -193,21 +195,29 @@ export default function TryOnScreen() {
         selectedProduct.product_version_id,
         createTryOnIdempotencyKey()
       );
-
+      const previewId = created.preview_id;
+      pollingRef.current = true;
       let preview = created;
-      if (preview.status === 'succeeded' && preview.preview_url) {
-        setPhoto(preview.preview_url);
-        setPreviewStatus(null);
-        return;
+      for (let attempt = 0; attempt < 60 && pollingRef.current; attempt += 1) {
+        if (preview.status === 'succeeded' && preview.preview_url) {
+          setPhoto(preview.preview_url);
+          setPreviewStatus(null);
+          return;
+        }
+        if (preview.status === 'failed') {
+          throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
+        }
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!pollingRef.current) return;
+        preview = await getTryOnPreview(previewId);
       }
-      if (preview.status === 'failed') {
-        throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
-      }
+      if (pollingRef.current) setPreviewStatus('生成时间较长，请稍后重试。');
     } catch (error) {
       const message = error instanceof Error ? error.message : '换装失败，请稍后重试。';
       setPreviewStatus(null);
       Alert.alert('换装未完成', message);
     } finally {
+      pollingRef.current = false;
       setIsCreatingPreview(false);
     }
   };
