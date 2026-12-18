@@ -1,5 +1,5 @@
-import { ContentPressable, ContentSurface } from '@/components/content-surface';
-import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
+import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
@@ -39,12 +39,12 @@ export default function ProfileScreen() {
           <Text dynamicTypeRamp="title2" style={styles.name}>{user?.nickname || '个人中心'}</Text>
         </ContentSurface>
         <Text dynamicTypeRamp="footnote" style={styles.sectionTitle}>我的资料</Text>
-        <ContentPressable accessibilityLabel={`个人资料，${profileSummary}`} onPress={() => router.push({ pathname: '/(auth)/basic-info', params: { from: 'profile' } })} surfaceStyle={styles.row}>
+        <ContentPressable accessibilityLabel={`个人资料，${profileSummary}`} onPress={() => router.push('/account/basic-info')} surfaceStyle={styles.row}>
           <View style={styles.icon}><Ionicons name="person-outline" size={22} color={palette.accent} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>个人资料</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>{profileSummary}</Text></View>
           <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
         </ContentPressable>
-        <ContentPressable accessibilityLabel={`兴趣，${interestsSummary}`} onPress={() => router.push({ pathname: '/(auth)/interests', params: { from: 'profile' } })} style={styles.nextRow} surfaceStyle={styles.row}>
+        <ContentPressable accessibilityLabel={`兴趣，${interestsSummary}`} onPress={() => router.push('/account/interests')} style={styles.nextRow} surfaceStyle={styles.row}>
           <View style={styles.icon}><Ionicons name="heart-outline" size={22} color={palette.accent} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>兴趣</Text><Text dynamicTypeRamp="subheadline" numberOfLines={2} style={styles.description}>{interestsSummary}</Text></View>
           <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
@@ -55,9 +55,9 @@ export default function ProfileScreen() {
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>联系人</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>查找和管理联系人</Text></View>
           <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
         </ContentPressable>
-        <ContentPressable accessibilityLabel="权益" onPress={() => router.navigate('/benefits')} style={styles.nextRow} surfaceStyle={styles.row}>
+        <ContentPressable accessibilityLabel="礼遇" onPress={() => router.navigate('/benefits')} style={styles.nextRow} surfaceStyle={styles.row}>
           <View style={styles.icon}><Ionicons name="gift-outline" size={22} color={palette.accent} /></View>
-          <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>权益</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>查看专属服务与权益</Text></View>
+          <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>礼遇</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>企业赠礼</Text></View>
           <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
         </ContentPressable>
         <ContentSurface style={[styles.row, styles.nextRow]}>

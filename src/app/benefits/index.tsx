@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BenefitItemCard } from '@/components/benefit-item-card';
-import { BottomSheet, BottomSheetForm } from '@/components/bottom-sheet';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { BenefitItemCard } from '@/components/benefits/benefit-item-card';
+import { BottomSheet, BottomSheetForm } from '@/components/ui/common/bottom-sheet';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
+import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
@@ -51,14 +52,14 @@ export default function BenefitsScreen() {
       <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.fill}>
         <View style={styles.container}>
           <View style={styles.header}>
-            <GlassBackToolbar title="权益" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
+            <GlassBackToolbar title="" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable disabled={!bindingLoaded} accessibilityLabel="添加" onPress={() => setShowBinding(true)} surfaceStyle={styles.addButton}>
               <Ionicons name="add" size={24} color={bindingLoaded ? palette.foreground : palette.disabledForeground} accessible={false} />
             </GlassPressable>
           </View>
 
           {loading ? (
-            <View style={styles.loading}><ActivityIndicator size="large" color={palette.mutedForeground} accessible={false} /></View>
+            <ScreenLoading label="正在加载权益" />
           ) : (
             <FlatList
               data={groups}
@@ -186,5 +187,4 @@ const useStyles = createStyles(palette => ({
   notice: { ...Typography.subhead, paddingHorizontal: gutter, color: palette.subtleForeground },
   input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: palette.screen, color: palette.foreground },
   error: { ...Typography.subhead, color: palette.destructive },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 }));

@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomSheet, BottomSheetForm } from '@/components/bottom-sheet';
-import { ContentPressable, ContentSurface } from '@/components/content-surface';
-import { DarkButton } from '@/components/dark-button';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassScreen } from '@/components/glass-surface';
+import { BottomSheet, BottomSheetForm } from '@/components/ui/common/bottom-sheet';
+import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
+import { DarkButton } from '@/components/ui/common/dark-button';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { companions, type Companion } from '@/constants/companions';
 import { Typography } from '@/constants/typography';

@@ -1,5 +1,4 @@
 import { sha256File, uploadFileToOss } from '@/services/oss-utils';
-import { redirectToError } from '@/utils/redirect-to-error';
 import {
     getPendingRecordingBlob,
     updatePendingRecording,
@@ -22,7 +21,7 @@ import type {
     RecordingSourceUploadCompleteResponse,
     RecordingSourceUploadRequest
 } from '@/types/recording';
-import { delete as deleteRequest, get, post } from '@/utils';
+import { delete as deleteRequest, get, post } from '@/platform/http';
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -183,7 +182,7 @@ async function runPendingRecordingUpload(
       const item: RecordingSourceUploadRequest = {
         client_file_id: entry.clientFileId!,
         purpose: 'recording',
-        filename: localFile.filename,
+        filename: `recording-${entry.clientFileId}.${localFile.filename.split('.').pop() || 'm4a'}`,
         media_type: 'audio',
         content_type: localFile.contentType,
         size_bytes: localFile.sizeBytes,
@@ -196,8 +195,7 @@ async function runPendingRecordingUpload(
         ...(entry.topicId != null ? { topic_id: entry.topicId } : {}),
         duplicate_mode: 'ask',
       };
-      try {
-        const response = await post<MaterialUploadAuthorizationResponse>(
+      const response = await post<MaterialUploadAuthorizationResponse>(
           '/api/v2/recording-sessions/material-uploads/batch',
           request
         );
@@ -213,6 +211,17 @@ async function runPendingRecordingUpload(
         entry = { ...entry, sessionId: response.session_id };
 
         if (result.status === 'reused') {
+          // 换一个客户端文件编号再传，避免这次录音被当成已有文件、不再生成新片段。
+          entry = {
+            ...entry,
+            sessionId: response.session_id,
+            clientFileId: Crypto.randomUUID(),
+            stage: 'authorize',
+            assetId: undefined,
+            uploadRetryCount: 0,
+            authorizationExpiresAt: undefined,
+            uploadReceipt: undefined,
+          };
           await updatePendingRecording(entry);
           return {
             status: 'reused',
@@ -253,10 +262,6 @@ async function runPendingRecordingUpload(
           nextAttemptAt: undefined,
         };
         await updatePendingRecording(entry);
-      } catch (error) {
-        redirectToError();
-        throw error;
-      }
       continue;
     }
 
@@ -269,14 +274,9 @@ async function runPendingRecordingUpload(
         continue;
       }
 
-      try {
-        const receipt = await localFile.upload(authorization);
-        entry = { ...entry, stage: 'complete', uploadReceipt: receipt };
-        await updatePendingRecording(entry);
-      } catch (error) {
-        redirectToError();
-        throw error;
-      }
+      const receipt = await localFile.upload(authorization);
+      entry = { ...entry, stage: 'complete', uploadReceipt: receipt };
+      await updatePendingRecording(entry);
       continue;
     }
 
@@ -304,8 +304,7 @@ async function runPendingRecordingUpload(
         ...(entry.sessionId != null ? { session_id: entry.sessionId } : {}),
         ...(entry.topicId != null ? { topic_id: entry.topicId } : {}),
       };
-      try {
-        const response = await post<RecordingSourceUploadCompleteResponse>(
+      const response = await post<RecordingSourceUploadCompleteResponse>(
           '/api/v2/recording-sessions/material-uploads/batch-complete',
           completeRequest
         );
@@ -332,10 +331,6 @@ async function runPendingRecordingUpload(
           client_file_id: entry.clientFileId,
           session_id: effectiveSessionId,
         };
-      } catch (error) {
-        redirectToError();
-        throw error;
-      }
     }
 
     if (entry.sessionId == null || !entry.assetId) {

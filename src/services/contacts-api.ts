@@ -1,4 +1,4 @@
-import { get, post } from '@/utils';
+import { get, post } from '@/platform/http';
 
 type Page<T> = { items: T[]; page: number; page_size: number; total: number };
 export type ApiUser = { user_id: number; display_name: string | null; avatar_url: string | null };

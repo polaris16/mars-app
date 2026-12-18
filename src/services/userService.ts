@@ -1,6 +1,6 @@
 import type { InterestOption, UpdateMyProfileRequest, UpdateUserInterestsRequest } from '@/types/user';
 import type { AvatarUploadAuthorization } from '@/types/recording';
-import { get, patch, post, put } from '@/utils';
+import { get, patch, post, put } from '@/platform/http';
 import { File } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
 import { uploadFileToOss } from '@/services/oss-utils';

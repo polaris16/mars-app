@@ -1,5 +1,5 @@
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { RecordingAttachments } from '@/components/recording-attachments';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { RecordingAttachments } from '@/components/recorder/recording-attachments';
 import { createStyles } from '@/hooks/use-theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';

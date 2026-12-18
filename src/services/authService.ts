@@ -1,5 +1,5 @@
 import type { LoginRequest, LoginResponse, SendCodeRequest, SendCodeResponse } from '@/types/user';
-import { post } from '@/utils';
+import { post } from '@/platform/http';
 
 export function loginWithPhoneCode(payload: LoginRequest): Promise<LoginResponse> {
   return post<LoginResponse>('/api/auth/login', payload);

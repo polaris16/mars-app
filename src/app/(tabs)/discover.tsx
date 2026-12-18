@@ -1,5 +1,5 @@
-import { ContentPressable } from '@/components/content-surface';
-import { GlassScreen } from '@/components/glass-surface';
+import { ContentPressable } from '@/components/ui/common/content-surface';
+import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 

@@ -6,7 +6,7 @@ import type {
   ProductPhotoUploadAuthorizationRequest,
   ProductPhotoUploadAuthorizationResponse,
 } from '@/types/product';
-import { get, post } from '@/utils';
+import { get, post } from '@/platform/http';
 import * as Crypto from 'expo-crypto';
 import { File, UploadType } from 'expo-file-system';
 

@@ -8,7 +8,6 @@ import React, {
 
 import * as SecureStore from 'expo-secure-store';
 import type { LoginSession, User, UserRole } from '@/types/user';
-import { redirectToError } from '@/utils/redirect-to-error';
 
 export type { LoginSession, User, UserRole } from '@/types/user';
 
@@ -116,6 +115,7 @@ async function persistSession(
     return;
   }
 
+  await SecureStore.setItemAsync(TOKEN_KEY, nextToken);
   await SecureStore.setItemAsync(
     SESSION_KEY,
     JSON.stringify({
@@ -204,7 +204,6 @@ async function restoreSession(
     // 正式项目应通过 loadSession 验证 Token 并获取用户资料。
     return { ...SIGNED_OUT, token: savedToken };
   } catch {
-    redirectToError();
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(SESSION_KEY);
 
@@ -235,10 +234,7 @@ export function AuthProvider({
     let active = true;
 
     restoreSession(loadSession)
-      .catch(() => {
-        redirectToError();
-        return SIGNED_OUT;
-      })
+      .catch(() => SIGNED_OUT)
       .then(session => {
         if (!active) return;
 
@@ -254,35 +250,12 @@ export function AuthProvider({
     };
   }, [loadSession]);
 
-  useEffect(() => {
-    if (!token || !user) {
-      return;
-    }
-
-    SecureStore.setItemAsync(
-      SESSION_KEY,
-      JSON.stringify({
-        token,
-        user,
-        roles,
-        currentRoleId: currentRole?.id ?? null,
-      })
-    ).catch(() => {
-      redirectToError();
-    });
-  }, [token, user, roles, currentRole]);
-
   // ================================
   // 5. 登录
   // ================================
 
   const login = async (session: LoginSession) => {
     const normalizedUser = normalizeUser(session.user);
-
-    await SecureStore.setItemAsync(
-      TOKEN_KEY,
-      session.token
-    );
 
     const initialRole =
       session.roles.length === 1 ? session.roles[0] : null;
@@ -314,7 +287,7 @@ export function AuthProvider({
       });
 
       if (nextUser) {
-        void persistSession(token, nextUser, roles);
+        void persistSession(token, nextUser, roles, currentRole?.id ?? null).catch(() => {});
       }
 
       return nextUser;
@@ -336,7 +309,7 @@ export function AuthProvider({
       });
 
       if (nextUser) {
-        void persistSession(token, nextUser, roles);
+        void persistSession(token, nextUser, roles, currentRole?.id ?? null).catch(() => {});
       }
 
       return nextUser;
@@ -358,7 +331,7 @@ export function AuthProvider({
       });
 
       if (nextUser) {
-        void persistSession(token, nextUser, roles);
+        void persistSession(token, nextUser, roles, currentRole?.id ?? null).catch(() => {});
       }
 
       return nextUser;
@@ -380,7 +353,7 @@ export function AuthProvider({
     setCurrentRole(role);
 
     if (token && user) {
-      void persistSession(token, user, roles, role.id);
+      void persistSession(token, user, roles, role.id).catch(() => {});
     }
   };
 

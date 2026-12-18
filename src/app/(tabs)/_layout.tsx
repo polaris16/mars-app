@@ -1,6 +1,7 @@
 
-import { GlassSurface } from '@/components/glass-surface';
-import IOSTabs from '@/components/ios-tabs';
+import { GlassSurface } from '@/components/ui/common/glass-surface';
+import IOSTabs from '@/components/navigation/ios-tabs';
+import { mainTabs } from '@/components/navigation/tab-items';
 import { usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,61 +62,22 @@ function GlassTabs() {
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: '首页',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'home' : 'home-outline'}
-              size={22}
-              color={typeof color === 'string' ? color : inactiveColor}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="discover"
-        options={{
-          title: '发现',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'compass' : 'compass-outline'}
-              size={22}
-              color={typeof color === 'string' ? color : inactiveColor}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="message"
-        options={{
-          title: '消息',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
-              size={22}
-              color={typeof color === 'string' ? color : inactiveColor}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: '我的',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={22}
-              color={typeof color === 'string' ? color : inactiveColor}
-            />
-          ),
-        }}
-      />
+      {mainTabs.map(tab => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: tab.title,
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons
+                name={focused ? tab.ionSelected : tab.ionDefault}
+                size={22}
+                color={typeof color === 'string' ? color : inactiveColor}
+              />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }

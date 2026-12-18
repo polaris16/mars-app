@@ -2,7 +2,7 @@
 
 ## 范围与实现
 
-本规范适用于 Expo / React Native App 的所有页面，以及这些页面使用的共享组件：启动页、登录与引导、首页、发现、消息、我的、录音、记录列表、图片和弹窗，也包括开发调试页。以 Apple iOS Human Interface Guidelines（HIG）为依据。按钮、卡片和弹层等交互使用 `src/components` 中的自建组件，gluestack UI 目前只用于登录页的输入框；组件库本身不保证符合 iOS 规范。
+本规范适用于 Expo / React Native App 的所有页面，以及这些页面使用的共享组件：启动页、登录与引导、首页、发现、消息、我的、录音、记录列表、图片和弹窗，也包括开发调试页。以 Apple iOS Human Interface Guidelines（HIG）为依据。按钮、卡片和弹层等交互使用 `src/components` 中的共享组件。登录页输入框和通用底部弹层使用 gluestack UI；组件库本身不保证符合 iOS 规范。
 
 核对日期：2026-12-14。本文区分 Apple 指南、本 App 的视觉约定和当前实现差距。自定义字号强调、48pt 输入框、左对齐标题、浅灰画布等是项目选择，不是 Apple 对所有 App 的强制要求；更新本文不等于当前 App 已通过无障碍或原生体验验收。
 
@@ -76,7 +76,7 @@
 ### 使用示例
 
 ```tsx
-import { DarkButton } from '@/components/dark-button';
+import { DarkButton } from '@/components/ui/common/dark-button';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 
@@ -117,7 +117,7 @@ const useStyles = createStyles(palette => ({
 ### 底部弹层
 
 - 自定义弹层（包括生日选择器和附件视频预览）不加变暗遮罩，点击面板外的区域不会触发底层页面操作。原生提示框和操作表保留系统外观。
-- 联系人、权益和地址等可关闭的弹层使用共享 `BottomSheet`。面板采用 `surface` 实色表面和 32pt 顶部圆角；标题使用 `headline` 并居中。弹层、生日选择器和录音面板统一在左上角使用圆形 `GlassCloseButton`（×，读屏标签“关闭”）。按住 `BottomSheet` 标题栏向下拖可以关闭弹层，拖动不足约 80pt 且速度不快时回弹。
+- 联系人、权益和地址等可关闭的弹层使用共享 `BottomSheet`，由 gluestack UI 处理面板布局和滑动动画。面板采用 `surface` 实色表面和 32pt 顶部圆角；标题使用 `headline` 并居中。弹层、生日选择器和录音面板统一在左上角使用圆形 `GlassCloseButton`（×，读屏标签“关闭”）。按住标题栏向下拖可以关闭弹层；有未保存内容时先回弹并确认，保留输入。
 - 录音面板是模态的，不使用 `BottomSheet`。左上角是关闭按钮，底部是“停止并保存”；关闭前用操作表确认（“放弃录音 / 继续录音”），确认期间录音不中断。面板同样是 `surface` 表面和 32pt 顶部圆角。面板显示时，列表和导航不可点击，点击面板外不关闭，读屏只聚焦面板。获得麦克风权限后立即显示面板，录音器准备好之前关闭按钮和“停止并保存”都不可用。[Apple Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
 - 使用平台的底部滑入和退出过渡。启用「减少动态效果」时关闭位移动画。面板遵守安全区域，内容在小屏和大字体下可以滚动。
 - 添加联系人和绑定兑换码使用共享表单布局。输入区按需滚动，主按钮固定在底部。支持点击面板外关闭和键盘避让。已经填了内容时，点击关闭图标或面板外区域、下拉和系统返回都先用操作表确认（“放弃 / 继续编辑”），提交成功后直接关闭；更换地址弹层相同。[Apple Modality](https://developer.apple.com/design/human-interface-guidelines/modality)
@@ -207,13 +207,15 @@ App 跟随系统的浅色和深色外观，并在系统开启「增强对比度�
 | 录音卡片的更多操作 | 点按后在按钮处展开系统菜单（分享、删除），删除再确认一次。菜单使用 `@expo/ui`，Expo Go 已包含它的原生模块；Web 没有原生菜单，退回为提示框 | 在 iOS 和 Android 上验证菜单能展开、位置和读屏名称正确；自建的开发包需要包含 `@expo/ui` |
 | 登录与引导 | 进入 App 必须先登录（2026-12-14 确认保留：后端的话题和商品接口都要求登录）；新用户依次填写个人资料和兴趣，注册身份页已移除 | Apple 建议尽量推迟登录；要做到先浏览后登录，需要后端开放话题列表的匿名访问。App 目前读不到服务端已保存的性别、出生日期和兴趣，重新登录后这两页显示为空 |
 | 弹层与无障碍 | 编辑弹窗避让键盘并允许滚动；录音与日期弹层使用安全区域，响应减少动态效果；已补充部分角色和名称 | 逐页验证 VoiceOver、粗体文本、最大字号、键盘和安全区域；尚未完成原生验收 |
-| 样式写法 | `src/` 已统一为 `createStyles` + `Typography` + 颜色角色；ESLint 禁止 `src/` 中出现 `className`、十六进制颜色字面量（`src/constants/colors.ts` 除外）和 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。迁移时相近色值已归并到颜色角色，存在细微色差 | 在真机逐页对比迁移前后的布局、按钮的按下与禁用状态，以及归并后的文字和边框颜色 |
+| 样式写法 | `src/` 业务代码使用 `createStyles` + `Typography` + 颜色角色；ESLint 禁止业务代码中出现 `className`、十六进制颜色字面量（`src/constants/colors.ts` 除外）和允许列表以外的 gluestack 组件。迁移时相近色值已归并到颜色角色，存在细微色差 | 在真机逐页对比迁移前后的布局、按钮的按下与禁用状态，以及归并后的文字和边框颜色 |
 
 验收同时覆盖小屏、长内容、加载、错误、禁用、空状态，以及悬浮控件遮挡。iOS 原生视觉和操作检查、Web 检查、静态代码检查分别记录；lint / typecheck 通过也不能替代设计验收。
 
 ## 组件与维护
 
-- `primary` 填充的主按钮（浅色下黑底、深色下白底）统一使用 `DarkButton`，不在页面中重写；表单、对话框、底部弹层和引导页底部的主操作用 `size="large"`，图标通过 `leadingIcon` / `trailingIcon` 传入。文字链接、输入框内的操作等轻量按钮在页面内用 `Pressable` 实现，同样提供按下态。gluestack UI 目前只有登录页使用 `Input`；`Checkbox`、`Modal` 仍在 `eslint.config.js` 的允许列表中，暂无页面使用，需要其他控件时先更新本文和允许列表；使用时 App 显式设置字体与颜色，安装核心包不会自动获得 Apple 字体层级。
+- `src/components/` 下，`ui/gluestack/` 存放 gluestack UI 源码，`ui/common/` 存放不依赖具体业务的共享组件。业务组件按功能放在 `home/`、`benefits/`、`contacts/`、`recorder/`、`onboarding/` 等目录；导航和启动页组件分别放在 `navigation/`、`splash/`。路由仍放在 `src/app/`。
+- `primary` 填充的主按钮（浅色下黑底、深色下白底）统一使用 `DarkButton`，不在页面中重写；表单、对话框、底部弹层和引导页底部的主操作用 `size="large"`，图标通过 `leadingIcon` / `trailingIcon` 传入。文字链接、输入框内的操作等轻量按钮在页面内用 `Pressable` 实现，同样提供按下态。
+- 登录页使用 gluestack UI 的 `Input`。页面通过 `src/components/ui/common/bottom-sheet.tsx` 使用 gluestack UI 的 `BottomSheet`，统一处理透明背景点击、关闭确认和表单布局。`Checkbox`、`Modal` 也在 `eslint.config.js` 的允许列表中。需要其他控件时先更新本文和允许列表；使用时 App 显式设置字体与颜色，安装核心包不会自动获得 Apple 字体层级。
 - 页面不得通过修改业务数据、隐藏错误说明或关闭无障碍缩放来适配字号。
 - 新增文字先选语义层级。需要新层级时先更新 `src/constants/typography.ts` 和本文，再调整调用方。
 - 修改页面后运行 `npx expo lint`、`npx tsc --noEmit`。布局变化还应查看渲染结果，明确区分 Web 检查与原生检查。
@@ -222,9 +224,9 @@ App 跟随系统的浅色和深色外观，并在系统开启「增强对比度�
 
 - `src/` 中的页面与业务组件的样式统一写成样式表：用到颜色的样式表用 `createStyles`（见「颜色角色与外观」），不含颜色的可以直接用 `StyleSheet.create`。字体引用 `Typography`，颜色只通过 `palette` 和 `featureColors` 取角色色值。新代码不使用 `className`，也不写 `text-[#616161]`、`rounded-[22px]` 这类 Tailwind 任意值。
 - 固定样式写进 StyleSheet，`style` 属性中不写固定的行内对象。Reanimated 动画样式、安全区域 inset、按屏幕宽度或字号计算的尺寸等运行时数值，以数组形式与 StyleSheet 样式组合；只有运行时数值时可以直接传对象，例如 `style={{ width }}`。按下、选中、错误等固定状态拆成独立样式键。`screenOptions`、`labelStyle` 等导航和原生组件的配置对象不受此限制，其中的颜色同样来自 `usePalette()`。
-- 根目录 `components/ui/` 的 gluestack 组件内部使用 NativeWind 与 `tva`，保持原样，不按本约定改写；业务代码通过组件属性和 `style` 定制外观。NativeWind 仍是这些组件的依赖，不能移除。在这些组件里用到新的 Tailwind 类名后要重启开发服务器，运行中的服务器不会重新生成样式。阅读这些组件时注意：`metro.config.js` 设置了 `inlineRem: 16`，`min-h-12` 在原生端为 48；`text-[17px]` 在原生端是数值 17，不做 pt 与 px 的换算。
+- `src/components/ui/gluestack/` 的 gluestack 组件内部使用 NativeWind 与 `tva`，保持原样，不按本约定改写；业务代码通过组件属性和 `style` 定制外观。NativeWind 仍是这些组件的依赖，不能移除。在这些组件里用到新的 Tailwind 类名后要重启开发服务器，运行中的服务器不会重新生成样式。阅读这些组件时注意：`metro.config.js` 设置了 `inlineRem: 16`，`min-h-12` 在原生端为 48；`text-[17px]` 在原生端是数值 17，不做 pt 与 px 的换算。
 - 定制 gluestack 表单控件时，只覆盖与默认值不同的属性；边框、背景和透明度交给组件的聚焦、错误和禁用变体。组件的 `px-*`、`py-*` 会编译为 `paddingInline`、`paddingBlock`，覆盖内边距时使用同名属性，`paddingHorizontal`、`paddingVertical` 不会生效。图标统一使用 `@expo/vector-icons`。
-- `npx expo lint` 会拦截 `src/` 中的 `className`、十六进制颜色，以及 `Input`、`Checkbox`、`Modal` 以外的 gluestack 组件。需要新颜色时先在上方颜色表增加角色，再在 `src/constants/colors.ts` 的四套色值里都加上。
+- `npx expo lint` 会拦截 `src/` 业务代码中的 `className`、十六进制颜色，以及允许列表以外的 gluestack 组件。`src/components/ui/gluestack/` 仍执行通用 lint 检查。需要新颜色时先在上方颜色表增加角色，再在 `src/constants/colors.ts` 的四套色值里都加上。
 
 ## 官方参考
 

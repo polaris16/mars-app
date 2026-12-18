@@ -1,10 +1,10 @@
 import { createStyles } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassScreen } from '@/components/glass-surface';
-import { ContentPressable } from '@/components/content-surface';
-import { DarkButton } from '@/components/dark-button';
-import { OnboardingActionBar } from '@/components/onboarding-action-bar';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { GlassScreen } from '@/components/ui/common/glass-surface';
+import { ContentPressable } from '@/components/ui/common/content-surface';
+import { DarkButton } from '@/components/ui/common/dark-button';
+import { OnboardingActionBar } from '@/components/onboarding/onboarding-action-bar';
 import { useState } from 'react';
 import {
   ScrollView,
@@ -20,7 +20,6 @@ import { homeRouteFor } from '@/utils/home-route';
 export default function RoleSelectScreen() {
   const styles = useStyles();
   const {
-    user,
     roles,
     currentRole,
     selectRole,
@@ -55,7 +54,7 @@ export default function RoleSelectScreen() {
 
     selectRole(selectedRole);
 
-    router.replace(homeRouteFor(user?.identity));
+    router.replace(homeRouteFor());
   };
 
   return (

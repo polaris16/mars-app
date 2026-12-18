@@ -1,6 +1,7 @@
-import { ContentSurface } from '@/components/content-surface';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { RecordingEmptyState } from '@/components/recording-empty-state';
+import { ContentSurface } from '@/components/ui/common/content-surface';
+import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
@@ -11,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
@@ -41,7 +41,7 @@ export default function RecordingListPage() {
   const router = useRouter();
   const [recordings, setRecordings] = useState<RecordingSession[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const pageRef = useRef(0);
   const totalRef = useRef(0);
@@ -103,11 +103,11 @@ export default function RecordingListPage() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <GlassBackToolbar title="我的录音" onBack={() => router.back()} />
+        <GlassBackToolbar title="" onBack={() => router.back()} />
       </View>
 
       {loading && recordings.length === 0 ? (
-        <View style={styles.centered}><ActivityIndicator size="large" color={palette.mutedForeground} /></View>
+        <ScreenLoading label="正在加载录音" />
       ) : recordings.length === 0 ? (
         <ScrollView style={styles.fill} contentContainerStyle={styles.emptyContent} showsVerticalScrollIndicator={false}>
           <RecordingEmptyState icon="document-text-outline" />
@@ -149,7 +149,7 @@ export default function RecordingListPage() {
             </ContentSurface>
           </Pressable>
         ))}
-        {loadingMore ? <ActivityIndicator style={styles.loadingMore} color={palette.mutedForeground} /> : null}
+        {loadingMore ? <ListLoadingFooter /> : null}
         {recordings.length >= total ? <Text dynamicTypeRamp="caption1" style={styles.footerEnd}>没有更多数据了</Text> : null}
       </ScrollView>}
     </SafeAreaView>
@@ -160,7 +160,6 @@ const useStyles = createStyles(palette => ({
   screen: { flex: 1, backgroundColor: palette.screen },
   fill: { flex: 1 },
   header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyContent: { flexGrow: 1 },
   listContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 },
   listHeader: { marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
@@ -176,6 +175,5 @@ const useStyles = createStyles(palette => ({
   fragmentBadge: { borderRadius: 4, backgroundColor: palette.muted, paddingHorizontal: 6, paddingVertical: 3 },
   recordingMeta: { ...Typography.footnote, marginTop: 6, color: palette.mutedForeground },
   chevron: { width: 20, height: 20, textAlign: 'center', textAlignVertical: 'center' },
-  loadingMore: { paddingVertical: 16 },
   footerEnd: { ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: palette.mutedForeground },
 }));

@@ -1,18 +1,21 @@
-import { ContentPressable } from '@/components/content-surface';
-import { GlassPressable, GlassScreen } from '@/components/glass-surface';
-import { HomeHeroCard } from '@/components/home-hero-card';
-import { FamilyTopicCard, InspirationTopicCard } from '@/components/home-topic-cards';
+import { GlassEmptyTab } from '@/components/ui/common/glass-empty-tab';
+import { ContentPressable } from '@/components/ui/common/content-surface';
+import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { HomeHeroCard } from '@/components/home/home-hero-card';
+import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
+import { FamilyTopicCard, InspirationTopicCard } from '@/components/home/home-topic-cards';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { getRecommendedTopics } from '@/services/topicService';
+import { useAuth } from '@/store/AuthContext';
 import type { TopicItem } from '@/types/topic';
 import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type { TopicItem };
@@ -32,6 +35,8 @@ const isFamilyTopic = (topic: TopicItem) =>
 export default function HomeScreen() {
   const styles = useStyles();
   const palette = usePalette();
+  const { user } = useAuth();
+  const identityHome = user?.identity === 'junior' || user?.identity === 'enterprise';
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
@@ -57,7 +62,6 @@ export default function HomeScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [failed, setFailed] = useState(false);
   const onEndReachedCalledDuringMomentum = useRef(true);
 
   const recommendations: Record<RecommendationFilter, TopicItem[]> = {
@@ -96,7 +100,6 @@ export default function HomeScreen() {
         }
       })
       .catch(() => {
-        if (targetPage === 1) setFailed(true);
         redirectToError();
       })
       .finally(() => {
@@ -119,8 +122,9 @@ export default function HomeScreen() {
   }, [fetchTopics]);
 
   useEffect(() => {
+    if (identityHome) return;
     void fetchTopics(1);
-  }, [fetchTopics]);
+  }, [fetchTopics, identityHome]);
 
   const handleRefresh = useCallback(() => {
     loadTopics(1, true);
@@ -152,12 +156,8 @@ export default function HomeScreen() {
   ]);
 
   const renderEmpty = () => {
-    if (isLoading || failed) {
-      return (
-        <View style={styles.loadingState}>
-          <ActivityIndicator size="large" color={palette.primary} />
-        </View>
-      );
+    if (isLoading) {
+      return <ScreenLoading label="正在加载话题" />;
     }
 
     return (
@@ -172,14 +172,7 @@ export default function HomeScreen() {
   const renderFooter = () => {
     if (topics.length === 0) return null;
 
-    if (isLoadingMore) {
-      return (
-        <View style={styles.loadingMore}>
-          <ActivityIndicator size="small" color={palette.mutedForeground} />
-          <Text dynamicTypeRamp="caption1" style={styles.statusCaption}>正在加载更多话题...</Text>
-        </View>
-      );
-    }
+    if (isLoadingMore) return <ListLoadingFooter label="正在加载更多话题" />;
 
     return null;
   };
@@ -203,6 +196,13 @@ export default function HomeScreen() {
       />
     );
   };
+
+  if (user?.identity === 'junior') {
+    return <GlassEmptyTab title="首页" subtitle="晚辈" icon="people-outline" message="这里还没有内容" />;
+  }
+  if (user?.identity === 'enterprise') {
+    return <GlassEmptyTab title="首页" subtitle="企业用户" icon="business-outline" message="这里还没有内容" />;
+  }
 
   return (
     <GlassScreen>
@@ -288,9 +288,6 @@ const useStyles = createStyles(palette => ({
   filterLabel: { ...Typography.footnoteEmphasized, color: palette.subtleForeground, textAlign: 'center' },
   selectedFilterLabel: { color: palette.selection },
   topicSeparator: { height: 12 },
-  loadingState: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 80 },
-  loadingMore: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 20 },
-  statusCaption: { ...Typography.caption1, color: palette.mutedForeground },
   pressed: { opacity: DIMMED_OPACITY },
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
   emptyLabel: { ...Typography.body, color: palette.mutedForeground },

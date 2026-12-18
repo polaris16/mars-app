@@ -61,33 +61,3 @@ export function organizeContacts(directory: ContactDirectory, query: string) {
 
   return { contacts, sections, starred: contacts.filter(contact => contact.starred) };
 }
-
-export function createContactId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-export function initialContactDirectory(demo: boolean): ContactDirectory {
-  if (!demo) return { version: 1, contacts: [], requests: [] };
-
-  return {
-    version: 1,
-    contacts: [
-      { id: 'demo-ann', name: '林若安 Ann', note: '设计总监 · 在克制中寻找诗意', starred: true },
-      { id: 'demo-chen', name: '陈柏言', note: '专注前端与交互原型探索', starred: true },
-      { id: 'demo-evan', name: '阿文 (Evan)', note: '移动架构 · 灰度发版中' },
-      { id: 'demo-alex', name: 'Alex Zhang', note: '杭州 · 自由独立摄影师' },
-      { id: 'demo-bai', name: '白羽', note: '咖啡豆烘焙研究员 ☕' },
-      { id: 'demo-bob', name: 'Bob 运维支持', note: '有事请随时联系' },
-      { id: 'demo-claire', name: '程曦 Claire', note: '周末只在美术馆' },
-      { id: 'demo-li', name: '李明阳', note: '开源计划维护者' },
-      { id: 'demo-lucas', name: 'Lucas', note: '知识产权与合规咨询' },
-      { id: 'demo-wang', name: '王小猫', note: '猫咪和阳光不可辜负 🐾' },
-      { id: 'demo-zhang', name: '张恒', note: '出差深圳中 · 暂缓回复' },
-    ],
-    requests: [
-      { id: 'demo-tang', name: '唐可', note: '你好，想认识你。' },
-      { id: 'demo-xu', name: '许舟', note: '很高兴认识你。' },
-      { id: 'demo-zhou', name: '周晓', note: '喜欢记录生活里的声音。' },
-    ],
-  };
-}

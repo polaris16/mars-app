@@ -5,10 +5,10 @@ import { useState } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomSheet, BottomSheetScrollView } from '@/components/bottom-sheet';
-import { ContentPressable, ContentSurface } from '@/components/content-surface';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { BottomSheet, BottomSheetScrollView } from '@/components/ui/common/bottom-sheet';
+import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { companions, type Companion, type CompanionFeedback } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
@@ -65,7 +65,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
     <GlassScreen>
       <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.header}>
-          <GlassBackToolbar title="青年伙伴详情" onBack={onBack} />
+          <GlassBackToolbar title="" onBack={onBack} />
           <View style={styles.headerActions}>
             <GlassPressable accessibilityLabel={`分享${name}的资料`} onPress={shareProfile} surfaceStyle={styles.iconButton}>
               <Ionicons name="share-outline" size={22} color={palette.foreground} accessible={false} />

@@ -1,5 +1,5 @@
 import type { RecommendedTopicsResponse } from '@/types/topic';
-import { get } from '@/utils';
+import { get } from '@/platform/http';
 
 export function getRecommendedTopics(
   page: number = 1,

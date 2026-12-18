@@ -2,9 +2,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BenefitItemCard } from '@/components/benefit-item-card';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassScreen } from '@/components/glass-surface';
+import { BenefitItemCard } from '@/components/benefits/benefit-item-card';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
+import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { Typography } from '@/constants/typography';
 import { createStyles } from '@/hooks/use-theme';
 import { useBenefits } from '@/store/benefits';
@@ -24,14 +25,16 @@ export default function EnterpriseBenefitsScreen() {
           <View style={styles.header}>
             <GlassBackToolbar onBack={() => router.canGoBack() ? router.back() : router.replace('/benefits')} />
           </View>
-          <FlatList
-            data={group?.items ?? []}
-            keyExtractor={item => item.id}
-            renderItem={({ item }) => <BenefitItemCard {...item} />}
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={!loading ? <Text dynamicTypeRamp="footnote" style={styles.empty}>{emptyMessage}</Text> : undefined}
-          />
+          {loading ? <ScreenLoading label="正在加载权益" /> : (
+            <FlatList
+              data={group?.items ?? []}
+              keyExtractor={item => item.id}
+              renderItem={({ item }) => <BenefitItemCard {...item} />}
+              contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}
+              ListEmptyComponent={<Text dynamicTypeRamp="footnote" style={styles.empty}>{emptyMessage}</Text>}
+            />
+          )}
         </View>
       </SafeAreaView>
     </GlassScreen>

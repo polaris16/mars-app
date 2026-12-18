@@ -14,13 +14,15 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
+    // Gluestack components use NativeWind internally; keep the app's styling rules on their consumers.
+    ignores: ['src/components/ui/gluestack/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           paths: [
             {
-              name: '@/components/ui/icon',
+              name: '@/components/ui/gluestack/icon',
               importNames: ['Icon'],
               message: '图标使用 @expo/vector-icons；这里只引入传给 CheckboxIcon 等表单控件的图形。',
             },
@@ -28,15 +30,16 @@ module.exports = defineConfig([
           patterns: [
             {
               group: [
-                '@/components/ui/*',
-                '!@/components/ui/input',
-                '!@/components/ui/checkbox',
-                '!@/components/ui/modal',
-                '!@/components/ui/icon',
-                '!@/components/ui/liquid-glass',
-                '!@/components/ui/gluestack-ui-provider',
+                '@/components/ui/gluestack/*',
+                '!@/components/ui/gluestack/input',
+                '!@/components/ui/gluestack/checkbox',
+                '!@/components/ui/gluestack/modal',
+                '!@/components/ui/gluestack/bottomsheet',
+                '!@/components/ui/gluestack/icon',
+                '!@/components/ui/gluestack/liquid-glass',
+                '!@/components/ui/gluestack/gluestack-ui-provider',
               ],
-              message: 'src/ 只使用 gluestack 的 Input、Checkbox、Modal；按钮等交互使用 src/components 中的组件。新增 gluestack 组件前先更新 DESIGN.md「组件与维护」和这里的允许列表。',
+              message: 'src/ 只使用 gluestack 的 Input、Checkbox、Modal、BottomSheet；按钮和底部弹层使用 src/components/ui/common 中的共享组件。新增 gluestack 组件前先更新 DESIGN.md「组件与维护」和这里的允许列表。',
             },
           ],
         },

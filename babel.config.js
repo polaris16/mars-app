@@ -1,10 +1,7 @@
 /* global __dirname */
 const path = require('node:path');
 
-const styledSourceDirectories = [
-  path.join(__dirname, 'src') + path.sep,
-  path.join(__dirname, 'components') + path.sep,
-];
+const sourceDirectory = path.join(__dirname, 'src') + path.sep;
 
 module.exports = function (api) {
   api.cache(true);
@@ -14,8 +11,7 @@ module.exports = function (api) {
     overrides: [
       {
         // Keep React Native's bootstrap modules out of NativeWind's import rewrite.
-        test: (filename) =>
-          styledSourceDirectories.some((directory) => filename?.startsWith(directory)),
+        test: (filename) => filename?.startsWith(sourceDirectory),
         presets: ['nativewind/babel'],
       },
     ],

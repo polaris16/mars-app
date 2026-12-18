@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import { get } from '@/utils';
+import { get } from '@/platform/http';
 
 export type BenefitEnterprise = {
   enterprise_id: number;
@@ -112,6 +112,12 @@ export const demoCodePlan: BenefitPackage = {
   }],
   contacts: [],
 };
+
+export const demoEnterpriseGroup = enterpriseBenefits({
+  enterprise: { enterprise_id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
+  card_count: demoCodePlan.cards.length,
+  packages: [demoCodePlan],
+});
 
 function bindingKey(accountId: string) {
   const suffix = Array.from(accountId, character => character.codePointAt(0)?.toString(16)).join('-');

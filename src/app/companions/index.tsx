@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ContentPressable, ContentSurface } from '@/components/content-surface';
-import { GlassBackToolbar } from '@/components/glass-back-toolbar';
-import { GlassPressable, GlassScreen } from '@/components/glass-surface';
+import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { companions, type Companion } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
@@ -95,7 +95,7 @@ export default function CompanionsScreen() {
       <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.page}>
           <View style={styles.header}>
-            <GlassBackToolbar title="预约青年伙伴" onBack={() => router.canGoBack() ? router.back() : router.replace('/benefits')} />
+            <GlassBackToolbar title="" onBack={() => router.canGoBack() ? router.back() : router.replace('/benefits')} />
             <GlassPressable
               accessibilityLabel={searchOpen ? '关闭搜索' : '搜索伙伴'}
               onPress={() => {

@@ -3,9 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 
+import { SessionGate } from '@/features/auth/session-gate';
 import { AuthProvider } from '@/store/AuthContext';
-import { GlassAccessibilityProvider } from '@/components/ui/liquid-glass';
-import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
+import { GlassAccessibilityProvider } from '@/components/ui/gluestack/liquid-glass';
+import { GluestackUIProvider } from '@/components/ui/gluestack/gluestack-ui-provider';
 import { AppThemeProvider, useTheme } from '@/hooks/use-theme';
 import '@/global.css';
 
@@ -45,15 +46,12 @@ function ThemedApp() {
   return (
     <ThemeProvider value={navigationTheme}>
       <AuthProvider>
+        <SessionGate />
         <StatusBar style="auto" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.screen } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="recorder" />
-          <Stack.Screen name="contacts" />
-          <Stack.Screen name="benefits" />
-          <Stack.Screen name="error" />
         </Stack>
       </AuthProvider>
     </ThemeProvider>

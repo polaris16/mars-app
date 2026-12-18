@@ -1,15 +1,9 @@
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 
 import {
-  demoCodePlan, demoServiceCode, enterpriseBenefits, fetchBenefitPlans, loadDemoBinding, saveDemoBinding,
+  demoEnterpriseGroup, demoServiceCode, enterpriseBenefits, fetchBenefitPlans, loadDemoBinding, saveDemoBinding,
 } from '@/services/benefits';
 import { redirectToError } from '@/utils/redirect-to-error';
-
-const demoEnterprise = enterpriseBenefits({
-  enterprise: { enterprise_id: 0, code: 'meike-demo', display_name: '美刻体验', icon_url: null, status: 'active' },
-  card_count: demoCodePlan.cards.length,
-  packages: [demoCodePlan],
-});
 
 type BenefitsProps = { accountId: string; authenticated: boolean };
 
@@ -22,9 +16,7 @@ function useBenefitsState({ accountId, authenticated }: BenefitsProps) {
     let active = true;
     void loadDemoBinding(accountId)
       .then(bound => { if (active) setHasBinding(bound); })
-      .catch(() => {
-        if (active) redirectToError();
-      });
+      .catch(() => { if (active) redirectToError(); });
     return () => { active = false; };
   }, [accountId]);
 
@@ -49,18 +41,13 @@ function useBenefitsState({ accountId, authenticated }: BenefitsProps) {
   function bindServiceCode(code: string) {
     if (code.trim().toUpperCase() !== demoServiceCode) return '服务码无效，请检查后重试。';
     if (hasBinding) return '该服务码已绑定。';
-    try {
-      saveDemoBinding(accountId);
-    } catch (error) {
-      redirectToError();
-      throw error;
-    }
+    saveDemoBinding(accountId);
     setHasBinding(true);
     return '';
   }
 
   return {
-    groups: hasBinding ? [demoEnterprise, ...groups] : groups,
+    groups: hasBinding ? [demoEnterpriseGroup, ...groups] : groups,
     loading: loading || hasBinding === null,
     bindingLoaded: hasBinding !== null,
     authenticated,

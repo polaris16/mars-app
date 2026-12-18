@@ -1,5 +1,5 @@
-import { ContentSurface } from '@/components/content-surface';
-import { GlassScreen } from '@/components/glass-surface';
+import { ContentSurface } from '@/components/ui/common/content-surface';
+import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
@@ -18,9 +18,9 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Ionicons } from '@expo/vector-icons';
 
-import { DarkButton } from '@/components/dark-button';
-import { Input, InputField } from '@/components/ui/input';
-import { useGlassAccessibility } from '@/components/ui/liquid-glass';
+import { DarkButton } from '@/components/ui/common/dark-button';
+import { Input, InputField } from '@/components/ui/gluestack/input';
+import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
 
 const PHONE_LENGTH = 11;
 const CODE_LENGTH = 6;

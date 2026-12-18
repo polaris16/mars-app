@@ -1,7 +1,7 @@
 import { createContext, useContext, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { Appearance, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
-import { useGlassAccessibility } from '@/components/ui/liquid-glass';
+import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
 import { DEFAULT_THEME, themeFor, type ColorScheme, type FeatureColorSet, type PaletteColors, type Theme } from '@/constants/colors';
 
 const ThemeContext = createContext<Theme>(DEFAULT_THEME);

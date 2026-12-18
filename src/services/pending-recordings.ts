@@ -1,8 +1,6 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import { redirectToError } from '@/utils/redirect-to-error';
-
 export interface PendingRecordingEntry {
   id: string;
   sessionId: number | null;
@@ -78,8 +76,7 @@ async function readNativeEntries(): Promise<PendingRecordingEntry[]> {
     const entries: unknown = JSON.parse(await file.text());
     return Array.isArray(entries) ? entries as PendingRecordingEntry[] : [];
   } catch {
-    redirectToError();
-    return [];
+    throw new Error('本地录音记录无法读取。');
   }
 }
 
@@ -99,8 +96,13 @@ export async function savePendingRecording(entry: PendingRecordingEntry, sourceU
       return;
     }
 
+    const source = new File(sourceUri);
+    const copy = new File(Paths.document, `pending-recording-${entry.id}.m4a`);
+    if (copy.exists) copy.delete();
+    await source.copy(copy);
+    const stored = { ...entry, uri: copy.uri };
     const entries = await readNativeEntries();
-    await writeNativeEntries([entry, ...entries.filter(current => current.id !== entry.id)]);
+    await writeNativeEntries([stored, ...entries.filter(current => current.id !== stored.id)]);
   });
 }
 
@@ -152,9 +154,10 @@ export async function removePendingRecording(id: string, uri?: string) {
       return;
     }
     const entries = await readNativeEntries();
+    const removed = entries.find(entry => entry.id === id);
     await writeNativeEntries(entries.filter(entry => entry.id !== id));
-    if (uri) {
-      const audioFile = new File(uri);
+    for (const fileUri of new Set([removed?.uri, uri].filter((value): value is string => Boolean(value)))) {
+      const audioFile = new File(fileUri);
       if (audioFile.exists) audioFile.delete();
     }
   });
