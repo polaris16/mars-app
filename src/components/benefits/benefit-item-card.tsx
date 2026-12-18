@@ -6,7 +6,7 @@ import { ContentSurface } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
-import type { BenefitCard } from '@/services/benefits';
+import type { BenefitCard } from '@/types/benefits';
 
 type BenefitItemCardProps = {
   benefit: BenefitCard;
@@ -39,8 +39,15 @@ export function BenefitItemCard({ benefit, planName, width }: BenefitItemCardPro
           <DarkButton
             label={label}
             accessibilityLabel={`${benefit.name}，${planName}，${label}`}
-            disabled={!available}
-            onPress={() => router.push('/companions')}
+            disabled={!available || benefit.available_balance_id == null}
+            onPress={() => {
+              if (benefit.available_balance_id == null) return;
+              if (benefit.available_balance_id === 14) {
+                router.push('/try-on');
+                return;
+              }
+              router.push({ pathname: '/companions', params: { balanceId: String(benefit.available_balance_id) } });
+            }}
           />
         </View>
       </View>

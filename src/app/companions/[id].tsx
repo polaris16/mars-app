@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,42 +10,64 @@ import { ContentPressable, ContentSurface } from '@/components/ui/common/content
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
-import { companions, type Companion, type CompanionFeedback } from '@/constants/companions';
+import { companions, type CompanionFeedback } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
-import { formatBookingTime } from '@/services/companion-booking';
-import { useCompanionSession } from '@/store/companion-session';
+import { fetchYouthPartnerDetail } from '@/services/benefits';
+import type { YouthPartnerDetail } from '@/types/youth-partner';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { redirectToError } from '@/utils/redirect-to-error';
 
 export default function CompanionDetailsScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const companion = companions.find(item => item.id === id);
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([id, attempt]);
+  const [result, setResult] = useState<{ key: string; data?: YouthPartnerDetail; error?: string } | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (!id) return;
+    void fetchYouthPartnerDetail(id).then(data => {
+      if (active) setResult({ key: requestKey, data });
+    }).catch(error => {
+      if (active) setResult({ key: requestKey, error: error instanceof Error ? error.message : '加载伙伴详情失败' });
+    });
+    return () => { active = false; };
+  }, [id, requestKey]);
+  const current = result?.key === requestKey ? result : null;
   const goBack = () => router.canGoBack() ? router.back() : router.replace('/companions');
 
-  if (companion) return <CompanionDetails key={companion.id} companion={companion} onBack={goBack} />;
+  if (current?.data) return <CompanionDetails key={id} companion={current.data} onBack={goBack} />;
 
   return (
     <GlassScreen>
       <SafeAreaView style={styles.page}>
         <View style={styles.header}><GlassBackToolbar title="青年伙伴详情" onBack={goBack} /></View>
-        <ContentSurface style={styles.unavailable}>
-          <Text dynamicTypeRamp="subheadline" style={styles.secondary}>找不到这位青年伙伴。</Text>
-        </ContentSurface>
+        {id && !current ? <ScreenLoading label="正在加载伙伴详情" /> : (
+          <ContentSurface style={styles.unavailable}>
+            <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{current?.error ?? '找不到这位青年伙伴。'}</Text>
+            {id && <ContentPressable onPress={() => setAttempt(value => value + 1)} tone="muted" surfaceStyle={styles.iconButton}>
+              <Ionicons name="refresh" size={20} color={styles.heading.color} accessible={false} />
+            </ContentPressable>}
+          </ContentSurface>
+        )}
       </SafeAreaView>
     </GlassScreen>
   );
 }
 
-function CompanionDetails({ companion, onBack }: { companion: Companion; onBack: () => void }) {
+function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail; onBack: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
-  const router = useRouter();
-  const { id, name, role, description, profile, availability, portrait, message, rating, reviews, skills } = companion;
-  const { bookings, favorites, toggleFavorite } = useCompanionSession();
-  const [panel, setPanel] = useState<'chat' | 'share' | null>(null);
-  const booking = bookings[id];
-  const favorite = favorites.includes(id);
+  const { display_name: name, education_label: role, major, bio, photo, message_to_users: message,
+    average_rating: rating, rating_count: reviews, specialties: skills } = companion;
+  const [panel, setPanel] = useState<'chat' | 'share' | 'favorite' | 'book' | null>(null);
+  const favorite = companion.is_marked;
+  const description = [major, bio].filter(Boolean).join(' · ');
+  const availability = companion.availability_label === 'today' ? '今日可约'
+    : companion.availability_label === 'tomorrow' ? '可约明天'
+      : companion.availability_label === 'this_week' ? '可约本周' : '暂无可约时间';
+  const demoFeedback = companions.find(item => item.profile?.feedback.length)?.profile?.feedback ?? [];
   const shareMessage = `美刻青年伙伴 · ${name}\n${role} · ${description}\n擅长 ${skills.join('、')}`;
 
   const shareProfile = async () => {
@@ -70,23 +92,15 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
             <GlassPressable accessibilityLabel={`分享${name}的资料`} onPress={shareProfile} surfaceStyle={styles.iconButton}>
               <Ionicons name="share-outline" size={22} color={palette.foreground} accessible={false} />
             </GlassPressable>
-            <GlassPressable accessibilityLabel={favorite ? '取消收藏' : '收藏伙伴'} accessibilityState={{ selected: favorite }} onPress={() => toggleFavorite(id)} surfaceStyle={styles.iconButton}>
+            <GlassPressable accessibilityLabel={favorite ? '已收藏' : '未收藏'} accessibilityState={{ selected: favorite }} onPress={() => setPanel('favorite')} surfaceStyle={styles.iconButton}>
               <Ionicons name={favorite ? 'bookmark' : 'bookmark-outline'} size={21} color={palette.foreground} accessible={false} />
             </GlassPressable>
           </View>
         </View>
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {booking && (
-            <ContentSurface style={styles.messageCard}>
-              <Text accessibilityLiveRegion="polite" accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>已记录预约意向（演示）</Text>
-              <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{formatBookingTime(booking)}</Text>
-              <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{booking.address.detail}</Text>
-              {booking.note ? <Text dynamicTypeRamp="subheadline" style={styles.secondary}>留言 · {booking.note}</Text> : null}
-            </ContentSurface>
-          )}
           <View style={styles.portraitFrame}>
-            <Image source={profile?.portrait ?? portrait} contentFit="cover" style={StyleSheet.absoluteFill} accessible={false} />
+            {photo && <Image source={photo.image_url} contentFit="cover" style={StyleSheet.absoluteFill} accessible={false} />}
             <View style={styles.availability}>
               <View style={styles.availabilityDot} />
               <Text dynamicTypeRamp="footnote" style={styles.caption}>{availability}</Text>
@@ -96,20 +110,24 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
           <View style={styles.identity}>
             <View style={styles.identityHeading}>
               <Text accessibilityRole="header" dynamicTypeRamp="title1" style={styles.name}>{name}</Text>
-              <Text dynamicTypeRamp="footnote" style={styles.tag}>{role}</Text>
+              {role && <Text dynamicTypeRamp="footnote" style={styles.tag}>{role}</Text>}
             </View>
             <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{description}</Text>
+            {companion.earliest_start_at && <Text dynamicTypeRamp="footnote" style={styles.caption}>
+              最早可约 {formatEarliest(companion.earliest_start_at)}
+            </Text>}
           </View>
 
           <View style={styles.stats}>
-            {profile && <Stat label="服务时长" value={profile.hours} />}
-            <Stat label="好评评分" value={rating.toFixed(1)} icon="star" />
+            <Stat label="服务时长" value={formatDuration(companion.total_service_seconds)} />
+            <Stat label="好评评分" value={rating == null ? '暂无评分' : rating.toFixed(1)} icon="star" />
+            <Stat label="完成服务" value={String(companion.completed_service_count) + ' 次'} />
           </View>
 
           <View style={styles.section}>
             <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>擅长领域</Text>
             <View style={styles.wrap}>
-              {(profile?.skills ?? skills).map(skill => <Text key={skill} dynamicTypeRamp="footnote" style={styles.tag}>{skill}</Text>)}
+              {skills.map(skill => <Text key={skill} dynamicTypeRamp="footnote" style={styles.tag}>{skill}</Text>)}
             </View>
           </View>
 
@@ -118,36 +136,34 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
               <View style={styles.symbol}><Ionicons name="chatbubble-ellipses-outline" size={18} color={palette.subtleForeground} accessible={false} /></View>
               <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>伙伴寄语</Text>
             </View>
-            <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{message}</Text>
+            <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{message || '暂无伙伴寄语'}</Text>
           </ContentSurface>
 
           <View style={styles.section}>
             <View style={styles.sectionHeading}>
               <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>交流反馈</Text>
-              <Text dynamicTypeRamp="footnote" style={styles.caption}>{profile?.reviews ?? `${reviews}反馈`}</Text>
+              <Text dynamicTypeRamp="footnote" style={styles.caption}>{reviews} 条反馈 · 内容为演示数据</Text>
             </View>
-            {profile ? profile.feedback.map(feedback => <FeedbackCard key={feedback.author} feedback={feedback} />) : (
-              <Text dynamicTypeRamp="subheadline" style={styles.secondary}>暂无可展示的反馈详情</Text>
-            )}
+            {demoFeedback.map(feedback => <FeedbackCard key={feedback.author} feedback={feedback} />)}
           </View>
         </ScrollView>
 
         <View style={styles.footer}>
           <View style={styles.footerActions}>
-            <ContentPressable accessibilityLabel={`私聊${name}`} onPress={() => setPanel('chat')} tone="muted" surfaceStyle={styles.chatButton}>
+            <ContentPressable accessibilityLabel={`私聊${name}`} disabled={!companion.can_consult} onPress={() => setPanel('chat')} tone="muted" surfaceStyle={styles.chatButton}>
               <Ionicons name="chatbubble-outline" size={21} color={palette.foreground} accessible={false} />
               <Text dynamicTypeRamp="footnote" style={styles.actionLabel}>私聊</Text>
             </ContentPressable>
             <ContentPressable
-              accessibilityLabel={booking ? '已记录预约意向' : `立即预约${name}`}
-              disabled={Boolean(booking)}
-              tone={booking ? 'muted' : 'dark'}
-              onPress={() => router.push({ pathname: '/companions/booking/[id]', params: { id } })}
+              accessibilityLabel={`立即预约${name}`}
+              disabled={!companion.can_book}
+              tone={companion.can_book ? 'dark' : 'muted'}
+              onPress={() => setPanel('book')}
               style={styles.bookTarget}
               surfaceStyle={styles.bookButton}
             >
-              <Text dynamicTypeRamp="headline" style={[styles.bookLabel, booking ? styles.bookLabelRecorded : undefined]}>{booking ? '已记录' : '立即预约'}</Text>
-              <Ionicons name={booking ? 'checkmark' : 'calendar-outline'} size={19} color={booking ? palette.mutedForeground : palette.primaryForeground} accessible={false} />
+              <Text dynamicTypeRamp="headline" style={[styles.bookLabel, !companion.can_book ? styles.bookLabelRecorded : undefined]}>{companion.can_book ? '立即预约' : '暂不可预约'}</Text>
+              <Ionicons name="calendar-outline" size={19} color={companion.can_book ? palette.primaryForeground : palette.mutedForeground} accessible={false} />
             </ContentPressable>
           </View>
         </View>
@@ -155,7 +171,7 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
 
       <BottomSheet
         visible={panel !== null}
-        title={panel === 'chat' ? '私聊咨询' : '分享伙伴资料'}
+        title={panel === 'chat' ? '私聊咨询' : panel === 'favorite' ? '收藏状态' : panel === 'book' ? '预约' : '分享伙伴资料'}
         onClose={() => setPanel(null)}
         closeLabel="关闭"
         closeVariant="glass-icon"
@@ -164,13 +180,29 @@ function CompanionDetails({ companion, onBack }: { companion: Companion; onBack:
         {panel !== null && (
           <BottomSheetScrollView>
             <Text selectable={panel === 'share'} dynamicTypeRamp="subheadline" style={styles.secondary}>
-              {panel === 'chat' ? '私聊服务暂未开放。' : shareMessage}
+              {panel === 'chat' ? '私聊服务暂未接入。'
+                : panel === 'favorite' ? (favorite ? '已收藏。收藏操作暂未接入。' : '未收藏。收藏操作暂未接入。')
+                  : panel === 'book' ? '预约操作暂未接入。' : shareMessage}
             </Text>
           </BottomSheetScrollView>
         )}
       </BottomSheet>
     </GlassScreen>
   );
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours} 小时 ${minutes % 60} 分钟` : `${minutes} 分钟`;
+}
+
+function formatEarliest(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '时间待确认';
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(date) + '（北京时间）';
 }
 
 function Stat({ label, value, icon }: { label: string; value: string; icon?: 'star' }) {

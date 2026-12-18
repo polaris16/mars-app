@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,33 +8,40 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
-import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
-import { companions, type Companion } from '@/constants/companions';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Typography } from '@/constants/typography';
 import { useInputHeight } from '@/hooks/use-input-height';
+import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
+import { fetchYouthPartners } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
 import { useCompanionSession } from '@/store/companion-session';
-
-const filters = ['全部', '今日可约', '高分推荐', '应用心理', '数码达人', '生活纪实'] as const;
-type Filter = typeof filters[number];
-
-const availabilityKeys = { 今日可约: 'today', 可约明天: 'tomorrow', 可约本周: 'thisWeek' } as const;
+import type { YouthPartner } from '@/types/youth-partner';
 
 const contentMaxWidth = 680;
 const pagePadding = 16;
 const cardGap = 12;
+const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
 
-function matchesFilter(companion: Companion, filter: Filter) {
-  switch (filter) {
-    case '全部': return true;
-    case '今日可约': return companion.availability === filter;
-    case '高分推荐': return companion.rating >= 5;
-    default: return companion.topics.includes(filter);
+function availabilityText(partner: YouthPartner) {
+  switch (partner.availability_label) {
+    case 'today': return '今日可约';
+    case 'tomorrow': return '可约明天';
+    case 'this_week': return '可约本周';
+    default: return '暂无可约时间';
   }
 }
 
-function searchableText(companion: Companion) {
-  return [companion.name, companion.role, companion.description, ...companion.skills, ...companion.topics].join(' ').toLowerCase();
+function searchableText(partner: YouthPartner) {
+  return [partner.display_name, partner.education_label, partner.major, partner.bio, ...partner.tags].join(' ').toLowerCase();
+}
+
+function matchesFilter(partner: YouthPartner, filter: string) {
+  if (filter === '全部') return true;
+  if (filter === '今日可约') return partner.availability_label === 'today';
+  if (filter === '高分推荐') return partner.average_rating != null && partner.average_rating >= 4.5;
+  return partner.tags.includes(filter);
 }
 
 export default function CompanionsScreen() {
@@ -47,7 +54,32 @@ export default function CompanionsScreen() {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const inputHeight = useInputHeight();
-  const [filter, setFilter] = useState<Filter>('全部');
+  const { balanceId } = useLocalSearchParams<{ balanceId?: string }>();
+  const [reload, setReload] = useState(0);
+  const requestKey = JSON.stringify([balanceId, reload]);
+  const [result, setResult] = useState<{ key: string; partners: YouthPartner[]; error: string } | null>(null);
+  const partners = result?.key === requestKey ? result.partners : [];
+  const loading = Boolean(balanceId) && result?.key !== requestKey;
+  const error = !balanceId ? '缺少权益余额，请从权益页面进入。' : result?.key === requestKey ? result.error : '';
+  const [filter, setFilter] = useState('全部');
+  useEffect(() => {
+    let active = true;
+    if (!balanceId) return;
+    async function loadPartners() {
+      const all: YouthPartner[] = [];
+      for (let page = 1; active; page++) {
+        const response = await fetchYouthPartners(balanceId!, page);
+        if (!active) return;
+        all.push(...response.items);
+        if (!response.items.length || page * response.page_size >= response.total) break;
+      }
+      if (active) setResult({ key: requestKey, partners: all, error: '' });
+    }
+    void loadPartners().catch(error => {
+      if (active) setResult({ key: requestKey, partners: [], error: error instanceof Error ? error.message : '加载伙伴失败' });
+    });
+    return () => { active = false; };
+  }, [balanceId, requestKey]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [recommendedId, setRecommendedId] = useState<string | null>(null);
@@ -60,10 +92,11 @@ export default function CompanionsScreen() {
   const singleColumn = fontScale >= 1.5 || availableWidth < 300;
   const cardWidth = singleColumn ? availableWidth : (availableWidth - cardGap) / 2;
   const keyword = query.trim().toLowerCase();
-  const visibleCompanions = companions.filter(companion => matchesFilter(companion, filter) && searchableText(companion).includes(keyword));
-  const recommended = visibleCompanions.find(companion => companion.id === recommendedId);
+  const filters = ['全部', '今日可约', '高分推荐', ...new Set(partners.flatMap(partner => partner.tags))].filter((item, index, all) => all.indexOf(item) === index);
+  const visibleCompanions = partners.filter(companion => matchesFilter(companion, filter) && searchableText(companion).includes(keyword));
+  const recommended = visibleCompanions.find(companion => String(companion.partner_id) === recommendedId);
   const orderedCompanions = recommended
-    ? [recommended, ...visibleCompanions.filter(companion => companion.id !== recommended.id)]
+    ? [recommended, ...visibleCompanions.filter(companion => companion.partner_id !== recommended.partner_id)]
     : visibleCompanions;
 
   const showNotice = (message: string) => {
@@ -77,12 +110,12 @@ export default function CompanionsScreen() {
     Keyboard.dismiss();
     const interests = (user?.interests ?? []).map(interest => interest.trim().toLowerCase()).filter(Boolean);
     const matches = visibleCompanions
-      .filter(companion => !bookings[companion.id])
+      .filter(companion => !bookings[String(companion.partner_id)])
       .map(companion => ({ companion, overlap: interests.filter(interest => searchableText(companion).includes(interest)).length }))
-      .sort((left, right) => right.overlap - left.overlap || right.companion.rating - left.companion.rating);
+      .sort((left, right) => right.overlap - left.overlap || (right.companion.average_rating ?? 0) - (left.companion.average_rating ?? 0));
     const match = matches[0]?.companion;
-    setRecommendedId(match?.id ?? null);
-    showNotice(match ? `演示推荐 · ${match.name}` : '当前筛选下暂无可推荐的伙伴');
+    setRecommendedId(match ? String(match.partner_id) : null);
+    showNotice(match ? `推荐 · ${match.display_name}` : '当前筛选下暂无可推荐的伙伴');
   };
 
   const openCompanion = (id: string) => {
@@ -157,15 +190,20 @@ export default function CompanionsScreen() {
               ))}
             </ScrollView>
 
-            {orderedCompanions.length ? (
+            {loading ? <ScreenLoading label="正在加载伙伴" /> : error ? (
+              <ContentSurface style={styles.empty}>
+                <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{error}</Text>
+                {balanceId && <ContentPressable onPress={() => setReload(value => value + 1)} surfaceStyle={styles.filter}><Text style={styles.filterLabel}>重试</Text></ContentPressable>}
+              </ContentSurface>
+            ) : orderedCompanions.length ? (
               <View style={styles.grid}>
                 {orderedCompanions.map(companion => (
                   <CompanionCard
-                    key={companion.id}
+                    key={companion.partner_id}
                     companion={companion}
                     width={cardWidth}
-                    booked={Boolean(bookings[companion.id])}
-                    onOpen={() => openCompanion(companion.id)}
+                    booked={Boolean(bookings[String(companion.partner_id)])}
+                    onOpen={() => openCompanion(String(companion.partner_id))}
                   />
                 ))}
               </View>
@@ -196,48 +234,48 @@ export default function CompanionsScreen() {
   );
 }
 
-function CompanionCard({ companion, width, booked, onOpen }: { companion: Companion; width: number; booked: boolean; onOpen: () => void }) {
+function CompanionCard({ companion, width, booked, onOpen }: { companion: YouthPartner; width: number; booked: boolean; onOpen: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
   const featureColors = useFeatureColors();
-  const { name, portrait, role, description, skills, availability, rating, reviews } = companion;
-  const summary = [name, role, description, availability, ...skills, `评分 ${rating.toFixed(1)}，评价 ${reviews}`];
-  if (booked) summary.push('已记录预约意向');
-
+  const { display_name: name, education_label: role, major, bio, tags: skills, average_rating: rating, rating_count: reviews } = companion;
+  const availability = availabilityText(companion);
+  const date = companion.earliest_start_at ? new Date(companion.earliest_start_at) : null;
+  const earliest = date && !Number.isNaN(date.getTime()) ? timeFormatter.format(date) : null;
+  const color = companion.availability_label === 'today' ? featureColors.availability.today
+    : companion.availability_label === 'tomorrow' ? featureColors.availability.tomorrow
+      : featureColors.availability.thisWeek;
   return (
     <ContentPressable
-      accessibilityLabel={summary.join('，')}
+      accessibilityLabel={[name, role, major, availability, ...skills, rating == null ? '暂无评分' : '评分 ' + rating.toFixed(1) + '，评价 ' + reviews + ' 次'].filter(Boolean).join('，')}
       accessibilityHint="打开伙伴详情"
       onPress={onOpen}
       style={{ width }}
       surfaceStyle={styles.card}
     >
       <View style={styles.portraitFrame}>
-        <Image source={portrait} style={styles.portrait} contentFit="cover" accessible={false} />
+        {companion.photo && <Image source={companion.photo.image_url} style={styles.portrait} contentFit="cover" accessible={false} />}
         <View style={styles.availability}>
-          <View style={[styles.dot, { backgroundColor: featureColors.availability[availabilityKeys[availability]] }]} />
+          <View style={[styles.dot, { backgroundColor: color }]} />
           <Text dynamicTypeRamp="caption1" style={styles.availabilityLabel}>{availability}</Text>
         </View>
       </View>
-
       <View style={styles.cardDetails}>
         <View style={styles.cardHeading}>
           <Text dynamicTypeRamp="headline" style={styles.name}>{name}</Text>
-          <Text dynamicTypeRamp="caption1" style={styles.caption}>{role}</Text>
+          {role && <Text dynamicTypeRamp="caption1" style={styles.caption}>{role}</Text>}
         </View>
-        <Text dynamicTypeRamp="footnote" style={styles.secondary}>{description}</Text>
+        {[major, bio].filter(Boolean).join(' · ') ? <Text dynamicTypeRamp="footnote" style={styles.secondary}>{[major, bio].filter(Boolean).join(' · ')}</Text> : null}
+        {earliest && <Text dynamicTypeRamp="caption1" style={styles.caption}>最早可约 {earliest}（北京时间）</Text>}
         <View style={styles.tags}>
-          {skills.map(skill => (
-            <Text key={skill} dynamicTypeRamp="caption1" style={[styles.caption, styles.tag]}>{skill}</Text>
-          ))}
+          {skills.map(skill => <Text key={skill} dynamicTypeRamp="caption1" style={[styles.caption, styles.tag]}>{skill}</Text>)}
         </View>
       </View>
-
       <View style={styles.cardFooter}>
         <View style={styles.rating}>
           <Ionicons name="star" size={14} color={featureColors.ratingStar} accessible={false} />
-          <Text dynamicTypeRamp="footnote" style={styles.ratingLabel}>{rating.toFixed(1)}</Text>
-          <Text dynamicTypeRamp="caption1" style={styles.caption}>({reviews})</Text>
+          <Text dynamicTypeRamp="footnote" style={styles.ratingLabel}>{rating == null ? '暂无评分' : rating.toFixed(1)}</Text>
+          <Text dynamicTypeRamp="caption1" style={styles.caption}>({reviews}次)</Text>
         </View>
         <View style={styles.cardIndicator}>
           {booked && <Text dynamicTypeRamp="caption1" style={styles.caption}>已记录</Text>}
