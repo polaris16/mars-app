@@ -1,358 +1,179 @@
-import { sha256File, uploadFileToOss } from '@/services/oss-utils';
-import {
-    getPendingRecordingBlob,
-    updatePendingRecording,
-    type PendingRecordingEntry,
-} from '@/services/pending-recordings';
-import {
-    RECORDING_STS_TOKEN_VALIDITY_MS,
-} from '@/services/recording-upload-config';
+import { ApiError, delete as deleteRequest, get, post } from '@/platform/http';
+import { OssUploadError, sha256File, uploadFileToOss, uploadFileWithSignedPut } from '@/services/oss-utils';
+import { getPendingRecordingBlob } from '@/services/pending-recordings';
+import type { PendingRecordingEntry, SavedRecording } from '@/services/recording-task';
+import { RECORDING_STS_TOKEN_VALIDITY_MS } from '@/services/recording-upload-config';
 import type {
-    AttachmentUploadAuthorizationItem,
-    AttachmentUploadAuthorizationResponse,
-    MaterialUploadAuthorizationRequest,
-    MaterialUploadAuthorizationResponse,
-    MaterialUploadBatchCompleteRequest,
-    RecordingAttachment,
-    RecordingSession,
-    RecordingSessionDetail,
-    RecordingSessionsResponse,
-    RecordingSourceUploadAuthorization,
-    RecordingSourceUploadCompleteResponse,
-    RecordingSourceUploadRequest
+  AttachmentUploadAuthorizationItem,
+  AttachmentUploadAuthorizationResponse,
+  MaterialUploadAuthorizationRequest,
+  MaterialUploadAuthorizationResponse,
+  MaterialUploadBatchCompleteRequest,
+  RecordingAttachment,
+  RecordingSession,
+  RecordingSessionDetail,
+  RecordingSessionsResponse,
+  RecordingSourceUploadAuthorization,
+  RecordingSourceUploadCompleteResponse,
+  RecordingUploadFailure,
 } from '@/types/recording';
-import { delete as deleteRequest, get, post } from '@/platform/http';
-import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-interface LocalRecordingFile {
-  filename: string;
-  contentType: string;
-  sizeBytes: number;
-  sha256: string;
-  upload: (authorization: RecordingSourceUploadAuthorization) => Promise<UploadReceipt>;
-}
+const MATERIALS = '/api/v2/recording-sessions/material-uploads';
 
-interface UploadReceipt {
-  uploadUrl: string;
-  etag: string;
-  versionId: string;
-}
+export class RecordingSyncError extends Error {
+  readonly action: 'retry' | 'login' | 'stop';
 
-function filenameFromUri(uri: string, fallbackExtension: string): string {
-  const lastSegment = uri.split(/[/?#]/).filter(Boolean).at(-1);
-  if (!lastSegment || lastSegment.startsWith('blob:')) return `recording-${Date.now()}.${fallbackExtension}`;
-  try {
-    return decodeURIComponent(lastSegment);
-  } catch {
-    return lastSegment;
+  constructor(message: string, action: RecordingSyncError['action'] = 'stop') {
+    super(message);
+    this.action = action;
   }
 }
 
-function formatSha256(buffer: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
+export function recordingSyncError(error: unknown): RecordingSyncError {
+  if (error instanceof RecordingSyncError) return error;
+  if (error instanceof ApiError) {
+    const status = error.status;
+    if (status === 401) return new RecordingSyncError('请重新登录后继续同步。', 'login');
+    if (status && status < 500 && status !== 408 && status !== 429) {
+      return new RecordingSyncError(error.message);
+    }
+  }
+  if (error instanceof OssUploadError && !error.retryable) {
+    return new RecordingSyncError('存储服务拒绝了上传，请检查后重试。');
+  }
+  return new RecordingSyncError('暂时无法同步，将自动重试。', 'retry');
 }
 
-const TOKEN_EXPIRY_SAFETY_MS = 15_000;
-const DEFAULT_RECORDING_SAMPLE_RATE_HZ = 44_100;
-
-function wait(milliseconds: number) {
-  return new Promise<void>(resolve => setTimeout(resolve, milliseconds));
+function itemError(item: RecordingUploadFailure): RecordingSyncError {
+  if (item.error?.code === 'authorization_expired' && item.error.retryable === false) {
+    return new RecordingSyncError('服务端上传授权已失效，已保留本机录音。');
+  }
+  return new RecordingSyncError(item.error?.message || '无法保存录音。', item.error?.retryable ? 'retry' : 'stop');
 }
 
-async function inspectRecordingFile(uri: string): Promise<LocalRecordingFile> {
+async function inspectRecordingFile(entry: PendingRecordingEntry) {
   if (Platform.OS === 'web') {
-    const pendingId = uri.startsWith('pending-recording://') ? uri.slice('pending-recording://'.length) : null;
-    let blob: Blob;
-    if (pendingId) {
-      const storedBlob = await getPendingRecordingBlob(pendingId);
-      if (!storedBlob) throw new Error('找不到已保存的本地录音文件。');
-      blob = storedBlob;
-    } else {
-      const fileResponse = await fetch(uri);
-      if (!fileResponse.ok) throw new Error(`读取本地录音失败 (${fileResponse.status})`);
-      blob = await fileResponse.blob();
-    }
-    if (blob.size <= 0) throw new Error('录音文件为空。');
-    if (!globalThis.crypto?.subtle) throw new Error('当前浏览器环境不支持计算录音文件校验值。');
-    const sha256 = formatSha256(await globalThis.crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
-    const contentType = (blob.type || 'audio/webm').split(';', 1)[0];
-    const extension = contentType.includes('webm') ? 'webm' : 'm4a';
-    const uriFilename = filenameFromUri(uri, extension);
-    const filename = /\.[a-z0-9]{2,5}$/i.test(uriFilename)
-      ? uriFilename
-      : `recording-${Date.now()}.${extension}`;
-    return {
-      filename,
-      contentType,
-      sizeBytes: blob.size,
-      sha256,
-      upload: async authorization => {
-        console.log('[recording-upload] OSS web multipart POST starting', {
-          filename,
-          sizeBytes: blob.size,
-          contentType,
-        });
-        let receipt: UploadReceipt;
-        try {
-          receipt = await uploadFileToOss(
-            new File(uri),
-            authorization,
-            contentType,
-            filename
-          );
-        } catch (error) {
-          console.error('[recording-upload] OSS web multipart POST network error', error);
-          throw error;
-        }
-        console.log('[recording-upload] OSS web multipart POST response', {
-          etag: receipt.etag,
-          versionId: receipt.versionId,
-        });
-        return receipt;
-      },
-    };
+    const file = await getPendingRecordingBlob(entry.ownerId, entry.id);
+    if (!file?.size) throw new RecordingSyncError('本地录音文件不存在或为空。');
+    if (!globalThis.crypto?.subtle) throw new RecordingSyncError('当前环境不支持计算文件校验值。');
+    const hash = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    const sha256 = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+    const contentType = (file.type || 'audio/webm').split(';', 1)[0];
+    return { file, contentType, sha256, extension: contentType.includes('webm') ? 'webm' : 'm4a' };
   }
-
-  const file = new File(uri);
-  if (!file.exists) throw new Error('找不到本地录音文件。');
-  if (file.size <= 0) throw new Error('录音文件为空。');
-  const contentType = 'audio/m4a';
-  const filename = file.name || filenameFromUri(uri, 'm4a');
-
-  return {
-    filename,
-    contentType,
-    sizeBytes: file.size,
-    sha256: await sha256File(file),
-    upload: async authorization => {
-      console.log('[recording-upload] OSS native multipart POST starting', {
-        filename,
-        sizeBytes: file.size,
-        contentType,
-      });
-      try {
-        const receipt = await uploadFileToOss(file, authorization, contentType, filename);
-        console.log('[recording-upload] OSS native multipart POST response', {
-          etag: receipt.etag,
-          versionId: receipt.versionId,
-        });
-        return receipt;
-      } catch (error) {
-        console.error('[recording-upload] OSS native multipart POST error', error);
-        throw error;
-      }
-    },
-  };
+  const file = new File(entry.uri);
+  if (!file.exists || file.size <= 0) throw new RecordingSyncError('本地录音文件不存在或为空。');
+  return { file, contentType: 'audio/m4a', sha256: await sha256File(file), extension: 'm4a' };
 }
 
-async function runPendingRecordingUpload(
-  originalEntry: PendingRecordingEntry
-): Promise<RecordingSourceUploadCompleteResponse> {
-  const localFile = await inspectRecordingFile(originalEntry.uri);
-  let entry: PendingRecordingEntry = {
-    ...originalEntry,
-    sampleRateHz: originalEntry.sampleRateHz || DEFAULT_RECORDING_SAMPLE_RATE_HZ,
-    clientFileId: originalEntry.clientFileId ?? Crypto.randomUUID(),
-    stage: originalEntry.stage ?? 'authorize',
-    uploadRetryCount: originalEntry.uploadRetryCount ?? 0,
-  };
-  let authorization: RecordingSourceUploadAuthorization | null = null;
-
-  if (entry.nextAttemptAt && entry.nextAttemptAt > Date.now()) {
-    await wait(entry.nextAttemptAt - Date.now());
-    entry = { ...entry, nextAttemptAt: undefined };
-  }
-
-  if (entry.stage === 'upload') {
-    entry = {
-      ...entry,
-      stage: 'authorize',
-      assetId: undefined,
-      uploadRetryCount: 0,
-      authorizationExpiresAt: undefined,
-      uploadReceipt: undefined,
-    };
-  }
-  await updatePendingRecording(entry);
-
-  while (true) {
-    if (entry.stage === 'authorize') {
-      const item: RecordingSourceUploadRequest = {
-        client_file_id: entry.clientFileId!,
-        purpose: 'recording',
-        filename: `recording-${entry.clientFileId}.${localFile.filename.split('.').pop() || 'm4a'}`,
-        media_type: 'audio',
-        content_type: localFile.contentType,
-        size_bytes: localFile.sizeBytes,
-        sha256: localFile.sha256,
-        preferred_region: 'cn-beijing',
-      };
-      const request: MaterialUploadAuthorizationRequest = {
-        items: [item],
-        ...(entry.sessionId != null ? { session_id: entry.sessionId } : {}),
-        ...(entry.topicId != null ? { topic_id: entry.topicId } : {}),
-        duplicate_mode: 'ask',
-      };
-      const response = await post<MaterialUploadAuthorizationResponse>(
-          '/api/v2/recording-sessions/material-uploads/batch',
-          request
-        );
-        if (!Number.isFinite(response.session_id)) {
-          throw new Error('服务器未返回有效的录音会话 ID。');
-        }
-
-        const result = response.items.find(current => current.client_file_id === entry.clientFileId);
-        if (!result || !Number.isFinite(result.asset_id)) {
-          throw new Error('服务器返回的录音上传授权信息无效。');
-        }
-
-        entry = { ...entry, sessionId: response.session_id };
-
-        if (result.status === 'reused') {
-          // 换一个客户端文件编号再传，避免这次录音被当成已有文件、不再生成新片段。
-          entry = {
-            ...entry,
-            sessionId: response.session_id,
-            clientFileId: Crypto.randomUUID(),
-            stage: 'authorize',
-            assetId: undefined,
-            uploadRetryCount: 0,
-            authorizationExpiresAt: undefined,
-            uploadReceipt: undefined,
-          };
-          await updatePendingRecording(entry);
-          return {
-            status: 'reused',
-            asset_id: result.asset_id,
-            client_file_id: entry.clientFileId,
-            session_id: response.session_id,
-          };
-        }
-
-        if (result.status !== 'upload_required' || !result.authorization || result.authorization.type !== 'sts') {
-          throw new Error('服务器返回的录音上传授权信息无效。');
-        }
-
-        authorization = {
-          status: result.status,
-          client_file_id: result.client_file_id,
-          asset_id: result.asset_id,
-          provider: result.provider,
-          region: result.region,
-          bucket: result.bucket,
-          object_key: result.object_key,
-          expires_at: result.expires_at,
-          authorization: result.authorization,
-        };
-        const returnedExpirations = [result.expires_at, result.authorization.Expiration]
-          .map(value => Date.parse(value))
-          .filter(value => Number.isFinite(value));
-        const serverExpiry = returnedExpirations.length ? Math.min(...returnedExpirations) : Number.POSITIVE_INFINITY;
-        const configuredExpiry = Date.now() + RECORDING_STS_TOKEN_VALIDITY_MS;
-        const expiresAt = new Date(Math.min(serverExpiry, configuredExpiry)).toISOString();
-        entry = {
-          ...entry,
-          stage: 'upload',
-          assetId: result.asset_id,
-          uploadRetryCount: 0,
-          authorizationExpiresAt: expiresAt,
-          uploadReceipt: undefined,
-          nextAttemptAt: undefined,
-        };
-        await updatePendingRecording(entry);
-      continue;
-    }
-
-    if (entry.stage === 'upload') {
-      const expiration = entry.authorizationExpiresAt ? Date.parse(entry.authorizationExpiresAt) : 0;
-      if (!authorization || !entry.assetId || expiration <= Date.now() + TOKEN_EXPIRY_SAFETY_MS) {
-        entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0, authorizationExpiresAt: undefined };
-        await updatePendingRecording(entry);
-        authorization = null;
-        continue;
-      }
-
-      const receipt = await localFile.upload(authorization);
-      entry = { ...entry, stage: 'complete', uploadReceipt: receipt };
-      await updatePendingRecording(entry);
-      continue;
-    }
-
-    if (entry.stage === 'complete') {
-      if (entry.sessionId == null || !entry.assetId || !entry.uploadReceipt) {
-        entry = { ...entry, stage: 'authorize', assetId: undefined, uploadRetryCount: 0 };
-        await updatePendingRecording(entry);
-        authorization = null;
-        continue;
-      }
-      const completeRequest: MaterialUploadBatchCompleteRequest = {
-        items: [
-          {
-            upload_url: entry.uploadReceipt.uploadUrl,
-            etag: entry.uploadReceipt.etag,
-            version_id: entry.uploadReceipt.versionId,
-            duration_ms: Math.max(0, Math.round(entry.durationMillis)),
-            sample_rate_hz: entry.sampleRateHz,
-            client_file_id: entry.clientFileId!,
-            purpose: 'recording',
-            asset_id: entry.assetId,
-          },
-        ],
-        duplicate_mode: 'ask',
-        ...(entry.sessionId != null ? { session_id: entry.sessionId } : {}),
-        ...(entry.topicId != null ? { topic_id: entry.topicId } : {}),
-      };
-      const response = await post<RecordingSourceUploadCompleteResponse>(
-          '/api/v2/recording-sessions/material-uploads/batch-complete',
-          completeRequest
-        );
-        const effectiveSessionId = response.session_id
-          ?? response.effective_session_id
-          ?? entry.sessionId;
-        const responseFragment = response.fragment
-          ?? response.items?.find(item => item.fragment)?.fragment;
-
-        entry = {
-          ...entry,
-          sessionId: effectiveSessionId,
-          stage: 'fragment',
-        };
-        await updatePendingRecording(entry);
-
-        if (effectiveSessionId != null && responseFragment) {
-          return { fragment: responseFragment, session_id: effectiveSessionId };
-        }
-
-        return {
-          status: 'completed',
-          asset_id: entry.assetId,
-          client_file_id: entry.clientFileId,
-          session_id: effectiveSessionId,
-        };
-    }
-
-    if (entry.sessionId == null || !entry.assetId) {
-      entry = { ...entry, stage: 'authorize', uploadRetryCount: 0 };
-      await updatePendingRecording(entry);
-      authorization = null;
-      continue;
-    }
-  }
+function isId(id: unknown): id is number {
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
 }
 
-const pendingUploadJobs = new Map<string, Promise<RecordingSourceUploadCompleteResponse>>();
+async function uploadRecordingFile(
+  file: File | Blob, grant: RecordingSourceUploadAuthorization, contentType: string, filename: string, signal: AbortSignal,
+) {
+  const auth = grant.authorization;
+  const invalid = new RecordingSyncError('服务器没有返回有效的上传凭证。');
+  if (!auth?.required_headers) throw invalid;
+  const expires = Math.min(
+    Date.parse(grant.expires_at),
+    auth.type === 'sts' ? Date.parse(auth.Expiration) : Infinity,
+    Date.now() + RECORDING_STS_TOKEN_VALIDITY_MS,
+  );
+  if (!Number.isFinite(expires)) throw invalid;
+  if (expires <= Date.now() + 15_000) throw new RecordingSyncError('上传凭证即将过期。', 'retry');
+  if (auth.type === 'presigned_put') {
+    if (!auth.upload_url) throw invalid;
+    await uploadFileWithSignedPut(file, auth, signal);
+    return;
+  }
+  if (auth.type !== 'sts' || !auth.endpoint || !grant.bucket || !grant.object_key ||
+      !auth.AccessKeyId || !auth.AccessKeySecret || !auth.SecurityToken) throw invalid;
+  return uploadFileToOss(file, { ...grant, authorization: auth }, contentType, filename, signal);
+}
 
-export function processPendingRecordingUpload(
-  entry: PendingRecordingEntry
-): Promise<RecordingSourceUploadCompleteResponse> {
-  const existingJob = pendingUploadJobs.get(entry.id);
-  if (existingJob) return existingJob;
+/**
+ * 一次尝试，重试由应用队列统一安排。只落盘上传回执，不保存 STS 密钥。
+ * 进程在 upload 阶段退出时重新申请同一个文件的凭证；complete 完全不依赖本地音频。
+ */
+export async function processPendingRecordingUpload(
+  entry: PendingRecordingEntry,
+  token: string,
+  signal: AbortSignal,
+  checkpoint: (next: PendingRecordingEntry) => Promise<void>,
+): Promise<SavedRecording> {
+  const options = { headers: { Authorization: `Bearer ${token}` }, signal };
+  const clientId = entry.clientFileId;
+  const topic = entry.topicId == null ? {} : { topic_id: entry.topicId };
+  if (entry.stage !== 'complete') {
+    const { file, contentType, sha256, extension } = await inspectRecordingFile(entry).catch(error => {
+      if (error instanceof RecordingSyncError) throw error;
+      throw new RecordingSyncError('无法读取本地录音，请检查文件后重试。');
+    });
+    const filename = `recording-${clientId}.${extension}`;
+    const request: MaterialUploadAuthorizationRequest = {
+      items: [{
+        client_file_id: clientId, purpose: 'recording', filename, media_type: 'audio',
+        content_type: contentType, size_bytes: file.size, sha256, preferred_region: 'cn-beijing',
+      }],
+      ...(entry.sessionId == null ? {} : { session_id: entry.sessionId }),
+      ...topic,
+      duplicate_mode: 'ask',
+    };
+    const response = await post<MaterialUploadAuthorizationResponse>(`${MATERIALS}/batch`, request, options);
+    const sessionId = response?.session_id;
+    if (!isId(sessionId)) throw new RecordingSyncError('录音授权结果不完整。', 'retry');
+    if ((entry.sessionId != null && entry.sessionId !== sessionId) ||
+        (entry.topicId != null && entry.topicId !== response.topic_id)) {
+      throw new RecordingSyncError('服务器返回的录音会话不匹配。');
+    }
+    const grant = response.items?.find(item => item.client_file_id === clientId);
+    if (!grant || grant.status === 'failed' || !isId(grant.asset_id)) {
+      if (!entry.sessionId) await checkpoint({ ...entry, sessionId });
+      if (grant?.status === 'failed') throw itemError(grant);
+      throw new RecordingSyncError('录音授权结果不完整。', 'retry');
+    }
+    entry = { ...entry, sessionId, assetId: grant.asset_id, uploadReceipt: undefined };
+    if (grant.status === 'upload_required') {
+      await checkpoint({ ...entry, stage: 'upload' });
+      entry.uploadReceipt = await uploadRecordingFile(file, grant, contentType, filename, signal);
+    } else if (grant.status !== 'reused') {
+      throw new RecordingSyncError('无法识别录音授权结果。');
+    }
+    // reused 表示已有同一份已确认的素材，仍需用原 client_file_id 幂等保存片段。
+    entry = { ...entry, stage: 'complete' };
+    await checkpoint(entry);
+  }
 
-  const job = runPendingRecordingUpload(entry).finally(() => pendingUploadJobs.delete(entry.id));
-  pendingUploadJobs.set(entry.id, job);
-  return job;
+  const { sessionId, assetId, uploadReceipt } = entry;
+  if (!isId(sessionId) || !isId(assetId)) throw new RecordingSyncError('录音缺少会话或素材编号。');
+  const request: MaterialUploadBatchCompleteRequest = {
+    session_id: sessionId,
+    ...topic,
+    duplicate_mode: 'ask',
+    items: [{
+      client_file_id: clientId,
+      asset_id: assetId,
+      purpose: 'recording',
+      upload_url: uploadReceipt?.uploadUrl || undefined,
+      etag: uploadReceipt?.etag || undefined,
+      version_id: uploadReceipt?.versionId || undefined,
+      recorded_at: entry.recordedAt,
+      duration_ms: Math.max(0, Math.round(entry.durationMillis)),
+      sample_rate_hz: entry.sampleRateHz,
+    }],
+  };
+  const response = await post<RecordingSourceUploadCompleteResponse>(`${MATERIALS}/batch-complete`, request, options);
+  const saved = response?.items?.find(item => item.client_file_id === clientId);
+  if (saved?.status === 'failed') throw itemError(saved);
+  if (response?.session_id !== sessionId || saved?.status !== 'saved' ||
+      saved.asset_id !== assetId || !isId(saved.fragment_id)) {
+    throw new RecordingSyncError('未收到对应录音的保存确认。', 'retry');
+  }
+  return { ...entry, sessionId, assetId, fragmentId: saved.fragment_id };
 }
 
 export function getRecordingSessionDetail(sessionId: number | string): Promise<RecordingSessionDetail> {

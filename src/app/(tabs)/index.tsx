@@ -7,10 +7,10 @@ import { FamilyTopicCard, InspirationTopicCard } from '@/components/home/home-to
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { homeRecordingParams } from '@/features/recorder/recording-model';
 import { getRecommendedTopics } from '@/services/topicService';
 import { useAuth } from '@/store/AuthContext';
 import type { TopicItem } from '@/types/topic';
-import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -41,22 +41,12 @@ export default function HomeScreen() {
   const { width, fontScale } = useWindowDimensions();
   const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
 
-  const openRecorder = async (topic: string, topicId?: number, sessionId?: number | null) => {
-
-    router.push({
-      pathname: '/recorder',
-      params: {
-        topic,
-        ...(topicId != null ? { topicId: String(topicId) } : {}),
-        ...(sessionId != null
-          ? { recordingId: String(sessionId) }
-          : { newSession: '1' }),
-      },
-    });
-
+  const openRecorder = (topic?: TopicItem) => {
+    router.push({ pathname: '/recorder', params: homeRecordingParams(topic) });
   };
   const [filter, setFilter] = useState<RecommendationFilter>('all');
   const [topics, setTopics] = useState<TopicItem[]>([]);
+  const [topicsUnavailable, setTopicsUnavailable] = useState(false);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -73,6 +63,7 @@ export default function HomeScreen() {
   const fetchTopics = useCallback(
     (targetPage: number) => getRecommendedTopics(targetPage, PAGE_SIZE)
       .then(res => {
+        setTopicsUnavailable(false);
         const newItems = res?.items ?? [];
         const total = typeof res?.total === 'number' ? res.total : undefined;
 
@@ -100,7 +91,8 @@ export default function HomeScreen() {
         }
       })
       .catch(() => {
-        redirectToError();
+        // 离线冷启动时也要保留首页的录音入口。
+        setTopicsUnavailable(true);
       })
       .finally(() => {
         setIsLoading(false);
@@ -162,8 +154,11 @@ export default function HomeScreen() {
 
     return (
       <View style={styles.emptyState}>
-        <Text dynamicTypeRamp="body" style={styles.emptyLabel}>暂无灵感话题</Text>
+        <Text dynamicTypeRamp="body" style={styles.emptyLabel}>
+          {topicsUnavailable ? '暂时无法加载话题，仍可录音和查看本机记录。' : '暂无灵感话题'}
+        </Text>
         <Pressable onPress={() => loadTopics(1)} accessibilityRole="button" style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed]}>
+          <Text dynamicTypeRamp="footnote" style={styles.refreshLabel}>重新加载</Text>
         </Pressable>
       </View>
     );
@@ -183,7 +178,7 @@ export default function HomeScreen() {
         <FamilyTopicCard
           topic={item}
           stacked={stackTopics}
-          onRecord={() => void openRecorder(item.title, item.topic_id, item.session_id)}
+          onRecord={() => openRecorder(item)}
         />
       );
     }
@@ -192,7 +187,7 @@ export default function HomeScreen() {
       <InspirationTopicCard
         topic={item}
         stacked={stackTopics}
-        onRecord={() => void openRecorder(item.title, item.topic_id, item.session_id)}
+        onRecord={() => openRecorder(item)}
       />
     );
   };
@@ -238,7 +233,7 @@ export default function HomeScreen() {
             </GlassPressable>
           </View>
 
-          <HomeHeroCard onRecord={() => void openRecorder('记录美好')} />
+          <HomeHeroCard onRecord={() => openRecorder()} />
 
           <View style={styles.sectionHeader}>
             <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
@@ -292,4 +287,5 @@ const useStyles = createStyles(palette => ({
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
   emptyLabel: { ...Typography.body, color: palette.mutedForeground },
   refreshAction: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  refreshLabel: { ...Typography.footnoteEmphasized, color: palette.selection },
 }));

@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { File, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
-import type { RecordingSTSAuthorization } from '@/types/recording';
+import type { RecordingPutAuthorization, RecordingSTSAuthorization } from '@/types/recording';
 
 export interface OssStsUploadAuthorization {
   bucket: string;
@@ -12,7 +12,17 @@ export interface OssStsUploadAuthorization {
 export interface OssUploadReceipt {
   uploadUrl: string;
   etag: string;
-  versionId: string;
+  versionId?: string;
+}
+
+export class OssUploadError extends Error {
+  readonly retryable: boolean;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.retryable = status === 0 || status === 408 || status === 429 || status >= 500 ||
+      ['SecurityTokenExpired', 'InvalidSecurityToken', 'RequestExpired', 'ExpiredToken', 'RequestTimeTooSkewed'].includes(code ?? '');
+  }
 }
 
 function utf8Bytes(value: string): Uint8Array {
@@ -123,20 +133,45 @@ export async function sha256File(file: File): Promise<string> {
   return file.digest('SHA-256');
 }
 
+/** 非 STS 存储目标返回一次性 PUT 地址。确认仅需素材编号，签名地址不落盘。 */
+export async function uploadFileWithSignedPut(
+  file: File | Blob,
+  authorization: RecordingPutAuthorization,
+  signal: AbortSignal,
+): Promise<void> {
+  const { upload_url: url, required_headers: headers } = authorization;
+  const response = 'upload' in file
+    ? await file.upload(url, { httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT, headers, signal })
+    : await fetch(url, { method: 'PUT', headers, body: file, signal });
+  if (response.status >= 200 && response.status < 300) return;
+  // 上一次 PUT 的响应丢失时，禁止覆盖的对象会返回 412。交给 batch-complete 校验大小和摘要。
+  if (response.status === 412 && getHeader(headers, 'If-None-Match') === '*') return;
+  const body = 'text' in response ? await response.text() : response.body;
+  const code = body.match(/<Code>([^<]+)<\/Code>/i)?.[1];
+  throw new OssUploadError(`录音上传失败 (${response.status})`, response.status, code);
+}
+
 export async function uploadFileToOss(
-  file: File,
+  file: File | Blob,
   authorization: OssStsUploadAuthorization,
   contentType: string,
-  filename: string
+  filename: string,
+  signal?: AbortSignal,
 ): Promise<OssUploadReceipt> {
-  if (!file.exists || file.size <= 0) throw new Error('上传文件不存在或为空。');
+  if (file.size <= 0 || ('exists' in file && !file.exists)) throw new Error('上传文件不存在或为空。');
   const request = await buildOssPostRequest(authorization, contentType, file.size);
-  let response: Awaited<ReturnType<typeof file.upload>>;
+  let response: Awaited<ReturnType<File['upload']>>;
 
   if (Platform.OS === 'web') {
-    const fileResponse = await fetch(file.uri);
-    if (!fileResponse.ok) throw new Error(`读取本地文件失败 (${fileResponse.status})`);
-    const blob = await fileResponse.blob();
+    // IndexedDB 中的录音已经是 Blob，pending-recording:// 不是 fetch 可访问的地址。
+    let blob: Blob;
+    if ('uri' in file) {
+      const source = await fetch(file.uri, { signal });
+      if (!source.ok) throw new Error(`读取文件失败 (${source.status})`);
+      blob = await source.blob();
+    } else {
+      blob = file;
+    }
     const formData = new FormData();
     formData.append('key', request.objectKey);
     formData.append('policy', request.policy);
@@ -146,14 +181,16 @@ export async function uploadFileToOss(
     formData.append('success_action_status', '200');
     formData.append('Content-Type', request.contentType);
     formData.append('file', blob, filename);
-    const webResponse = await fetch(request.uploadUrl, { method: 'POST', body: formData });
+    const webResponse = await fetch(request.uploadUrl, { method: 'POST', body: formData, signal });
     response = {
       status: webResponse.status,
       body: webResponse.ok ? '' : await webResponse.text(),
       headers: Object.fromEntries(webResponse.headers.entries()),
     };
   } else {
+    if (!('upload' in file)) throw new Error('无法读取本地上传文件。');
     response = await file.upload(request.uploadUrl, {
+      signal,
       httpMethod: 'POST',
       uploadType: UploadType.MULTIPART,
       mimeType: contentType,
@@ -183,12 +220,16 @@ export async function uploadFileToOss(
       code,
       message,
     });
-    throw new Error(`OSS 上传失败 (${response.status})，目标 ${endpoint} / ${authorization.bucket}${detail ? `：${detail}` : ''}`);
+    throw new OssUploadError(
+      `OSS 上传失败 (${response.status})，目标 ${endpoint} / ${authorization.bucket}${detail ? `：${detail}` : ''}`,
+      response.status,
+      code,
+    );
   }
   const etag = getHeader(response.headers, 'etag') ?? '';
   return {
     uploadUrl: `${request.uploadUrl}${request.objectKey.split('/').map(encodeURIComponent).join('/')}`,
     etag,
-    versionId: getHeader(response.headers, 'x-oss-version-id') ?? 'v1',
+    versionId: getHeader(response.headers, 'x-oss-version-id'),
   };
 }

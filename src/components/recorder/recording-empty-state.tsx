@@ -12,7 +12,7 @@ export function RecordingEmptyState({ icon, description }: {
   return (
     <View style={styles.container}>
       <Ionicons name={icon} size={34} color={palette.mutedForeground} accessible={false} importantForAccessibility="no" />
-      <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>暂无记录</Text>
+      <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>暂无录音</Text>
       {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
     </View>
   );

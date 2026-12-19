@@ -4,6 +4,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 
 import { SessionGate } from '@/features/auth/session-gate';
+import { RecordingSyncProvider } from '@/features/recorder/recording-sync';
 import { AuthProvider } from '@/store/AuthContext';
 import { GlassAccessibilityProvider } from '@/components/ui/gluestack/liquid-glass';
 import { GluestackUIProvider } from '@/components/ui/gluestack/gluestack-ui-provider';
@@ -46,13 +47,15 @@ function ThemedApp() {
   return (
     <ThemeProvider value={navigationTheme}>
       <AuthProvider>
-        <SessionGate />
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.screen } }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-        </Stack>
+        <RecordingSyncProvider>
+          <SessionGate />
+          <StatusBar style="auto" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.screen } }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(tabs)" />
+          </Stack>
+        </RecordingSyncProvider>
       </AuthProvider>
     </ThemeProvider>
   );

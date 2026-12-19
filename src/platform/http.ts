@@ -6,6 +6,7 @@ const AUTH_TOKEN_KEY = 'access_token';
 
 type RequestOptions = {
   headers?: Record<string, string>;
+  signal?: AbortSignal;
 };
 
 /** A failed request whose message can be shown to the user. `status` is unset when the server was not reached. */
@@ -20,7 +21,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, method: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
-  const token = await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
+  const token = options?.headers?.Authorization ? null : await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
   const headers: Record<string, string> = {
     Accept: '*/*',
     ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -41,6 +42,7 @@ async function request<T>(path: string, method: string, body?: unknown, options:
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
+      signal: options?.signal,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     responseText = await response.text();

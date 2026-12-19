@@ -1,77 +1,60 @@
+import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/common/action-menu';
 import { ContentSurface } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
-import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { GlassCloseButton, GlassPressable, GlassToolbar } from '@/components/ui/common/glass-surface';
-import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
-import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
-import {
-  getPendingRecordingPlaybackUri,
-  loadPendingRecordings,
-  removePendingRecording,
-  savePendingRecording,
-} from '@/services/pending-recordings';
-import {
-  deleteRecordingFragment,
-  getRecordingSessionDetail,
-  processPendingRecordingUpload,
-} from '@/services/recordingService';
-
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import type { RecordingDraft } from '@/services/recording-task';
+import { deleteRecordingFragment } from '@/services/recordingService';
 import type { RecordingItem } from '@/types/recording';
 import { confirmDiscard } from '@/utils/confirm-discard';
-import { redirectToError } from '@/utils/redirect-to-error';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
+import { useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
+  BackHandler,
   Platform,
   Pressable,
   ScrollView,
   Text,
-  View
+  useWindowDimensions,
+  View,
 } from 'react-native';
 import Animated, { Easing, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AudioModule,
-  createAudioPlayer,
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
 
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import {
-  CARD_WAVE,
+  formatNoteDate,
+  formatTime,
+  fragmentSyncStatus,
+  LIMIT_WARNING_SECONDS,
   MAX_RECORDING_DURATION_MS,
   RECORDING_SAMPLE_RATE_HZ,
+  recordingSaveErrorMessage,
   REST_WAVE,
-  formatDuration,
-  formatNoteDate,
-  formatRecordedAt,
-  formatTime,
-  mapFragmentToRecording,
-  mapPendingEntry,
-  mapSessionToRecordings,
-  mergeServerAndPendingRecordings,
-  recordedAtMillis,
 } from '@/features/recorder/recording-model';
-
-const SYNC_RETRY_START_MS = 2_000;
-const SYNC_RETRY_MAX_MS = 30_000;
-
-function wait(milliseconds: number) {
-  return new Promise<void>(resolve => setTimeout(resolve, milliseconds));
-}
+import { startRecordingPlayback } from '@/features/recorder/recording-playback';
+import { useRecordingQueue, useRecordingSnapshot } from '@/features/recorder/recording-sync';
+import { useRecordingSession, type RecordingSessionProps } from '@/features/recorder/use-recording-session';
 
 // =====================================================
 // 波形组件
@@ -105,6 +88,8 @@ function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number })
 
 const SHARE_ACTION: ActionMenuItem = { id: 'share', title: '分享', systemImage: 'square.and.arrow.up' };
 const DELETE_ACTION: ActionMenuItem = { id: 'delete', title: '删除', systemImage: 'trash', destructive: true };
+const RETRY_ACTION: ActionMenuItem = { id: 'retry', title: '重新同步', systemImage: 'arrow.clockwise' };
+const STATUS_LABELS = { uploading: '同步中', waiting: '待同步', paused: '同步暂停', failed: '同步失败' };
 
 function RecordingCard({
   item,
@@ -112,6 +97,7 @@ function RecordingCard({
   onPlay,
   onShare,
   onDelete,
+  onRetry,
   playing,
   deleting,
 }: {
@@ -120,13 +106,16 @@ function RecordingCard({
   onPlay: () => void;
   onShare: () => void;
   onDelete: () => void;
+  onRetry: () => void;
   playing: boolean;
   deleting: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
-  // 同步中的录音还不能删除，菜单里不显示删除项
-  const canDelete = item.uploadStatus !== 'uploading';
+  const status = fragmentSyncStatus(item);
+  const actions = [SHARE_ACTION];
+  if (!item.uploadStatus && status !== 'uploading') actions.push(DELETE_ACTION);
+  if (item.uploadStatus === 'failed' || item.uploadStatus === 'waiting') actions.unshift(RETRY_ACTION);
   return (
     <View style={styles.card}>
       {/* 标题区域 */}
@@ -137,9 +126,9 @@ function RecordingCard({
               {title}
             </Text>
 
-            {item.uploadStatus && (
+            {status && (
               <View style={styles.statusBadge}>
-                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>同步中</Text>
+                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>{STATUS_LABELS[status]}</Text>
               </View>
             )}
             {deleting && (
@@ -164,8 +153,8 @@ function RecordingCard({
 
         <ActionMenu
           title={title}
-          actions={canDelete ? [SHARE_ACTION, DELETE_ACTION] : [SHARE_ACTION]}
-          onSelect={id => (id === DELETE_ACTION.id ? onDelete() : onShare())}
+          actions={actions}
+          onSelect={id => id === DELETE_ACTION.id ? onDelete() : id === RETRY_ACTION.id ? onRetry() : onShare()}
           disabled={deleting}
           accessibilityLabel={`${title}的更多操作`}
           style={[styles.moreButton, deleting && styles.disabledFade]}
@@ -177,6 +166,10 @@ function RecordingCard({
           />
         </ActionMenu>
       </View>
+
+      {item.uploadError && (
+        <Text dynamicTypeRamp="footnote" style={styles.syncError}>{item.uploadError}</Text>
+      )}
 
       {/* 播放区域 */}
       <View style={styles.playbackRow}>
@@ -205,76 +198,138 @@ function RecordingCard({
 // 录音面板
 // =====================================================
 
+const LIMIT_SECONDS = MAX_RECORDING_DURATION_MS / 1000;
+const LIMIT_MINUTES = LIMIT_SECONDS / 60;
+const LIMIT_REACHED_LABEL = `已录满 ${LIMIT_MINUTES} 分钟`;
+
+type RecordingPhase = 'idle' | 'starting' | 'preparing' | 'active' | 'stopping' | 'saveFailed' | 'discarding' | 'limitReached';
+
 /** Slides up over the page while the caller disables touches on the underlying content. */
 function RecordingPanel({
+  phase,
   isRecording,
-  isPreparing,
-  isStopping,
-  isDiscarding,
+  saveError,
   seconds,
   waveHeights,
   onStop,
-  onCancel,
+  onClose,
+  onContinue,
 }: {
+  phase: Exclude<RecordingPhase, 'idle' | 'starting'>;
   isRecording: boolean;
-  isPreparing: boolean;
-  isStopping: boolean;
-  isDiscarding: boolean;
+  saveError: string | null;
   seconds: number;
   waveHeights: number[];
   onStop: () => void;
-  /** Leaves the panel without keeping the recording; the caller confirms first. */
-  onCancel: () => void;
+  onClose: () => void;
+  /** 录满后在同一个会话里接着录下一段。 */
+  onContinue: () => void;
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
+  const { reduceMotion } = useGlassAccessibility();
   const elapsed = formatTime(seconds);
-  const busy = isPreparing || isStopping || isDiscarding;
+  const limitReached = phase === 'limitReached';
+  const busy = phase === 'preparing' || phase === 'stopping' || phase === 'discarding';
+  const secondsLeft = LIMIT_SECONDS - seconds;
+  const nearLimit = isRecording && secondsLeft > 0 && secondsLeft <= LIMIT_WARNING_SECONDS;
+  const stacked = fontScale >= 1.5;
+
+  useEffect(() => {
+    if (limitReached) AccessibilityInfo.announceForAccessibility(LIMIT_REACHED_LABEL);
+  }, [limitReached]);
+  useEffect(() => {
+    if (saveError) AccessibilityInfo.announceForAccessibility(saveError);
+  }, [saveError]);
 
   return (
     <Animated.View
-      entering={SlideInDown.duration(250).easing(Easing.out(Easing.cubic))}
-      exiting={SlideOutDown.duration(200).easing(Easing.in(Easing.cubic))}
+      entering={reduceMotion ? undefined : SlideInDown.duration(250).easing(Easing.out(Easing.cubic))}
+      exiting={reduceMotion ? undefined : SlideOutDown.duration(200).easing(Easing.in(Easing.cubic))}
       accessibilityViewIsModal
-      onAccessibilityEscape={onCancel}
+      onAccessibilityEscape={onClose}
       pointerEvents="box-none"
-      style={styles.panelDock}
+      style={[styles.panelDock, { left: insets.left, right: insets.right }]}
     >
-      <ContentSurface style={[styles.panel, { paddingBottom: insets.bottom + 20 }]}>
+      <ContentSurface style={[styles.panel, { maxHeight: height - insets.top, paddingBottom: insets.bottom + 20 }]}>
         <View style={styles.panelHeader}>
-          <GlassCloseButton disabled={busy} onPress={onCancel} />
+          <GlassCloseButton disabled={busy} onPress={onClose} />
         </View>
 
-        <Text
-          accessibilityLabel={`录音时长 ${elapsed}`}
-          dynamicTypeRamp="largeTitle"
-          style={styles.elapsed}
+        <ScrollView
+          key={limitReached ? 'saved' : 'recording'}
+          style={styles.panelScroll}
+          contentContainerStyle={limitReached ? styles.limitNotice : styles.panelBody}
+          automaticallyAdjustContentInsets={false}
+          bounces={false}
+          overScrollMode="never"
         >
-          {elapsed}
-        </Text>
+          {limitReached ? (
+            <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.limitTitle}>
+              {LIMIT_REACHED_LABEL}
+            </Text>
+          ) : (
+            <>
+              <Text
+                accessibilityLabel={`录音时长 ${elapsed}，最长 ${LIMIT_MINUTES} 分钟`}
+                dynamicTypeRamp="largeTitle"
+                style={[styles.elapsed, nearLimit && styles.elapsedNearLimit]}
+              >
+                {elapsed}
+                <Text dynamicTypeRamp="title3" style={styles.elapsedLimit}>
+                  {`${stacked ? '\n最长 ' : ' / '}${formatTime(LIMIT_SECONDS)}`}
+                </Text>
+              </Text>
 
-        <View
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={styles.sheetWaveform}
-        >
-          {waveHeights.map((height, index) => (
-            <View
-              key={index}
-              style={[styles.sheetWaveBar, !isRecording && styles.sheetWaveBarIdle, { height }]}
-            />
-          ))}
-        </View>
+              <View style={styles.meter}>
+                {saveError ? (
+                  <Text dynamicTypeRamp="footnote" style={styles.panelError}>{saveError}</Text>
+                ) : (
+                  <View
+                    accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={styles.sheetWaveform}
+                  >
+                    {waveHeights.map((barHeight, index) => (
+                      <View
+                        key={index}
+                        style={[
+                          styles.sheetWaveBar,
+                          !isRecording && styles.sheetWaveBarIdle,
+                          { height: barHeight },
+                        ]}
+                      />
+                    ))}
+                  </View>
+                )}
+              </View>
+            </>
+          )}
+        </ScrollView>
 
-        <DarkButton
-          size="large"
-          label={isStopping ? '正在保存到本机…' : '停止并保存'}
-          leadingIcon="stop"
-          loading={isStopping}
-          disabled={busy}
-          onPress={onStop}
-        />
+        {limitReached ? (
+          <>
+            <DarkButton size="large" label="继续" leadingIcon="mic" onPress={onContinue} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={onClose}
+              style={({ pressed }) => [styles.panelSecondary, pressed && styles.pressedFade]}
+            >
+              <Text dynamicTypeRamp="subheadline" style={styles.panelSecondaryLabel}>完成</Text>
+            </Pressable>
+          </>
+        ) : (
+          <DarkButton
+            size="large"
+            label={'停止'}
+            leadingIcon={saveError ? undefined : 'stop'}
+            loading={phase === 'stopping'}
+            disabled={busy}
+            onPress={onStop}
+          />
+        )}
       </ContentSurface>
     </Animated.View>
   );
@@ -285,48 +340,63 @@ function RecordingPanel({
 // =====================================================
 
 export default function RecordingPage() {
+  const queue = useRecordingQueue();
+  if (!queue) return <ScreenLoading />;
+  return <RecordingRoute key={queue.ownerId} queue={queue} />;
+}
+
+function RecordingRoute({ queue }: Pick<RecordingSessionProps, 'queue'>) {
+  const snapshot = useRecordingSnapshot(queue);
+  const styles = useStyles();
+  const router = useRouter();
   const params = useLocalSearchParams<{
     topic?: string;
     topicId?: string | string[];
     recordingId?: string | string[];
-    /** Set when the session was just created, so there is nothing to load yet. */
-    newSession?: string;
+    localSessionId?: string;
   }>();
-  const isNewSession = params.newSession === '1';
-
+  if (snapshot.loadError) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <GlassBackToolbar onBack={() => router.back()} />
+        <View style={styles.body}>
+          <DarkButton label="重新读取本地录音" onPress={() => queue.wake()} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  if (!snapshot.ready) return <ScreenLoading label="正在读取本地录音" />;
   const topic =
     typeof params.topic === 'string' ? params.topic : '语音记录';
   const recordingIdParam = Array.isArray(params.recordingId) ? params.recordingId[0] : params.recordingId;
   const topicIdParam = Array.isArray(params.topicId) ? params.topicId[0] : params.topicId;
   const topicId = topicIdParam && /^\d+$/.test(topicIdParam) ? Number(topicIdParam) : null;
-  const recordingId = recordingIdParam?.trim();
+  const recordingId = recordingIdParam && /^\d+$/.test(recordingIdParam) ? Number(recordingIdParam) : null;
+  const localId = typeof params.localSessionId === 'string' ? params.localSessionId : undefined;
 
   // 只在切换路由会话时重置页面，首次上传拿到服务端 ID 时保留当前录音。
   return (
     <RecordingSession
-      key={recordingId || `new:${topicId ?? topic}`}
+      key={recordingId || localId || `new:${topicId ?? topic}`}
+      queue={queue}
+      snapshot={snapshot}
+      localId={localId}
       recordingId={recordingId}
       topic={topic}
       topicId={topicId}
-      isNewSession={isNewSession}
     />
   );
 }
 
-type RecordingSessionProps = {
-  recordingId?: string;
-  topic: string;
-  topicId: number | null;
-  isNewSession: boolean;
-};
-
-function RecordingSession({ recordingId, topic, topicId, isNewSession }: RecordingSessionProps) {
+function RecordingSession(props: RecordingSessionProps) {
+  const { queue, snapshot, topic, topicId } = props;
+  const {
+    recordings, sessionId: recordingSessionId, localSessionId, noteCreatedAt,
+    loading: sessionLoading, loadFailed, refresh, resolveUri, markDeleted,
+  } = useRecordingSession(props);
   const styles = useStyles();
   const palette = usePalette();
   const router = useRouter();
-  const [recordingSessionId, setRecordingSessionId] = useState(() =>
-    recordingId && /^\d+$/.test(recordingId) ? Number(recordingId) : null
-  );
 
   // Expo Audio 录音器
   const recorder = useAudioRecorder({
@@ -336,52 +406,35 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
 
   const recorderState = useAudioRecorderState(recorder, 250);
 
-  const isRecording = recorderState.isRecording;
-  const seconds = Math.floor(
-    (recorderState.durationMillis || 0) / 1000
-  );
-
   // 页面状态
-  const [recordingPhase, setRecordingPhase] = useState<'idle' | 'starting' | 'preparing' | 'active' | 'stopping' | 'discarding'>('idle');
-  const [recordings, setRecordings] = useState<RecordingItem[]>([]);
-  const [sessionLoadState, setSessionLoadState] = useState<SessionLoadState | null>(null);
-  const currentSessionLoadState = sessionLoadState?.sessionId === recordingId ? sessionLoadState : null;
-  const sessionLoading = Boolean(recordingId && !isNewSession && (!currentSessionLoadState || currentSessionLoadState.status === 'loading'));
+  const [recordingPhase, setRecordingPhase] = useState<RecordingPhase>('idle');
+  const [stoppedSeconds, setStoppedSeconds] = useState(0);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [waveHeights, setWaveHeights] = useState(REST_WAVE);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [recordingControlsHeight, setRecordingControlsHeight] = useState(160);
-  // 新建的会话或没有会话时没有要加载的详情，日期直接用今天。
-  const [noteCreatedAt, setNoteCreatedAt] = useState<string | null>(
-    () => recordingSessionId && !isNewSession ? null : new Date().toISOString(),
-  );
   const { reduceMotion } = useGlassAccessibility();
-  const recordingInProgress = recordingPhase !== 'idle';
+  // 录满后这一段已经保存，面板只等用户选择续录或完成，不算录音进行中。
+  const recordingInProgress = recordingPhase !== 'idle' && recordingPhase !== 'limitReached';
   // 拿到麦克风权限就显示面板，不等录音器准备完，点击后立刻有反馈。
-  const sheetVisible = recordingPhase === 'preparing' || recordingPhase === 'active' || recordingPhase === 'stopping' || recordingPhase === 'discarding';
-  const animateWaveform = isRecording && sheetVisible && !reduceMotion;
+  const sheetVisible = recordingPhase !== 'idle' && recordingPhase !== 'starting';
+  const isRecording = recordingPhase === 'active' && recorderState.isRecording;
+  const animateWaveform = isRecording && !reduceMotion;
+  // 原生录音器停止后会清零，保存及重试期间仍显示刚录完的时长。
+  const seconds = recordingPhase === 'stopping' || recordingPhase === 'saveFailed'
+    ? stoppedSeconds
+    : Math.floor((recorderState.durationMillis || 0) / 1000);
 
-  const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
+  const playerRef = useRef<ReturnType<typeof startRecordingPlayback> | null>(null);
   const stopInProgressRef = useRef(false);
-  const uploadsInFlightRef = useRef(new Set<string>());
-  const syncMountedRef = useRef(true);
-  const removedFragmentIdsRef = useRef(new Set<number>());
-  const sessionIdRef = useRef(recordingSessionId);
-  const sessionWaitRef = useRef<Promise<number> | null>(null);
+  const startedAt = useRef('');
+  const unsaved = useRef<RecordingDraft | null>(null);
   // The discard confirmation stays open while recording continues, so its answer checks the phase as it is then.
   const recordingPhaseRef = useRef(recordingPhase);
   useEffect(() => {
     recordingPhaseRef.current = recordingPhase;
   }, [recordingPhase]);
-
-  useEffect(() => {
-    syncMountedRef.current = true;
-    return () => {
-      syncMountedRef.current = false;
-    };
-  }, []);
-
-  usePreventRemove(recordingInProgress);
 
   // 动态波形
   useEffect(() => {
@@ -399,73 +452,18 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
     return () => clearInterval(interval);
   }, [animateWaveform]);
 
-  // 清理播放器
-  useEffect(() => {
-    return () => {
-      playerRef.current?.remove();
-      playerRef.current = null;
-    };
+  const releasePlayer = useCallback(() => {
+    playerRef.current?.remove();
+    playerRef.current = null;
   }, []);
 
-  const refreshSessionRecordings = useCallback(async (
-    sessionId: number,
-    completedLocalId?: string,
-    completedAssetId?: number,
-  ): Promise<boolean> => {
-    const session = await getRecordingSessionDetail(sessionId);
-    if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
-    const serverItems = mapSessionToRecordings(session);
-
-    if (completedAssetId != null) {
-      const completedItemExists = serverItems.some(
-        item => item.source_asset?.asset_id === completedAssetId,
-      );
-      if (!completedItemExists) return false;
-    }
-
-    setRecordings(current => mergeServerAndPendingRecordings(
-      serverItems,
-      completedLocalId
-        ? current.filter(item => item.local_id !== completedLocalId)
-        : current,
-      removedFragmentIdsRef.current,
-    ));
-    setSessionLoadState({ sessionId: String(sessionId), status: 'loaded' });
-    return true;
-  }, []);
-
-  useEffect(() => {
-    if (!recordingSessionId || !recordingId || isNewSession) return;
-    let active = true;
-    void Promise.all([
-      getRecordingSessionDetail(recordingId),
-      loadPendingRecordings(recordingSessionId),
-    ])
-      .then(([session, pendingEntries]) => {
-        if (!active) return;
-        if (!Array.isArray(session.fragments)) throw new Error('录音详情未返回片段数据。');
-        setNoteCreatedAt(session.created_at ?? session.last_recorded_at ?? new Date().toISOString());
-        const serverItems = mapSessionToRecordings(session);
-        const pendingItems = pendingEntries.map(mapPendingEntry);
-        setRecordings(current => mergeServerAndPendingRecordings(
-          serverItems,
-          [...current.filter(item => item.uploadStatus), ...pendingItems],
-          removedFragmentIdsRef.current,
-        ));
-        setSessionLoadState({ sessionId: recordingId, status: 'loaded' });
-      })
-      .catch(() => {
-        if (active) redirectToError();
-      });
-    return () => {
-      active = false;
-    };
-  }, [recordingId, recordingSessionId, isNewSession]);
+  useEffect(() => releasePlayer, [releasePlayer]);
 
   // 开始录音
   const startRecording = async () => {
     if (recordingInProgress) return;
-    setRecordingPhase('starting');
+    // 录满后续录时面板已经打开，不经过会把面板收起的 starting。
+    setRecordingPhase(recordingPhase === 'limitReached' ? 'preparing' : 'starting');
     try {
       const permission =
         await AudioModule.requestRecordingPermissionsAsync();
@@ -480,6 +478,8 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
       }
 
       setRecordingPhase('preparing');
+      releasePlayer();
+      setPlayingId(null);
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,
@@ -487,211 +487,57 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
 
       await recorder.prepareToRecordAsync();
       recorder.record();
-
+      startedAt.current = new Date().toISOString();
       setRecordingPhase('active');
     } catch {
       setRecordingPhase('idle');
-      redirectToError();
+      Alert.alert('无法开始录音', '请检查麦克风和存储空间后重试。');
     }
   };
 
-  const uploadRecording = useCallback(async (item: RecordingItem) => {
-    if (uploadsInFlightRef.current.has(item.local_id)) return;
-    uploadsInFlightRef.current.add(item.local_id);
-
-    let retryDelay = SYNC_RETRY_START_MS;
-    try {
-      while (syncMountedRef.current) {
-        let creatingSession = false;
-        let publishSession: ((id: number) => void) | undefined;
-        let failSession: ((error: unknown) => void) | undefined;
-        try {
-          if (sessionIdRef.current == null && sessionWaitRef.current) {
-            sessionIdRef.current = await sessionWaitRef.current;
-            setRecordingSessionId(sessionIdRef.current);
-          } else if (sessionIdRef.current == null) {
-            creatingSession = true;
-            sessionWaitRef.current = new Promise<number>((resolve, reject) => {
-              publishSession = resolve;
-              failSession = reject;
-            });
-            void sessionWaitRef.current.catch(() => undefined);
-          }
-          let entries = await loadPendingRecordings(sessionIdRef.current);
-          let entry = entries.find(pending => pending.id === item.local_id);
-          if (!entry) {
-            entries = await loadPendingRecordings(null);
-            entry = entries.find(pending => pending.id === item.local_id);
-          }
-          if (!entry) {
-            entry = {
-              id: item.local_id,
-              sessionId: sessionIdRef.current,
-              topicId,
-              title: item.title,
-              recordedAt: item.recordedAt,
-              durationMillis: item.durationMillis,
-              sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
-              uri: item.uri,
-            };
-          }
-          if (sessionIdRef.current != null) {
-            entry = { ...entry, sessionId: sessionIdRef.current };
-          } else if (entry.sessionId != null) {
-            sessionIdRef.current = entry.sessionId;
-            setRecordingSessionId(entry.sessionId);
-            publishSession?.(entry.sessionId);
-            creatingSession = false;
-          }
-          const result = await processPendingRecordingUpload(entry);
-          const effectiveSessionId = result.session_id
-            ?? result.effective_session_id
-            ?? result.fragment?.session_id
-            ?? entry.sessionId;
-          if (effectiveSessionId != null) {
-            sessionIdRef.current = effectiveSessionId;
-            setRecordingSessionId(current => current === effectiveSessionId ? current : effectiveSessionId);
-            if (creatingSession) {
-              publishSession?.(effectiveSessionId);
-              creatingSession = false;
-            }
-          } else if (creatingSession) {
-            sessionWaitRef.current = null;
-            failSession?.(new Error('录音会话没有建立'));
-            creatingSession = false;
-            throw new Error('录音会话没有建立');
-          }
-          if (result.status === 'reused') {
-            throw new Error('录音需要重新同步');
-          }
-          if (!result.fragment) {
-            if (effectiveSessionId == null) throw new Error('录音会话没有建立');
-            const replaced = await refreshSessionRecordings(
-              effectiveSessionId,
-              item.local_id,
-              result.asset_id,
-            );
-            if (!replaced) throw new Error('录音片段还没有写入会话');
-            await removePendingRecording(item.local_id, item.uri);
-            break;
-          }
-
-          const serverItem = mapFragmentToRecording(result.fragment, topic);
-          await removePendingRecording(item.local_id, item.uri);
-          setRecordings(current => {
-            const remainingServerItems = current.filter(recording => !recording.uploadStatus && recording.fragment_id !== serverItem.fragment_id);
-            const remainingPendingItems = current.filter(recording => recording.uploadStatus && recording.local_id !== item.local_id);
-            return [...remainingPendingItems, serverItem, ...remainingServerItems];
-          });
-          break;
-        } catch (error) {
-          if (creatingSession) {
-            sessionWaitRef.current = null;
-            failSession?.(error);
-          }
-          // 同步失败时保留「同步中」，隔一段时间再传一次。
-          if (!syncMountedRef.current) break;
-          await wait(retryDelay);
-          retryDelay = Math.min(retryDelay * 2, SYNC_RETRY_MAX_MS);
-        }
-      }
-    } finally {
-      uploadsInFlightRef.current.delete(item.local_id);
-    }
-  }, [refreshSessionRecordings, topic, topicId]);
-
-  useEffect(() => {
-    if (!recordingSessionId) return;
-    let active = true;
-    void loadPendingRecordings(recordingSessionId)
-      .then(entries => {
-        if (!active) return;
-        for (const entry of entries) {
-          void uploadRecording(mapPendingEntry(entry));
-        }
-      })
-      .catch(() => redirectToError());
-    return () => {
-      active = false;
-    };
-  }, [recordingSessionId, uploadRecording]);
-
-  // 停止并保存
+  // 等到录音文件和队列记录都保存在本机，不等待网络。
   const stopRecording = useCallback(async () => {
-    if (recordingPhase !== 'active' || stopInProgressRef.current) return;
+    if ((recordingPhase !== 'active' && recordingPhase !== 'saveFailed') || stopInProgressRef.current) return;
     stopInProgressRef.current = true;
     setRecordingPhase('stopping');
     try {
-      const durationMillis = recorderState.durationMillis || 0;
-
-      await recorder.stop();
-
-      const uri = recorder.uri;
-
-      if (uri) {
-        const recordedAt = new Date().toISOString();
-        const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const newRecording: RecordingItem = {
-          local_id: localId,
-          fragment_id: null,
-          session_id: sessionIdRef.current,
-          sequence_no: null,
-          contributor_id: null,
-          source_type: 'audio',
-          is_private: false,
-          source_asset: null,
-          content_text: null,
-          transcript_raw: null,
-          transcript_edited: null,
-          recorded_at: recordedAt,
-          attachments: [],
+      if (!unsaved.current) {
+        const durationMillis = recorder.getStatus().durationMillis || recorderState.durationMillis;
+        setStoppedSeconds(Math.floor(durationMillis / 1000));
+        await recorder.stop();
+        if (!recorder.uri) throw new Error('录音文件不可用。');
+        unsaved.current = {
+          id: randomUUID(),
+          sessionId: recordingSessionId,
+          localSessionId,
+          topicId,
           title: topic,
-          time: formatRecordedAt(recordedAt),
-          recordedAt,
-          duration: formatDuration(durationMillis),
+          recordedAt: startedAt.current,
           durationMillis,
-          uri,
-          waveform: CARD_WAVE,
-          uploadStatus: 'uploading',
+          sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
+          uri: recorder.uri,
         };
-
-        try {
-          await savePendingRecording({
-            id: localId,
-            sessionId: sessionIdRef.current,
-            topicId,
-            title: topic,
-            recordedAt,
-            durationMillis,
-            sampleRateHz: RECORDING_SAMPLE_RATE_HZ,
-            uri,
-          }, uri);
-        } catch {
-          setRecordingPhase('idle');
-          setWaveHeights(REST_WAVE);
-          stopInProgressRef.current = false;
-          redirectToError();
-          return;
-        }
-        setRecordings(previous => [
-          newRecording,
-          ...previous,
-        ]);
-        setRecordingPhase('idle');
-        setWaveHeights(REST_WAVE);
-        stopInProgressRef.current = false;
-        void uploadRecording({ ...newRecording, uploadStatus: 'uploading' });
-      } else {
-        setRecordingPhase('idle');
-        setWaveHeights(REST_WAVE);
-        stopInProgressRef.current = false;
       }
-    } catch {
-      setRecordingPhase(recorder.uri ? 'idle' : 'active');
+      await queue.enqueue(unsaved.current);
+      // 录满的一段保存后不收起面板：用户可能还在讲，要让他知道已经停了。
+      const reachedLimit = unsaved.current.durationMillis >= MAX_RECORDING_DURATION_MS;
+      if (Platform.OS === 'web') URL.revokeObjectURL(unsaved.current.uri);
+      unsaved.current = null;
+      setRecordingPhase(reachedLimit ? 'limitReached' : 'idle');
+      setWaveHeights(REST_WAVE);
+    } catch (error) {
+      if (unsaved.current) {
+        if (__DEV__) console.warn('录音保存失败：', error);
+        setSaveError(recordingSaveErrorMessage(error));
+        setRecordingPhase('saveFailed');
+      } else {
+        setRecordingPhase(recorder.getStatus().isRecording ? 'active' : 'idle');
+        Alert.alert('录音未保存', '无法取得录音文件，请重试。');
+      }
+    } finally {
       stopInProgressRef.current = false;
-      redirectToError();
     }
-  }, [recordingPhase, recorder, recorderState.durationMillis, topic, topicId, uploadRecording]);
+  }, [recordingPhase, recorder, recorderState.durationMillis, topic, topicId, localSessionId, recordingSessionId, queue]);
 
   useEffect(() => {
     if (recordingPhase === 'active' && recorderState.durationMillis >= MAX_RECORDING_DURATION_MS) {
@@ -702,112 +548,110 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
   }, [recordingPhase, recorderState.durationMillis, stopRecording]);
 
   // 放弃这段录音：停止录音器并删掉刚录的文件，不进入待上传队列
-  const discardRecording = async () => {
-    if (recordingPhaseRef.current !== 'active' || stopInProgressRef.current) return;
+  const discardRecording = useCallback(async () => {
+    if (!['active', 'saveFailed'].includes(recordingPhaseRef.current) || stopInProgressRef.current) return;
     stopInProgressRef.current = true;
     setRecordingPhase('discarding');
     try {
-      await recorder.stop();
-      const uri = recorder.uri;
+      if (!unsaved.current) await recorder.stop();
+      const uri = unsaved.current?.uri ?? recorder.uri;
       if (uri && Platform.OS !== 'web') {
         const audioFile = new File(uri);
         if (audioFile.exists) audioFile.delete();
       }
+      if (uri && Platform.OS === 'web') URL.revokeObjectURL(uri);
+      unsaved.current = null;
       setRecordingPhase('idle');
       setWaveHeights(REST_WAVE);
     } catch {
-      setRecordingPhase('active');
-      redirectToError();
+      setRecordingPhase(unsaved.current ? 'saveFailed' : 'active');
+      Alert.alert('未能放弃这段录音', '请重试。');
     } finally {
       stopInProgressRef.current = false;
     }
-  };
+  }, [recorder]);
 
-  // 取消录音会丢掉已录的内容，先确认
-  const cancelRecording = () => {
-    if (recordingPhase !== 'active') return;
+  const closeRecordingPanel = useCallback(() => {
+    if (recordingPhase === 'limitReached') {
+      setRecordingPhase('idle');
+      return;
+    }
+    if (recordingPhase !== 'active' && recordingPhase !== 'saveFailed') return;
     confirmDiscard({
       title: '放弃这段录音？',
       message: '已录制的内容不会保存。',
       discardLabel: '放弃录音',
-      keepLabel: '继续录音',
+      keepLabel: recordingPhase === 'saveFailed' ? '保留' : '继续录音',
       onDiscard: () => void discardRecording(),
     });
-  };
+  }, [recordingPhase, discardRecording]);
+
+  // 返回先处理面板，不重放离开录音页的导航操作。
+  usePreventRemove(recordingPhase !== 'idle', closeRecordingPanel);
+  useFocusEffect(useCallback(() => {
+    // Android 从深链直接打开时可能没有可退回的路由。
+    if (Platform.OS !== 'android' || !sheetVisible) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeRecordingPanel();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [sheetVisible, closeRecordingPanel]));
 
   // 播放与暂停
-  const playRecording = async (item: RecordingItem) => {
-    try {
-      if (playingId === item.local_id && playerRef.current) {
-        playerRef.current.pause();
-        setPlayingId(null);
-        return;
-      }
-
-      playerRef.current?.remove();
-
-      const pendingId = item.uri.startsWith('pending-recording://')
-        ? item.uri.slice('pending-recording://'.length)
-        : null;
-      const playbackUri = pendingId ? await getPendingRecordingPlaybackUri(pendingId) : item.uri;
-      if (!playbackUri) throw new Error('找不到本地录音文件。');
-      const player = createAudioPlayer(playbackUri);
-      playerRef.current = player;
-
-      player.addListener('playbackStatusUpdate', status => {
-        if (status.didJustFinish) {
-          setPlayingId(null);
-        }
-      });
-
-      player.play();
-      setPlayingId(item.local_id);
-    } catch {
-      redirectToError();
+  const playRecording = (item: RecordingItem) => {
+    if (playerRef.current?.id === item.local_id) {
+      const pause = playingId === item.local_id;
+      setPlayingId(pause ? null : item.local_id);
+      playerRef.current.setPaused(pause);
+      return;
     }
+    releasePlayer();
+    setPlayingId(item.local_id);
+    playerRef.current = startRecordingPlayback(item, queue.ownerId, resolveUri, error => {
+      playerRef.current = null;
+      setPlayingId(null);
+      if (error) Alert.alert('无法播放录音', error);
+    });
   };
 
   // 分享录音
   const shareRecording = async (item: RecordingItem) => {
+    let download: File | undefined;
     try {
       const available = await Sharing.isAvailableAsync();
-
-      if (!available) {
+      if (!available || (Platform.OS === 'web' && item.uploadStatus)) {
         Alert.alert('提示', '当前设备不支持文件分享。');
         return;
       }
 
-      await Sharing.shareAsync(item.uri, {
+      const uri = await resolveUri(item);
+      if (!uri) throw new Error('录音暂不可用。');
+      if (Platform.OS !== 'web' && /^https?:/.test(uri)) {
+        download = new File(Paths.cache, `recording-${randomUUID()}.m4a`);
+        await File.downloadFileAsync(uri, download);
+      }
+      await Sharing.shareAsync(download?.uri ?? uri, {
         mimeType: 'audio/m4a',
         dialogTitle: '分享',
       });
     } catch {
-      redirectToError();
+      Alert.alert('暂时无法分享录音', '请稍后重试。');
+    } finally {
+      if (download?.exists) download.delete();
     }
   };
 
   const removeRecording = async (item: RecordingItem) => {
-    console.log('[recording-delete] removing recording', { localId: item.local_id, fragmentId: item.fragment_id, sessionId: item.session_id });
-    if (item.uploadStatus === 'uploading') {
+    if (item.uploadStatus || fragmentSyncStatus(item) === 'uploading') {
       Alert.alert('删除失败', '录音正在上传，请上传完成后再删除。');
       return;
     }
     if (deletingIds.has(item.local_id)) return;
 
-    const rawSessionId = item.session_id ?? recordingSessionId;
-    const sessionId = typeof rawSessionId === 'number'
-      ? rawSessionId
-      : Number(String(rawSessionId ?? '').trim());
-    const fragmentId = typeof item.fragment_id === 'number'
-      ? item.fragment_id
-      : Number(String(item.fragment_id ?? '').trim());
-
-    if (!Number.isFinite(sessionId) || !Number.isFinite(fragmentId) || fragmentId <= 0) {
-      console.warn('删除录音片段参数无效：', {
-        localId: item.local_id,
-        rawSessionId,
-        fragmentId: item.fragment_id,
-      });
+    const sessionId = item.session_id ?? recordingSessionId;
+    const fragmentId = item.fragment_id;
+    if (!sessionId || !fragmentId) {
       Alert.alert('删除失败', '无法获取录音片段或会话信息。');
       return;
     }
@@ -819,17 +663,14 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
     });
 
     try {
-      console.log('[recording-delete] deleting fragment', { sessionId, fragmentId, localId: item.local_id });
       await deleteRecordingFragment(sessionId, fragmentId);
-      if (playingId === item.local_id) {
-        playerRef.current?.remove();
-        playerRef.current = null;
+      if (playerRef.current?.id === item.local_id) {
+        releasePlayer();
         setPlayingId(null);
       }
-      removedFragmentIdsRef.current.add(fragmentId);
-      setRecordings(previous => previous.filter(record => record.local_id !== item.local_id));
+      markDeleted(fragmentId);
     } catch {
-      redirectToError();
+      Alert.alert('删除失败', '请检查网络后重试。');
     } finally {
       setDeletingIds(previous => {
         const next = new Set(previous);
@@ -867,8 +708,6 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
   };
 
   const noteDate = noteCreatedAt ? formatNoteDate(noteCreatedAt) : null;
-  // 最新的在上；编号按录音先后，第一段是“录音 1”。
-  const sortedRecordings = [...recordings].sort((a, b) => recordedAtMillis(b) - recordedAtMillis(a));
 
   return (
     <View style={styles.screen}>
@@ -876,6 +715,7 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
         style={styles.screen}
         edges={['top', 'bottom']}
         pointerEvents={sheetVisible ? 'none' : 'auto'}
+        accessibilityElementsHidden={sheetVisible}
         importantForAccessibility={sheetVisible ? 'no-hide-descendants' : 'auto'}
       >
         <View style={styles.screen}>
@@ -917,6 +757,15 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
                   {topic}
                 </Text>
                 {noteDate && <Text dynamicTypeRamp="footnote" style={styles.noteDate}>{noteDate}</Text>}
+                {snapshot.needsLogin ? (
+                  <Text dynamicTypeRamp="footnote" style={styles.syncError}>登录已过期，请重新登录后继续同步。</Text>
+                ) : snapshot.offline ? (
+                  <Text dynamicTypeRamp="footnote" style={styles.metaText}>当前离线，录音会保存在本机，联网后自动同步。</Text>
+                ) : loadFailed && (
+                  <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.retry}>
+                    <Text dynamicTypeRamp="footnote" style={styles.retryText}>未能加载云端录音，点按重试</Text>
+                  </Pressable>
+                )}
               </View>
               {recordings.length === 0 ? (
                 sessionLoading ? (
@@ -926,8 +775,8 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
                 )
               ) : (
                 <View style={styles.cardList}>
-                  {sortedRecordings.map((item, index) => {
-                    const title = `录音 ${sortedRecordings.length - index}`;
+                  {recordings.map((item, index) => {
+                    const title = `录音 ${recordings.length - index}`;
                     return (
                       <RecordingCard
                         key={item.local_id}
@@ -938,6 +787,7 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
                         onPlay={() => playRecording(item)}
                         onShare={() => void shareRecording(item)}
                         onDelete={() => confirmRemoveRecording(item, title)}
+                        onRetry={() => void queue.retry(item.local_id).catch(() => Alert.alert('暂时无法重试'))}
                       />
                     );
                   })}
@@ -981,14 +831,14 @@ function RecordingSession({ recordingId, topic, topicId, isNewSession }: Recordi
 
       {sheetVisible && (
         <RecordingPanel
+          phase={recordingPhase}
           isRecording={isRecording}
-          isPreparing={recordingPhase === 'preparing'}
-          isStopping={recordingPhase === 'stopping'}
-          isDiscarding={recordingPhase === 'discarding'}
-          seconds={seconds}
+          saveError={recordingPhase === 'saveFailed' ? saveError : null}
+          seconds={recordingPhase === 'preparing' ? 0 : seconds}
           waveHeights={animateWaveform ? waveHeights : REST_WAVE}
           onStop={stopRecording}
-          onCancel={cancelRecording}
+          onClose={closeRecordingPanel}
+          onContinue={startRecording}
         />
       )}
     </View>
@@ -1017,6 +867,9 @@ const useStyles = createStyles(palette => ({
     borderColor: palette.border,
   },
   statusBadgeLabel: { ...Typography.caption1, color: palette.mutedForeground },
+  syncError: { ...Typography.footnote, color: palette.destructive, marginTop: 6 },
+  retry: { minHeight: 44, justifyContent: 'center' },
+  retryText: { ...Typography.footnoteEmphasized, color: palette.selection },
   metaText: { ...Typography.footnote, color: palette.mutedForeground },
   metaDuration: { ...Typography.footnoteEmphasized, color: palette.foreground },
   moreButton: { height: 44, width: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
@@ -1034,7 +887,7 @@ const useStyles = createStyles(palette => ({
   pressedFade: { opacity: DIMMED_OPACITY },
   disabledFade: { opacity: DISABLED_OPACITY },
 
-  panelDock: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  panelDock: { position: 'absolute', bottom: 0, alignItems: 'center' },
   panel: {
     width: '100%',
     maxWidth: 540,
@@ -1046,9 +899,19 @@ const useStyles = createStyles(palette => ({
     borderTopRightRadius: 32,
   },
   panelHeader: { flexDirection: 'row' },
+  panelScroll: { flexGrow: 0, flexShrink: 1 },
+  panelBody: { gap: 12 },
+  meter: { minHeight: 64, justifyContent: 'center' },
+  panelError: { ...Typography.footnote, color: palette.destructive, textAlign: 'center' },
   elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: palette.foreground, textAlign: 'center' },
+  elapsedNearLimit: { color: palette.destructive },
+  elapsedLimit: { ...Typography.title3, color: palette.mutedForeground },
+  limitNotice: { paddingBottom: 24 },
+  limitTitle: { ...Typography.title2, color: palette.foreground, textAlign: 'center' },
+  panelSecondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  panelSecondaryLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
   sheetWaveform: {
-    height: 64,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1091,5 +954,3 @@ const useStyles = createStyles(palette => ({
   recordSlot: { height: 96, width: '100%', alignItems: 'center', justifyContent: 'center' },
   recordButton: { height: 80, width: 80, alignItems: 'center', justifyContent: 'center', borderRadius: 40 },
 }));
-
-type SessionLoadState = { sessionId: string; status: 'loading' | 'loaded' };

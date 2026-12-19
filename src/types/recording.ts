@@ -1,7 +1,7 @@
 export interface RecordingSession {
   session_id: number;
   session_kind: string;
-  topic_id: number;
+  topic_id: number | null;
   topic_title: string | null;
   title: string | null;
   is_favorite: boolean;
@@ -47,6 +47,12 @@ export interface RecordingSTSAuthorization {
   AccessKeySecret: string;
   SecurityToken: string;
   Expiration: string;
+  required_headers: Record<string, string>;
+}
+
+export interface RecordingPutAuthorization {
+  type: 'presigned_put';
+  upload_url: string;
   required_headers: Record<string, string>;
 }
 
@@ -98,25 +104,12 @@ export interface RecordingFragment {
   content_text: string | null;
   transcript_raw: string | null;
   transcript_edited: string | null;
-  recorded_at: string ;
+  recorded_at: string;
   attachments: RecordingAttachment[];
 }
 
 
 export interface RecordingSessionDetail extends RecordingSession {
-  session_id: number;
-  session_kind: string;
-  topic_id: number;
-  topic_title: string | null;
-  title: string | null;
-  is_favorite: boolean;
-  visibility: string | null;
-  last_recorded_at: string | null;
-  created_at: string | null;
-  fragment_count: number;
-  attachment_count: number;
-  duration_ms: number;
-  transcript_excerpt: string | null;
   fragments: RecordingFragment[];
 }
 
@@ -142,26 +135,24 @@ export interface MaterialUploadAuthorizationRequest {
   duplicate_mode: 'ask';
 }
 
-export interface MaterialUploadAuthorizationItem {
-  status: 'upload_required' | 'reused' | string;
+export interface RecordingUploadFailure {
   client_file_id: string;
-  asset_id: number;
-  provider: string;
-  region: string;
-  bucket: string;
-  object_key: string;
-  expires_at: string;
-  authorization?: RecordingSTSAuthorization;
+  status: 'failed';
+  error: { code: string; message: string; retryable: boolean };
 }
 
 export interface MaterialUploadAuthorizationResponse {
-  items: MaterialUploadAuthorizationItem[];
+  items: (RecordingSourceUploadAuthorization | RecordingUploadFailure | {
+    status: 'reused';
+    client_file_id: string;
+    asset_id: number;
+  })[];
   session_id: number;
   topic_id: number | null;
 }
 
 export interface RecordingSourceUploadAuthorization {
-  status: 'upload_required' | string;
+  status: 'upload_required';
   client_file_id: string;
   asset_id: number;
   provider: string;
@@ -169,13 +160,14 @@ export interface RecordingSourceUploadAuthorization {
   bucket: string;
   object_key: string;
   expires_at: string;
-  authorization: RecordingSTSAuthorization;
+  authorization: RecordingSTSAuthorization | RecordingPutAuthorization;
 }
 
 export interface MaterialUploadBatchCompleteItem {
-  upload_url: string;
-  etag: string;
-  version_id: string;
+  upload_url?: string;
+  etag?: string;
+  version_id?: string;
+  recorded_at?: string;
   duration_ms: number;
   sample_rate_hz: number;
   client_file_id: string;
@@ -186,26 +178,19 @@ export interface MaterialUploadBatchCompleteItem {
 export interface MaterialUploadBatchCompleteRequest {
   items: MaterialUploadBatchCompleteItem[];
   duplicate_mode: 'ask';
-  session_id?: number;
+  session_id: number;
   topic_id?: number;
 }
 
 export interface RecordingSourceUploadCompleteResponse {
-  status?: string;
-  asset_id?: number;
-  client_file_id?: string;
-  fragment?: RecordingFragment;
-  session_id?: number;
-  effective_session_id?: number;
-  topic_id?: number | null;
-  items?: Array<{
-    status?: string;
-    asset_id?: number;
-    client_file_id?: string;
-    fragment?: RecordingFragment;
-    [key: string]: unknown;
-  }>;
-  [key: string]: unknown;
+  session_id: number;
+  topic_id: number | null;
+  items: (RecordingUploadFailure | {
+    status: 'saved';
+    client_file_id: string;
+    asset_id: number;
+    fragment_id: number;
+  })[];
 }
 
 export interface RecordingSessionsResponse {
@@ -236,5 +221,7 @@ export interface RecordingItem {
   durationMillis: number;
   uri: string;
   waveform: number[];
-  uploadStatus?: 'uploading';
+  pendingAssetId?: number;
+  uploadStatus?: 'uploading' | 'waiting' | 'paused' | 'failed';
+  uploadError?: string;
 }
