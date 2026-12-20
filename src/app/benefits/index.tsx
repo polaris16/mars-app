@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight, Plus } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Keyboard, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BenefitItemCard } from '@/components/benefits/benefit-item-card';
@@ -9,6 +9,7 @@ import { BottomSheet, BottomSheetForm } from '@/components/ui/common/bottom-shee
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { Input, InputField } from '@/components/ui/gluestack/input';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
@@ -54,7 +55,7 @@ export default function BenefitsScreen() {
           <View style={styles.header}>
             <GlassBackToolbar title="" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable disabled={!bindingLoaded} accessibilityLabel="添加" onPress={() => setShowBinding(true)} surfaceStyle={styles.addButton}>
-              <Ionicons name="add" size={24} color={bindingLoaded ? palette.foreground : palette.disabledForeground} accessible={false} />
+              <Plus size={24} color={bindingLoaded ? palette.foreground : palette.disabledForeground} strokeWidth={2} accessible={false} />
             </GlassPressable>
           </View>
 
@@ -81,7 +82,6 @@ export default function BenefitsScreen() {
       <BottomSheet
         visible={showBinding}
         title="添加"
-        closeVariant="glass-icon"
         onClose={closeBinding}
         dismissOnBackdropPress
         hasUnsavedChanges={bindingDirty}
@@ -108,7 +108,7 @@ function EnterpriseRow({ group, previewWidth }: { group: ReturnType<typeof enter
         style={({ pressed }) => [styles.enterprise, pressed && styles.pressed]}
       >
         <Text dynamicTypeRamp="title2" style={styles.name}>{enterprise.display_name}</Text>
-        <Ionicons name="chevron-forward" size={16} color={palette.mutedForeground} accessible={false} />
+        <ChevronRight size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
       </Pressable>
 
       {items.length > 1 ? (
@@ -132,7 +132,6 @@ function EnterpriseRow({ group, previewWidth }: { group: ReturnType<typeof enter
 
 function BindingForm({ onBind, onDirtyChange }: { onBind: (code: string) => string; onDirtyChange: (dirty: boolean) => void }) {
   const styles = useStyles();
-  const palette = usePalette();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const dirty = Boolean(code.trim());
@@ -153,19 +152,19 @@ function BindingForm({ onBind, onDirtyChange }: { onBind: (code: string) => stri
 
   return (
     <BottomSheetForm submitLabel="绑定" submitDisabled={!code.trim()} onSubmit={submit}>
-      <TextInput
-        value={code}
-        onChangeText={value => { setCode(value); setError(''); }}
-        onSubmitEditing={submit}
-        accessibilityLabel="兑换码"
-        placeholder="请输入兑换码"
-        placeholderTextColor={palette.placeholder}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={40}
-        returnKeyType="done"
-        style={styles.input}
-      />
+      <Input variant="screen" isInvalid={Boolean(error)} style={styles.input}>
+        <InputField
+          value={code}
+          onChangeText={value => { setCode(value); setError(''); }}
+          onSubmitEditing={submit}
+          accessibilityLabel="兑换码"
+          placeholder="请输入兑换码"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={40}
+          returnKeyType="done"
+        />
+      </Input>
       {error ? <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.error}>{error}</Text> : null}
     </BottomSheetForm>
   );
@@ -185,6 +184,6 @@ const useStyles = createStyles(palette => ({
   single: { paddingHorizontal: gutter },
   empty: { ...Typography.footnote, paddingHorizontal: gutter, color: palette.mutedForeground },
   notice: { ...Typography.subhead, paddingHorizontal: gutter, color: palette.subtleForeground },
-  input: { ...Typography.body, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: palette.screen, color: palette.foreground },
+  input: { paddingInline: 14 },
   error: { ...Typography.subhead, color: palette.destructive },
 }));

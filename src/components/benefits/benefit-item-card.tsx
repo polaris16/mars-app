@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ShieldCheck } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
@@ -26,7 +26,7 @@ export function BenefitItemCard({ benefit, planName, width }: BenefitItemCardPro
     <ContentSurface style={[styles.card, width != null && { width }]}>
       <View style={styles.heading}>
         <View style={styles.plan}>
-          <Ionicons name="shield-checkmark-outline" size={16} color={palette.selection} accessible={false} />
+          <ShieldCheck size={16} color={palette.selection} strokeWidth={2} accessible={false} />
           <Text dynamicTypeRamp="footnote" style={styles.planName}>{planName}</Text>
         </View>
         <Text accessibilityRole="header" dynamicTypeRamp="title3" style={styles.title}>{benefit.name}</Text>

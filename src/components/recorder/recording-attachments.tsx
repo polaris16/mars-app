@@ -1,3 +1,4 @@
+import { AppModal } from '@/components/ui/common/app-modal';
 import { ContentSurface } from '@/components/ui/common/content-surface';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { DarkButton } from '@/components/ui/common/dark-button';
@@ -13,7 +14,7 @@ import {
 } from '@/services/recordingService';
 import type { AttachmentUploadAuthorizationItem, RecordingAttachment } from '@/types/recording';
 import { redirectToError } from '@/utils/redirect-to-error';
-import { Ionicons } from '@expo/vector-icons';
+import { Images, Music, Paperclip, Play, Plus, ShieldCheck, Trash2, Video } from 'lucide-react-native';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -21,7 +22,6 @@ import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
 import { useEffect, useState } from 'react';
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,6 +29,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type MediaItem = ImagePicker.ImagePickerAsset & { localId: string; contentType: string; mediaType: 'image' | 'video' | 'audio' };
 
@@ -75,11 +76,19 @@ function UploadedAttachmentTile({
           ? <Image source={{ uri: downloadUrl }} style={styles.fullSize} contentFit="cover" />
           : mediaType === 'video' && thumbnail
             ? <Image source={thumbnail} style={styles.fullSize} contentFit="cover" />
-            : <View style={styles.tileIcon}><Ionicons name={mediaType === 'video' ? 'videocam-outline' : mediaType === 'audio' ? 'musical-notes-outline' : 'attach-outline'} size={38} color={palette.subtleForeground} /></View>}
-        {mediaType === 'video' && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playBadge}><Ionicons name="play" size={18} color={palette.mediaForeground} /></View></View>}
+            : (
+              <View style={styles.tileIcon}>
+                {mediaType === 'video'
+                  ? <Video size={38} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
+                  : mediaType === 'audio'
+                    ? <Music size={38} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
+                    : <Paperclip size={38} color={palette.subtleForeground} strokeWidth={2} accessible={false} />}
+              </View>
+            )}
+        {mediaType === 'video' && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playBadge}><Play size={18} color={palette.mediaForeground} fill={palette.mediaForeground} strokeWidth={2} accessible={false} /></View></View>}
         <View pointerEvents="none" style={styles.filenameBar}><Text dynamicTypeRamp="caption1" style={styles.filenameLabel} numberOfLines={1}>{attachment.asset?.filename ?? `附件 ${attachment.attachment_id}`}</Text></View>
       </Pressable>
-      {selected && <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`删除${attachment.asset?.filename ?? '附件'}`} style={({ pressed }) => [styles.removeButton, pressed && styles.pressedDim]}><View style={styles.removeBadge}><Ionicons name="trash-outline" size={17} color={palette.mediaForeground} /></View></Pressable>}
+      {selected && <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`删除${attachment.asset?.filename ?? '附件'}`} style={({ pressed }) => [styles.removeButton, pressed && styles.pressedDim]}><View style={styles.removeBadge}><Trash2 size={17} color={palette.mediaForeground} strokeWidth={2} accessible={false} /></View></Pressable>}
       {mediaType === 'video' && downloadUrl && <VideoView player={player} style={styles.hiddenVideo} />}
     </View>
   );
@@ -268,13 +277,13 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
               style={({ pressed }) => [styles.emptyAddMedia, pressed && styles.pressedDim]}
             >
               <View style={styles.emptyIcon}>
-                <Ionicons name="images-outline" size={27} color={palette.foreground} />
-                <View style={styles.emptyIconBadge}><Ionicons name="add" size={14} color={palette.primaryForeground} /></View>
+                <Images size={27} color={palette.foreground} strokeWidth={2} accessible={false} />
+                <View style={styles.emptyIconBadge}><Plus size={14} color={palette.primaryForeground} strokeWidth={2.5} accessible={false} /></View>
               </View>
               <Text dynamicTypeRamp="headline" style={styles.emptyTitle}>点击添加照片或视频</Text>
             </Pressable>
             <View style={styles.emptyHint}>
-              <Ionicons name="shield-checkmark-outline" size={15} color={palette.placeholder} />
+              <ShieldCheck size={15} color={palette.placeholder} strokeWidth={2} accessible={false} />
               <Text dynamicTypeRamp="footnote" style={styles.emptyHintLabel}>最多可添加 9 项 · 支持图片和视频</Text>
             </View>
           </ContentSurface>
@@ -304,8 +313,24 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
                   accessibilityState={{ selected: selectedMediaId === item.localId }}
                   style={({ pressed }) => [styles.fill, pressed && styles.pressedDim]}
                 >
-                  {item.mediaType === 'image' ? <Image source={{ uri: item.uri }} style={styles.fullSize} contentFit="cover" /> : <View style={styles.tileIcon}><Ionicons name={item.mediaType === 'video' ? 'videocam-outline' : 'musical-notes-outline'} size={38} color={palette.subtleForeground} /></View>}
-                  {(item.mediaType === 'video' || item.mediaType === 'audio') && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playBadge}><Ionicons name={item.mediaType === 'video' ? 'play' : 'musical-notes'} size={18} color={palette.mediaForeground} /></View></View>}
+                  {item.mediaType === 'image' ? (
+                    <Image source={{ uri: item.uri }} style={styles.fullSize} contentFit="cover" />
+                  ) : (
+                    <View style={styles.tileIcon}>
+                      {item.mediaType === 'video'
+                        ? <Video size={38} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
+                        : <Music size={38} color={palette.subtleForeground} strokeWidth={2} accessible={false} />}
+                    </View>
+                  )}
+                  {(item.mediaType === 'video' || item.mediaType === 'audio') && (
+                    <View pointerEvents="none" style={styles.playOverlay}>
+                      <View style={styles.playBadge}>
+                        {item.mediaType === 'video'
+                          ? <Play size={18} color={palette.mediaForeground} fill={palette.mediaForeground} strokeWidth={2} accessible={false} />
+                          : <Music size={18} color={palette.mediaForeground} strokeWidth={2} accessible={false} />}
+                      </View>
+                    </View>
+                  )}
                   <View pointerEvents="none" style={styles.filenameBar}><Text dynamicTypeRamp="caption1" style={styles.filenameLabel} numberOfLines={1}>{item.fileName ?? '附件'}</Text></View>
                 </Pressable>
                 {selectedMediaId === item.localId && (
@@ -319,13 +344,13 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
                     style={({ pressed }) => [styles.removeButton, pressed && styles.pressedDim]}
                   >
                     <View style={styles.removeBadge}>
-                      <Ionicons name="trash-outline" size={17} color={palette.mediaForeground} />
+                      <Trash2 size={17} color={palette.mediaForeground} strokeWidth={2} accessible={false} />
                     </View>
                   </Pressable>
                 )}
               </View>
             ))}
-            {media.length + visibleAttachments.length < 9 && <View style={[styles.addTile, { width: tileWidth }]}><Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="添加照片或视频" style={({ pressed }) => [styles.addMediaButton, pressed && styles.pressedDim]}><View style={[styles.addIcon, { width: addIconSize, height: addIconSize, borderRadius: addIconSize / 2 }]}><Ionicons name="add" size={21 * Math.max(1, fontScale)} color={palette.subtleForeground} /></View><Text dynamicTypeRamp="caption1" style={styles.addMediaLabel}>添加照片/视频</Text></Pressable></View>}
+            {media.length + visibleAttachments.length < 9 && <View style={[styles.addTile, { width: tileWidth }]}><Pressable onPress={addMedia} accessibilityRole="button" accessibilityLabel="添加照片或视频" style={({ pressed }) => [styles.addMediaButton, pressed && styles.pressedDim]}><View style={[styles.addIcon, { width: addIconSize, height: addIconSize, borderRadius: addIconSize / 2 }]}><Plus size={Math.round(21 * Math.max(1, fontScale))} color={palette.subtleForeground} strokeWidth={2} accessible={false} /></View><Text dynamicTypeRamp="caption1" style={styles.addMediaLabel}>添加照片/视频</Text></Pressable></View>}
           </View>
         )}
       </ScrollView>}
@@ -341,20 +366,27 @@ export function RecordingAttachments({ sessionId }: { sessionId: string | null }
         />
       )}
 
-      <Modal visible={Boolean(playingVideo)} transparent animationType="fade" onRequestClose={() => setPlayingVideo(null)}>
-        <View style={styles.videoModal}>
-          <Pressable onPress={() => setPlayingVideo(null)} accessibilityRole="button" accessibilityLabel="关闭视频" style={({ pressed }) => [styles.videoClose, pressed && styles.pressedDim]}><Ionicons name="close" size={28} color={palette.primaryForeground} /></Pressable>
-          {playingVideo?.asset?.download_url && <AttachmentVideoPlayer key={playingVideo.attachment_id} uri={playingVideo.asset.download_url} />}
-        </View>
-      </Modal>
+      <AppModal
+        visible={Boolean(playingVideo)}
+        onClose={() => setPlayingVideo(null)}
+        size="lg"
+        variant="media"
+        closeLabel="关闭视频"
+        dismissOnBackdropPress
+      >
+        {playingVideo?.asset?.download_url && <AttachmentVideoPlayer key={playingVideo.attachment_id} uri={playingVideo.asset.download_url} />}
+      </AppModal>
     </View>
   );
 }
 
 function AttachmentVideoPlayer({ uri }: { uri: string }) {
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const maxVideoHeight = Math.max(180, height - insets.top - insets.bottom - 104);
   const player = useVideoPlayer(uri, instance => { instance.play(); });
-  return <VideoView player={player} style={styles.videoPlayer} contentFit="contain" fullscreenOptions={{ enable: true }} />;
+  return <VideoView player={player} style={[styles.videoPlayer, { maxHeight: maxVideoHeight }]} contentFit="contain" fullscreenOptions={{ enable: true }} />;
 }
 
 const useStyles = createStyles(palette => ({
@@ -386,7 +418,5 @@ const useStyles = createStyles(palette => ({
   addMediaButton: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.surface },
   addIcon: { backgroundColor: palette.muted, alignItems: 'center', justifyContent: 'center' },
   addMediaLabel: { ...Typography.caption1Emphasized, marginTop: 6, color: palette.mutedForeground },
-  videoModal: { flex: 1, justifyContent: 'center', padding: 16, gap: 8 },
-  videoClose: { alignSelf: 'flex-end', padding: 8, borderRadius: 22, backgroundColor: palette.primary },
-  videoPlayer: { width: '100%', aspectRatio: 16 / 9 },
+  videoPlayer: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden' },
 }));

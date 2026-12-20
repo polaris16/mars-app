@@ -1,7 +1,7 @@
 import { GlassView } from '@/components/ui/gluestack/liquid-glass';
 import { createStyles, useTheme } from '@/hooks/use-theme';
 import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
-import { Ionicons } from '@expo/vector-icons';
+import { X } from 'lucide-react-native';
 import { Pressable, View, type PressableProps, type ViewProps } from 'react-native';
 import type { ComponentProps, PropsWithChildren } from 'react';
 
@@ -59,7 +59,7 @@ export function GlassCloseButton({ onPress, disabled, accessibilityLabel = 'å…³é
       style={disabled && styles.disabled}
       surfaceStyle={styles.closeButton}
     >
-      <Ionicons name="close" size={22} color={palette.foreground} accessible={false} />
+      <X size={22} color={palette.foreground} strokeWidth={2} accessible={false} />
     </GlassPressable>
   );
 }

@@ -3,7 +3,7 @@ import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 
-import { Ionicons } from '@expo/vector-icons';
+import { Images, Shirt, Sparkles } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,7 @@ export default function DiscoverScreen() {
           <ContentPressable accessibilityLabel="打扮，虚拟换装入口" onPress={() => router.push('/try-on')} surfaceStyle={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.iconBadge}>
-                <Ionicons name="shirt-outline" size={23} color={palette.foreground} accessible={false} />
+                <Shirt size={23} color={palette.foreground} strokeWidth={2} accessible={false} />
               </View>
               <View style={styles.cardCopy}>
                 <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.cardTitle}>打扮</Text>
@@ -34,12 +34,12 @@ export default function DiscoverScreen() {
             <View style={styles.cardArtwork} accessible={false} importantForAccessibility="no-hide-descendants">
               <View style={styles.artworkGlow} />
               <View style={styles.artworkTileBack}>
-                <Ionicons name="sparkles" size={20} color={featureColors.tryOnArtwork.sparkle} />
+                <Sparkles size={20} color={featureColors.tryOnArtwork.sparkle} strokeWidth={2} accessible={false} />
               </View>
               <View style={styles.artworkTileFront}>
-                <Ionicons name="shirt-outline" size={38} color={featureColors.tryOnArtwork.icon} />
+                <Shirt size={38} color={featureColors.tryOnArtwork.icon} strokeWidth={2} accessible={false} />
               </View>
-              <View style={styles.artworkTag}><Ionicons name="images-outline" size={14} color={featureColors.tryOnArtwork.label} /><Text dynamicTypeRamp="caption1" style={styles.artworkTagText}>照片 · 视频</Text></View>
+              <View style={styles.artworkTag}><Images size={14} color={featureColors.tryOnArtwork.label} strokeWidth={2} accessible={false} /><Text dynamicTypeRamp="caption1" style={styles.artworkTagText}>照片 · 视频</Text></View>
             </View>
           </ContentPressable>
         </ScrollView>

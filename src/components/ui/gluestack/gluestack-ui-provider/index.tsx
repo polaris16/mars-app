@@ -1,8 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, ViewProps } from 'react-native';
+import { Appearance, View, ViewProps } from 'react-native';
 import { OverlayProvider } from '@gluestack-ui/core/overlay/creator';
-import { ToastProvider } from '@gluestack-ui/core/toast/creator';
-import { Appearance } from "react-native";
 
 export type ModeType = 'light' | 'dark' | 'system';
 
@@ -26,9 +24,7 @@ export function GluestackUIProvider({
         props.style,
       ]}
     >
-      <OverlayProvider>
-        <ToastProvider>{props.children}</ToastProvider>
-      </OverlayProvider>
+      <OverlayProvider>{props.children}</OverlayProvider>
     </View>
   );
 }

@@ -2,9 +2,9 @@ import { createStyles } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassScreen } from '@/components/ui/common/glass-surface';
-import { ContentPressable } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
 import { OnboardingActionBar } from '@/components/onboarding/onboarding-action-bar';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -167,23 +167,22 @@ export default function InterestsScreen() {
                 const selected = selectedInterestIds.includes(option.interest_id);
 
                 return (
-                  <ContentPressable
+                  <Button
                     key={option.interest_id}
+                    action={selected ? 'primary' : 'muted'}
+                    size="md"
                     accessibilityLabel={option.name}
                     accessibilityRole="checkbox"
                     accessibilityState={{
                       checked: selected,
                     }}
                     onPress={() => toggleInterest(option.interest_id)}
-                    tone={selected ? 'dark' : 'muted'}
-                    surfaceStyle={styles.chip}
+                    style={[styles.chip, selected && styles.chipSelected]}
                   >
-                    <Text dynamicTypeRamp="subheadline"
-                      style={[styles.chipLabel, selected && styles.chipTextSelected]}
-                    >
+                    <ButtonText dynamicTypeRamp="subheadline">
                       {option.name}
-                    </Text>
-                  </ContentPressable>
+                    </ButtonText>
+                  </Button>
                 );
               })}
             </View>
@@ -228,8 +227,7 @@ const useStyles = createStyles(palette => ({
   counterTotal: { ...Typography.caption1, color: palette.mutedForeground },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   emptyLabel: { ...Typography.subhead, width: '100%', paddingVertical: 32, textAlign: 'center', color: palette.mutedForeground },
-  chip: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 16, paddingVertical: 10 },
-  chipLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
-  chipTextSelected: { color: palette.primaryForeground },
+  chip: { borderWidth: 1, borderColor: palette.border, paddingHorizontal: 16, paddingVertical: 10 },
+  chipSelected: { borderColor: palette.primary },
   statusError: { ...Typography.footnote, marginTop: 28, textAlign: 'center', color: palette.destructive },
 }));

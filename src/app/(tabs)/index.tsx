@@ -1,21 +1,22 @@
 import { GlassEmptyTab } from '@/components/ui/common/glass-empty-tab';
 import { ContentPressable } from '@/components/ui/common/content-surface';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
 import { HomeHeroCard } from '@/components/home/home-hero-card';
 import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
 import { FamilyTopicCard, InspirationTopicCard } from '@/components/home/home-topic-cards';
 import { createStyles, usePalette } from '@/hooks/use-theme';
-import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { homeRecordingParams } from '@/features/recorder/recording-model';
-import { getRecommendedTopics } from '@/services/topicService';
+import { getRecommendedTopics, isFamilyTopic } from '@/services/topicService';
 import { useAuth } from '@/store/AuthContext';
 import type { TopicItem } from '@/types/topic';
-import { Ionicons } from '@expo/vector-icons';
+import { redirectToError } from '@/utils/redirect-to-error';
+import { Building2, List, Users } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type { TopicItem };
@@ -28,9 +29,6 @@ const recommendationFilters = [
 ] as const;
 
 type RecommendationFilter = (typeof recommendationFilters)[number]['id'];
-
-const isFamilyTopic = (topic: TopicItem) =>
-  topic.category === 'family_prompt' || topic.source_kind === 'family_prompt';
 
 export default function HomeScreen() {
   const styles = useStyles();
@@ -46,7 +44,6 @@ export default function HomeScreen() {
   };
   const [filter, setFilter] = useState<RecommendationFilter>('all');
   const [topics, setTopics] = useState<TopicItem[]>([]);
-  const [topicsUnavailable, setTopicsUnavailable] = useState(false);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -63,7 +60,6 @@ export default function HomeScreen() {
   const fetchTopics = useCallback(
     (targetPage: number) => getRecommendedTopics(targetPage, PAGE_SIZE)
       .then(res => {
-        setTopicsUnavailable(false);
         const newItems = res?.items ?? [];
         const total = typeof res?.total === 'number' ? res.total : undefined;
 
@@ -91,8 +87,7 @@ export default function HomeScreen() {
         }
       })
       .catch(() => {
-        // 离线冷启动时也要保留首页的录音入口。
-        setTopicsUnavailable(true);
+        redirectToError();
       })
       .finally(() => {
         setIsLoading(false);
@@ -155,11 +150,11 @@ export default function HomeScreen() {
     return (
       <View style={styles.emptyState}>
         <Text dynamicTypeRamp="body" style={styles.emptyLabel}>
-          {topicsUnavailable ? '暂时无法加载话题，仍可录音和查看本机记录。' : '暂无灵感话题'}
+          暂无灵感话题
         </Text>
-        <Pressable onPress={() => loadTopics(1)} accessibilityRole="button" style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed]}>
-          <Text dynamicTypeRamp="footnote" style={styles.refreshLabel}>重新加载</Text>
-        </Pressable>
+        <Button variant="link" size="sm" onPress={() => loadTopics(1)} style={styles.refreshAction}>
+          <ButtonText style={styles.refreshLabel}>重新加载</ButtonText>
+        </Button>
       </View>
     );
   };
@@ -193,10 +188,10 @@ export default function HomeScreen() {
   };
 
   if (user?.identity === 'junior') {
-    return <GlassEmptyTab title="首页" subtitle="晚辈" icon="people-outline" message="这里还没有内容" />;
+    return <GlassEmptyTab title="首页" subtitle="晚辈" icon={Users} message="这里还没有内容" />;
   }
   if (user?.identity === 'enterprise') {
-    return <GlassEmptyTab title="首页" subtitle="企业用户" icon="business-outline" message="这里还没有内容" />;
+    return <GlassEmptyTab title="首页" subtitle="企业用户" icon={Building2} message="这里还没有内容" />;
   }
 
   return (
@@ -229,7 +224,7 @@ export default function HomeScreen() {
               onPress={() => router.push('/recorder/list')}
               surfaceStyle={styles.recordingsButton}
             >
-              <Ionicons name="list-outline" size={20} color={palette.subtleForeground} />
+              <List size={20} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
             </GlassPressable>
           </View>
 
@@ -283,9 +278,8 @@ const useStyles = createStyles(palette => ({
   filterLabel: { ...Typography.footnoteEmphasized, color: palette.subtleForeground, textAlign: 'center' },
   selectedFilterLabel: { color: palette.selection },
   topicSeparator: { height: 12 },
-  pressed: { opacity: DIMMED_OPACITY },
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
   emptyLabel: { ...Typography.body, color: palette.mutedForeground },
-  refreshAction: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
-  refreshLabel: { ...Typography.footnoteEmphasized, color: palette.selection },
+  refreshAction: { marginTop: 8 },
+  refreshLabel: { color: palette.selection },
 }));

@@ -1,7 +1,7 @@
 import { createContext, useContext, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { Appearance, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
-import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
+import { useAccessibility } from '@/hooks/use-accessibility';
 import { DEFAULT_THEME, themeFor, type ColorScheme, type FeatureColorSet, type PaletteColors, type Theme } from '@/constants/colors';
 
 const ThemeContext = createContext<Theme>(DEFAULT_THEME);
@@ -22,11 +22,11 @@ function serverScheme(): ColorScheme {
 
 /**
  * Follows the system appearance and the Increase Contrast setting.
- * Render inside `GlassAccessibilityProvider`, which reads the contrast setting.
+ * Render inside `AccessibilityProvider`, which reads the contrast setting.
  */
 export function AppThemeProvider({ children }: PropsWithChildren) {
   const scheme = useSyncExternalStore(subscribeToScheme, currentScheme, serverScheme);
-  const { highContrast } = useGlassAccessibility();
+  const { highContrast } = useAccessibility();
   return <ThemeContext value={themeFor(scheme, highContrast)}>{children}</ThemeContext>;
 }
 

@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F2F2F7",
     "extra": {
-      "apiBaseUrl": "http://192.168.160.127:8000"
+      "apiBaseUrl": "http://127.0.0.1:8000"
     },
     "ios": {
       "icon": "./assets/expo.icon"
@@ -39,7 +39,6 @@
         }
       ],
       "expo-secure-store",
-      "@react-native-community/datetimepicker",
       [
         "expo-audio",
         {

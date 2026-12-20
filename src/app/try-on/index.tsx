@@ -1,9 +1,11 @@
-import { BottomSheet, BottomSheetScrollView } from '@/components/ui/common/bottom-sheet';
+import { BottomSheet, BottomSheetScrollView, SHEET_MAX_WIDTH, SHEET_PADDING } from '@/components/ui/common/bottom-sheet';
 import { ContentPressable } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
-import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
+import { Spinner } from '@/components/ui/gluestack/spinner';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassScreen, GlassToolbar } from '@/components/ui/common/glass-surface';
+import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
 import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
@@ -19,17 +21,28 @@ import {
 import type { Product, ProductCategory } from '@/types/product';
 import { redirectToError } from '@/utils/redirect-to-error';
 
-import { Ionicons } from '@expo/vector-icons';
+import {
+  Check,
+  CircleCheck,
+  FlipHorizontal2,
+  Image as ImageIcon,
+  List,
+  RotateCcw,
+  Shirt,
+  ShoppingCart,
+  SquareSplitHorizontal,
+  ZoomIn,
+  ZoomOut,
+  type LucideIcon,
+} from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** 底部玻璃胶囊距屏幕侧边的距离。 */
 const FOOTER_SIDE_MARGIN = 20;
-/** 共享 BottomSheet 内容区的左右内边距。 */
-const SHEET_PADDING = 20;
 
 export default function TryOnScreen() {
   const styles = useStyles();
@@ -64,8 +77,9 @@ export default function TryOnScreen() {
   const [cartProductIds, setCartProductIds] = useState<number[]>([]);
   const gap = 12;
   const useSingleColumn = fontScale >= 1.5 || width < 340;
-  // 服装列表在弹窗内：弹窗最宽 540，左右各留 SHEET_PADDING 内边距。
-  const sheetContentWidth = Math.min(width, 540) - SHEET_PADDING * 2;
+  // 服装列表在弹窗内：与 BottomSheet 的横向安全区及最大宽度公式一致。
+  const sheetMargin = Math.max(insets.left, insets.right, (width - SHEET_MAX_WIDTH) / 2);
+  const sheetContentWidth = Math.max(0, width - sheetMargin * 2 - SHEET_PADDING * 2);
   const cardWidth = useSingleColumn ? sheetContentWidth : (sheetContentWidth - gap) / 2;
   // 服装多为竖向，图片区取 4:5；单列时卡片很宽，限制高度避免一张图占满一屏。
   const garmentImageHeight = Math.min(cardWidth * 1.25, 240);
@@ -238,7 +252,7 @@ export default function TryOnScreen() {
         {photo ? (
           <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
         ) : (
-            <Image source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3CSqh-z98QFINpSJO5D1ZzABS4Ovb6u0ONA99jIKJ4Puw2KD2rtkW4GsPoizy8m_HlIvFzGnT614nIBXbaiIYxDU7TGwWDHOs2DtEufbIuNMVyvZpwBV8jRPbMTyJvcitnRndDbOjwvc_InEqrzlpraTArITDkjGWikgbQBkiIeNF2lsJYAsf5yMwP1BqhK6iid0aSQKJJNZW_c2aHePK9TjpHqIyCZpBkUIlhEev' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+          <Image source={{ uri: 'https://magic2025.oss-rg-china-mainland.aliyuncs.com/meike/tryon.webp' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
         )}
         <SafeAreaView edges={['top', 'left', 'right']}>
           <View style={styles.header}>
@@ -253,7 +267,7 @@ export default function TryOnScreen() {
                 }}
                 surfaceStyle={styles.resetButton}
               >
-                <Ionicons name="refresh-outline" size={22} color={palette.subtleForeground} accessible={false} />
+                <RotateCcw size={22} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
               </ContentPressable>
             )}
           </View>
@@ -266,10 +280,10 @@ export default function TryOnScreen() {
             )}
             {!showingExample && (
               <View style={styles.canvasControls}>
-                <RoundControl label="对比原图" icon="git-compare-outline" onPress={() => setShowOriginal(value => !value)} />
-                <RoundControl label="翻转视角" icon="sync-outline" onPress={() => setFlipped(value => !value)} />
-                <RoundControl label="放大预览" icon="search-outline" onPress={() => setZoomed(value => !value)} />
-                <RoundControl label="商品列表" icon="list-outline" onPress={() => setGarmentSheetVisible(true)} />
+                <RoundControl label="对比原图" icon={SquareSplitHorizontal} active={showOriginal} onPress={() => setShowOriginal(value => !value)} />
+                <RoundControl label="翻转视角" icon={FlipHorizontal2} active={flipped} onPress={() => setFlipped(value => !value)} />
+                <RoundControl label="放大预览" icon={zoomed ? ZoomOut : ZoomIn} active={zoomed} onPress={() => setZoomed(value => !value)} />
+                <RoundControl label="商品列表" icon={List} onPress={() => setGarmentSheetVisible(true)} />
               </View>
             )}
           </View>
@@ -286,6 +300,7 @@ export default function TryOnScreen() {
             <DarkButton
               size="large"
               label="上传照片"
+              leadingIcon={ImageIcon}
               accessibilityLabel="上传照片，开始试穿"
               loading={isPickingPhoto}
               onPress={pickPhoto}
@@ -294,14 +309,14 @@ export default function TryOnScreen() {
           ) : (
             <GlassToolbar accessibilityLabel="打扮操作栏" style={styles.footerBar}>
               <BarAction
-                icon="image-outline"
+                icon={ImageIcon}
                 label={photoActionLabel}
                 disabled={photoBusy}
                 busy={isPickingPhoto || isUploadingPhoto}
                 onPress={pickPhoto}
               />
               <BarAction
-                icon="shirt-outline"
+                icon={Shirt}
                 label="打扮"
                 accessibilityLabel={isCreatingPreview ? '正在生成试穿效果' : '打扮，选择服装'}
                 disabled={!canDressUp}
@@ -309,7 +324,8 @@ export default function TryOnScreen() {
                 onPress={() => setGarmentSheetVisible(true)}
               />
               <BarAction
-                icon={selectedInCart ? 'cart' : 'cart-outline'}
+                icon={selectedInCart ? CircleCheck : ShoppingCart}
+                active={selectedInCart}
                 label={selectedInCart ? '已加购' : '加购'}
                 accessibilityLabel={selectedInCart ? '已加入购物车' : '添加购物车'}
                 disabled={!selectedProduct || photoBusy}
@@ -324,7 +340,6 @@ export default function TryOnScreen() {
         visible={garmentSheetVisible}
         title="单品试穿库"
         onClose={() => setGarmentSheetVisible(false)}
-        closeVariant="glass-icon"
         dismissOnBackdropPress
         expanded
       >
@@ -354,11 +369,11 @@ export default function TryOnScreen() {
                     <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={[styles.garmentImage, { height: garmentImageHeight }]} />
                   ) : (
                     <View style={[styles.garmentImage, styles.garmentImagePlaceholder, { height: garmentImageHeight }]}>
-                      <Ionicons name="shirt-outline" size={32} color={palette.disabledForeground} accessible={false} />
+                      <Shirt size={32} color={palette.disabledForeground} strokeWidth={2} accessible={false} />
                     </View>
                   )}
                   {/* 选中不只靠边框颜色，同时给一个勾选标记。 */}
-                  {selected && <View style={styles.selectedBadge}><Ionicons name="checkmark" size={16} color={palette.primaryForeground} accessible={false} /></View>}
+                  {selected && <View style={styles.selectedBadge}><Check size={15} color={palette.primaryForeground} strokeWidth={2.5} accessible={false} /></View>}
                   <Text dynamicTypeRamp="subheadline" style={styles.garmentName}>{item.name}</Text>
                 </Pressable>
               );
@@ -367,7 +382,11 @@ export default function TryOnScreen() {
           {!loading && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
           {loadingMore && <ListLoadingFooter />}
           {/* 筛选后列表可能不足一屏而无法滚动触发加载，保留一个可点击的入口。 */}
-          {!loading && !loadingMore && hasMore && <Pressable onPress={loadMore} accessibilityRole="button" style={({ pressed }) => [styles.listMessage, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={styles.retryText}>加载更多</Text></Pressable>}
+          {!loading && !loadingMore && hasMore && (
+            <Button variant="link" size="sm" onPress={loadMore} style={styles.listMessage}>
+              <ButtonText style={styles.retryText}>加载更多</ButtonText>
+            </Button>
+          )}
           {!loading && !loadingMore && !hasMore && products.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>没有更多商品了</Text>}
         </BottomSheetScrollView>
         </>}
@@ -377,36 +396,62 @@ export default function TryOnScreen() {
   );
 }
 
-function RoundControl({ label, icon, onPress }: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; onPress: () => void }) {
+function RoundControl({ label, icon, active, onPress }: { label: string; icon: LucideIcon; active?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.roundControl, pressed && styles.pressed]}><Ionicons name={icon} size={18} color={palette.foreground} accessible={false} /></Pressable>;
+  const Icon = icon;
+  return (
+    <Button
+      action={active ? 'primary' : 'surface'}
+      size="sm"
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityState={active !== undefined ? { selected: active } : undefined}
+      style={[styles.roundControl, active && styles.roundControlActive]}
+    >
+      <Icon size={18} color={active ? palette.primaryForeground : palette.foreground} strokeWidth={2} accessible={false} />
+    </Button>
+  );
 }
 
 /** 玻璃操作栏里的一项：图标在上、文字在下，和 TabBar 的项同样的排布。 */
-function BarAction({ label, accessibilityLabel, icon, disabled, busy, onPress }: { label: string; accessibilityLabel?: string; icon: React.ComponentProps<typeof Ionicons>['name']; disabled?: boolean; busy?: boolean; onPress: () => void }) {
+function BarAction({ label, accessibilityLabel, icon, active, disabled, busy, onPress }: { label: string; accessibilityLabel?: string; icon: LucideIcon; active?: boolean; disabled?: boolean; busy?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
+  const Icon = icon;
+  const tint = active ? palette.accent : palette.foreground;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || busy}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      accessibilityState={{ disabled: disabled || busy, busy, selected: active }}
       style={({ pressed }) => [styles.barAction, (pressed || busy) && styles.barActionPressed, disabled && !busy && styles.disabled]}
     >
       {busy
-        ? <ActivityIndicator size="small" color={palette.foreground} accessible={false} />
-        : <Ionicons name={icon} size={22} color={palette.foreground} accessible={false} />}
-      <Text dynamicTypeRamp="caption1" style={styles.barActionLabel}>{label}</Text>
+        ? <Spinner size="small" color={tint} accessible={false} />
+        : <Icon size={22} color={tint} strokeWidth={active ? 2.25 : 2} accessible={false} />}
+      <Text dynamicTypeRamp="caption1" style={[styles.barActionLabel, active && styles.barActionLabelActive]}>{label}</Text>
     </Pressable>
   );
 }
 
 function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const styles = useStyles();
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={({ pressed }) => [styles.pill, active && styles.pillActive, pressed && styles.pressed]}><Text dynamicTypeRamp="footnote" style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text></Pressable>;
+  return (
+    <Button
+      action={active ? 'primary' : 'surface'}
+      size="sm"
+      onPress={onPress}
+      accessibilityState={{ selected: active }}
+      style={[styles.pill, active && styles.pillActive]}
+    >
+      <ButtonText dynamicTypeRamp="footnote" style={[styles.pillText, active && styles.pillTextActive]}>
+        {label}
+      </ButtonText>
+    </Button>
+  );
 }
 
 const useStyles = createStyles((palette, _featureColors, dark) => ({
@@ -424,6 +469,7 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   barAction: { minWidth: 84, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 25 },
   barActionPressed: { backgroundColor: palette.pressedOverlay },
   barActionLabel: { ...Typography.caption1Emphasized, color: palette.foreground, textAlign: 'center' },
+  barActionLabelActive: { color: palette.accent },
   modelImage: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   flipped: { transform: [{ scaleX: -1 }] },
   zoomed: { transform: [{ scale: 1.18 }] },
@@ -432,7 +478,8 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   readyText: { ...Typography.caption1Emphasized, color: palette.foreground },
   // 左侧状态标签可能不显示，用 auto 外边距让按钮始终靠右。
   canvasControls: { marginLeft: 'auto', gap: 8 },
-  roundControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: dark ? 'rgba(28,28,30,0.95)' : 'rgba(255,255,255,0.95)' },
+  roundControl: { width: 44, height: 44, paddingHorizontal: 0, paddingVertical: 0, borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: dark ? 'rgba(28,28,30,0.95)' : 'rgba(255,255,255,0.95)' },
+  roundControlActive: { borderColor: palette.primary, backgroundColor: palette.primary },
   sheetContent: { gap: 14, paddingBottom: 4 },
   // 弹窗内容底边距是 20，再叠加底部安全区。收回 8，让按钮离底边更近，同时仍避开横条。
   sheetSubmit: { flexShrink: 0, marginBottom: -8 },
@@ -441,7 +488,7 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   // 抵消弹窗的左右内边距，让筛选条滚到弹窗边缘；内容仍从内边距处起排。
   categoryScroller: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SHEET_PADDING },
   categoryList: { gap: 8, paddingHorizontal: SHEET_PADDING, paddingVertical: 2 },
-  pill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: palette.surface },
+  pill: { paddingHorizontal: 15, paddingVertical: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   pillActive: { borderColor: palette.primary, backgroundColor: palette.primary },
   pillText: { ...Typography.subheadEmphasized, color: palette.subtleForeground },
   pillTextActive: { color: palette.primaryForeground },

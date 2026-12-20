@@ -4,7 +4,6 @@ import IOSTabs from '@/components/navigation/ios-tabs';
 import { mainTabs } from '@/components/navigation/tab-items';
 import { usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,22 +61,26 @@ function GlassTabs() {
         },
       }}
     >
-      {mainTabs.map(tab => (
-        <Tabs.Screen
-          key={tab.name}
-          name={tab.name}
-          options={{
-            title: tab.title,
-            tabBarIcon: ({ focused, color }) => (
-              <Ionicons
-                name={focused ? tab.ionSelected : tab.ionDefault}
-                size={22}
-                color={typeof color === 'string' ? color : inactiveColor}
-              />
-            ),
-          }}
-        />
-      ))}
+      {mainTabs.map(tab => {
+        const TabIcon = tab.icon;
+        return (
+          <Tabs.Screen
+            key={tab.name}
+            name={tab.name}
+            options={{
+              title: tab.title,
+              tabBarIcon: ({ color, focused }) => (
+                <TabIcon
+                  size={22}
+                  color={typeof color === 'string' ? color : inactiveColor}
+                  strokeWidth={focused ? 2.25 : 1.9}
+                  accessible={false}
+                />
+              ),
+            }}
+          />
+        );
+      })}
     </Tabs>
   );
 }

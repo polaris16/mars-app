@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 
@@ -46,7 +46,7 @@ export function FamilyTopicCard({ topic, stacked, onRecord }: {
         <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
         {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
       </View>
-      { <Ionicons name="chevron-forward" size={18} color={palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
+      <ChevronRight size={18} color={palette.mutedForeground} strokeWidth={2} accessible={false} style={stacked && styles.stackedChevron} />
     </ContentPressable>
   );
 }
@@ -63,7 +63,7 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: {
 
   return (
     <ContentPressable
-      accessibilityLabel={[topic.title, description, participants].filter(Boolean).join('，')}
+      accessibilityLabel={['灵感话题', topic.title, description, participants].filter(Boolean).join('，')}
       accessibilityHint="打开录音页面"
       onPress={onRecord}
       surfaceStyle={[styles.card, stacked && styles.stacked]}
@@ -79,12 +79,12 @@ export function InspirationTopicCard({ topic, stacked, onRecord }: {
       <View style={styles.cardContent}>
         <View style={styles.metadata}>
           <Text dynamicTypeRamp="headline" style={styles.title}>{topic.title}</Text>
-          <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.inspirationTag]}>灵感</Text>
+          <Text dynamicTypeRamp="caption1" style={[styles.tag, styles.inspirationTag]}>灵感话题</Text>
         </View>
         {description ? <Text dynamicTypeRamp="subheadline" numberOfLines={2} ellipsizeMode="tail" style={styles.description}>{description}</Text> : null}
         <Text dynamicTypeRamp="caption1" style={styles.caption}>{participants}</Text>
       </View>
-      { <Ionicons name="chevron-forward" size={18} color={palette.mutedForeground} accessible={false} style={stacked && styles.stackedChevron} />}
+      <ChevronRight size={18} color={palette.mutedForeground} strokeWidth={2} accessible={false} style={stacked && styles.stackedChevron} />
     </ContentPressable>
   );
 }

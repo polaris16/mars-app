@@ -1,19 +1,21 @@
+import { FLOATING_HEADER_MIN_HEIGHT, FloatingHeader } from '@/components/recorder/floating-header';
 import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/common/action-menu';
-import { ContentSurface } from '@/components/ui/common/content-surface';
+import { BottomSheet, BottomSheetScrollView } from '@/components/ui/common/bottom-sheet';
 import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
-import { GlassCloseButton, GlassPressable, GlassToolbar } from '@/components/ui/common/glass-surface';
+import { GlassPressable, GlassToolbar } from '@/components/ui/common/glass-surface';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
-import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
 import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { useAccessibility } from '@/hooks/use-accessibility';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import type { RecordingDraft } from '@/services/recording-task';
 import { deleteRecordingFragment } from '@/services/recordingService';
 import type { RecordingItem } from '@/types/recording';
 import { confirmDiscard } from '@/utils/confirm-discard';
-import { Ionicons } from '@expo/vector-icons';
+import { Ellipsis, Images, Mic, Pause, Play, Square } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,7 +30,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Animated, { Easing, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -44,6 +45,7 @@ import * as Sharing from 'expo-sharing';
 
 import {
   formatNoteDate,
+  formatRecordingTitle,
   formatTime,
   fragmentSyncStatus,
   LIMIT_WARNING_SECONDS,
@@ -89,7 +91,33 @@ function Waveform({ data, barWidth = 2 }: { data: number[]; barWidth?: number })
 const SHARE_ACTION: ActionMenuItem = { id: 'share', title: '分享', systemImage: 'square.and.arrow.up' };
 const DELETE_ACTION: ActionMenuItem = { id: 'delete', title: '删除', systemImage: 'trash', destructive: true };
 const RETRY_ACTION: ActionMenuItem = { id: 'retry', title: '重新同步', systemImage: 'arrow.clockwise' };
-const STATUS_LABELS = { uploading: '同步中', waiting: '待同步', paused: '同步暂停', failed: '同步失败' };
+const SESSION_ACTIONS: ActionMenuItem[] = [
+  { id: 'under-construction', title: '建设中', systemImage: 'hammer' },
+];
+const STATUS_LABELS = { uploading: '同步中', waiting: '待同步', paused: '同步暂停', failed: '同步失败' } as const;
+type StatusTone = keyof typeof STATUS_LABELS | 'deleting';
+
+function StatusBadge({ tone, label }: { tone: StatusTone; label: string }) {
+  const styles = useStyles();
+  const badgeToneStyle = tone === 'uploading'
+    ? styles.statusBadgeSyncing
+    : tone === 'failed'
+      ? styles.statusBadgeFailed
+      : tone === 'deleting'
+        ? styles.statusBadgeDeleting
+        : styles.statusBadgePending;
+  const labelToneStyle = tone === 'uploading'
+    ? styles.statusLabelSyncing
+    : tone === 'failed' || tone === 'deleting'
+      ? styles.statusLabelDanger
+      : styles.statusLabelPending;
+
+  return (
+    <View style={[styles.statusBadge, badgeToneStyle]}>
+      <Text dynamicTypeRamp="caption1" style={[styles.statusBadgeLabel, labelToneStyle]}>{label}</Text>
+    </View>
+  );
+}
 
 function RecordingCard({
   item,
@@ -126,16 +154,8 @@ function RecordingCard({
               {title}
             </Text>
 
-            {status && (
-              <View style={styles.statusBadge}>
-                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>{STATUS_LABELS[status]}</Text>
-              </View>
-            )}
-            {deleting && (
-              <View style={styles.statusBadge}>
-                <Text dynamicTypeRamp="caption1" style={styles.statusBadgeLabel}>删除中…</Text>
-              </View>
-            )}
+            {status && <StatusBadge tone={status} label={STATUS_LABELS[status]} />}
+            {deleting && <StatusBadge tone="deleting" label="删除中…" />}
           </View>
 
           <View style={styles.wrapRow}>
@@ -159,10 +179,11 @@ function RecordingCard({
           accessibilityLabel={`${title}的更多操作`}
           style={[styles.moreButton, deleting && styles.disabledFade]}
         >
-          <Ionicons
-            name="ellipsis-horizontal"
+          <Ellipsis
             size={20}
             color={palette.subtleForeground}
+            strokeWidth={2}
+            accessible={false}
           />
         </ActionMenu>
       </View>
@@ -179,11 +200,23 @@ function RecordingCard({
           accessibilityLabel={playing ? '暂停播放' : '播放录音'}
           style={({ pressed }) => [styles.playButton, pressed && styles.pressedFade]}
         >
-          <Ionicons
-            name={playing ? 'pause' : 'play'}
-            size={17}
-            color={palette.subtleForeground}
-          />
+          {playing ? (
+            <Pause
+              size={17}
+              color={palette.subtleForeground}
+              fill={palette.subtleForeground}
+              strokeWidth={2}
+              accessible={false}
+            />
+          ) : (
+            <Play
+              size={17}
+              color={palette.subtleForeground}
+              fill={palette.subtleForeground}
+              strokeWidth={2}
+              accessible={false}
+            />
+          )}
         </Pressable>
 
         <View style={styles.cardWaveform}>
@@ -204,8 +237,9 @@ const LIMIT_REACHED_LABEL = `已录满 ${LIMIT_MINUTES} 分钟`;
 
 type RecordingPhase = 'idle' | 'starting' | 'preparing' | 'active' | 'stopping' | 'saveFailed' | 'discarding' | 'limitReached';
 
-/** Slides up over the page while the caller disables touches on the underlying content. */
+/** Modal recording sheet built on the shared BottomSheet with custom close confirmation. */
 function RecordingPanel({
+  visible,
   phase,
   isRecording,
   saveError,
@@ -215,7 +249,8 @@ function RecordingPanel({
   onClose,
   onContinue,
 }: {
-  phase: Exclude<RecordingPhase, 'idle' | 'starting'>;
+  visible: boolean;
+  phase: RecordingPhase;
   isRecording: boolean;
   saveError: string | null;
   seconds: number;
@@ -226,112 +261,108 @@ function RecordingPanel({
   onContinue: () => void;
 }) {
   const styles = useStyles();
-  const insets = useSafeAreaInsets();
-  const { height, fontScale } = useWindowDimensions();
-  const { reduceMotion } = useGlassAccessibility();
+  const { fontScale } = useWindowDimensions();
+  const [displayedPhase, setDisplayedPhase] = useState<Exclude<RecordingPhase, 'idle' | 'starting'>>('preparing');
+  if (phase !== 'idle' && phase !== 'starting' && phase !== displayedPhase) {
+    setDisplayedPhase(phase);
+  }
   const elapsed = formatTime(seconds);
-  const limitReached = phase === 'limitReached';
-  const busy = phase === 'preparing' || phase === 'stopping' || phase === 'discarding';
+  const limitReached = displayedPhase === 'limitReached';
+  const busy = displayedPhase === 'preparing' || displayedPhase === 'stopping' || displayedPhase === 'discarding';
   const secondsLeft = LIMIT_SECONDS - seconds;
   const nearLimit = isRecording && secondsLeft > 0 && secondsLeft <= LIMIT_WARNING_SECONDS;
   const stacked = fontScale >= 1.5;
 
   useEffect(() => {
-    if (limitReached) AccessibilityInfo.announceForAccessibility(LIMIT_REACHED_LABEL);
-  }, [limitReached]);
+    if (visible && limitReached) AccessibilityInfo.announceForAccessibility(LIMIT_REACHED_LABEL);
+  }, [visible, limitReached]);
   useEffect(() => {
-    if (saveError) AccessibilityInfo.announceForAccessibility(saveError);
-  }, [saveError]);
+    if (visible && saveError) AccessibilityInfo.announceForAccessibility(saveError);
+  }, [visible, saveError]);
 
   return (
-    <Animated.View
-      entering={reduceMotion ? undefined : SlideInDown.duration(250).easing(Easing.out(Easing.cubic))}
-      exiting={reduceMotion ? undefined : SlideOutDown.duration(200).easing(Easing.in(Easing.cubic))}
-      accessibilityViewIsModal
-      onAccessibilityEscape={onClose}
-      pointerEvents="box-none"
-      style={[styles.panelDock, { left: insets.left, right: insets.right }]}
+    <BottomSheet
+      visible={visible}
+      closeDisabled={busy}
+      onRequestClose={onClose}
+      dismissOnBackdropPress={false}
+      allowPanDownToClose={false}
     >
-      <ContentSurface style={[styles.panel, { maxHeight: height - insets.top, paddingBottom: insets.bottom + 20 }]}>
-        <View style={styles.panelHeader}>
-          <GlassCloseButton disabled={busy} onPress={onClose} />
-        </View>
-
-        <ScrollView
-          key={limitReached ? 'saved' : 'recording'}
-          style={styles.panelScroll}
-          contentContainerStyle={limitReached ? styles.limitNotice : styles.panelBody}
-          automaticallyAdjustContentInsets={false}
-          bounces={false}
-          overScrollMode="never"
-        >
-          {limitReached ? (
-            <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.limitTitle}>
-              {LIMIT_REACHED_LABEL}
-            </Text>
-          ) : (
-            <>
-              <Text
-                accessibilityLabel={`录音时长 ${elapsed}，最长 ${LIMIT_MINUTES} 分钟`}
-                dynamicTypeRamp="largeTitle"
-                style={[styles.elapsed, nearLimit && styles.elapsedNearLimit]}
-              >
-                {elapsed}
-                <Text dynamicTypeRamp="title3" style={styles.elapsedLimit}>
-                  {`${stacked ? '\n最长 ' : ' / '}${formatTime(LIMIT_SECONDS)}`}
-                </Text>
-              </Text>
-
-              <View style={styles.meter}>
-                {saveError ? (
-                  <Text dynamicTypeRamp="footnote" style={styles.panelError}>{saveError}</Text>
-                ) : (
-                  <View
-                    accessible={false}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                    style={styles.sheetWaveform}
-                  >
-                    {waveHeights.map((barHeight, index) => (
-                      <View
-                        key={index}
-                        style={[
-                          styles.sheetWaveBar,
-                          !isRecording && styles.sheetWaveBarIdle,
-                          { height: barHeight },
-                        ]}
-                      />
-                    ))}
-                  </View>
-                )}
-              </View>
-            </>
-          )}
-        </ScrollView>
-
+      <BottomSheetScrollView
+        key={limitReached ? 'saved' : 'recording'}
+        contentContainerStyle={limitReached ? styles.limitNotice : styles.panelBody}
+        automaticallyAdjustContentInsets={false}
+        bounces={false}
+        overScrollMode="never"
+      >
         {limitReached ? (
-          <>
-            <DarkButton size="large" label="继续" leadingIcon="mic" onPress={onContinue} />
-            <Pressable
-              accessibilityRole="button"
-              onPress={onClose}
-              style={({ pressed }) => [styles.panelSecondary, pressed && styles.pressedFade]}
-            >
-              <Text dynamicTypeRamp="subheadline" style={styles.panelSecondaryLabel}>完成</Text>
-            </Pressable>
-          </>
+          <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.limitTitle}>
+            {LIMIT_REACHED_LABEL}
+          </Text>
         ) : (
-          <DarkButton
-            size="large"
-            label={'停止'}
-            leadingIcon={saveError ? undefined : 'stop'}
-            loading={phase === 'stopping'}
-            disabled={busy}
-            onPress={onStop}
-          />
+          <>
+            <Text
+              accessibilityLabel={`录音时长 ${elapsed}，最长 ${LIMIT_MINUTES} 分钟`}
+              dynamicTypeRamp="largeTitle"
+              style={[styles.elapsed, nearLimit && styles.elapsedNearLimit]}
+            >
+              {elapsed}
+              <Text dynamicTypeRamp="title3" style={styles.elapsedLimit}>
+                {`${stacked ? '\n最长 ' : ' / '}${formatTime(LIMIT_SECONDS)}`}
+              </Text>
+            </Text>
+
+            <View style={styles.meter}>
+              {saveError ? (
+                <Text dynamicTypeRamp="footnote" style={styles.panelError}>{saveError}</Text>
+              ) : (
+                <View
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.sheetWaveform}
+                >
+                  {waveHeights.map((barHeight, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.sheetWaveBar,
+                        !isRecording && styles.sheetWaveBarIdle,
+                        { height: barHeight },
+                      ]}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          </>
         )}
-      </ContentSurface>
-    </Animated.View>
+      </BottomSheetScrollView>
+
+      {limitReached ? (
+        <>
+          <DarkButton size="large" label="继续" leadingIcon={Mic} onPress={onContinue} />
+          <Button
+            variant="link"
+            size="md"
+            onPress={onClose}
+            style={styles.panelSecondary}
+          >
+            <ButtonText style={styles.panelSecondaryLabel}>完成</ButtonText>
+          </Button>
+        </>
+      ) : (
+        <DarkButton
+          size="large"
+          label={'停止'}
+          leadingIcon={saveError ? undefined : Square}
+          leadingIconFilled
+          loading={displayedPhase === 'stopping'}
+          disabled={busy}
+          onPress={onStop}
+        />
+      )}
+    </BottomSheet>
   );
 }
 
@@ -366,13 +397,12 @@ function RecordingRoute({ queue }: Pick<RecordingSessionProps, 'queue'>) {
     );
   }
   if (!snapshot.ready) return <ScreenLoading label="正在读取本地录音" />;
-  const topic =
-    typeof params.topic === 'string' ? params.topic : '语音记录';
   const recordingIdParam = Array.isArray(params.recordingId) ? params.recordingId[0] : params.recordingId;
   const topicIdParam = Array.isArray(params.topicId) ? params.topicId[0] : params.topicId;
   const topicId = topicIdParam && /^\d+$/.test(topicIdParam) ? Number(topicIdParam) : null;
   const recordingId = recordingIdParam && /^\d+$/.test(recordingIdParam) ? Number(recordingIdParam) : null;
   const localId = typeof params.localSessionId === 'string' ? params.localSessionId : undefined;
+  const topic = formatRecordingTitle(typeof params.topic === 'string' ? params.topic : null, topicId);
 
   // 只在切换路由会话时重置页面，首次上传拿到服务端 ID 时保留当前录音。
   return (
@@ -397,6 +427,7 @@ function RecordingSession(props: RecordingSessionProps) {
   const styles = useStyles();
   const palette = usePalette();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   // Expo Audio 录音器
   const recorder = useAudioRecorder({
@@ -413,8 +444,9 @@ function RecordingSession(props: RecordingSessionProps) {
   const [waveHeights, setWaveHeights] = useState(REST_WAVE);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+  const [headerHeight, setHeaderHeight] = useState(FLOATING_HEADER_MIN_HEIGHT);
   const [recordingControlsHeight, setRecordingControlsHeight] = useState(160);
-  const { reduceMotion } = useGlassAccessibility();
+  const { reduceMotion } = useAccessibility();
   // 录满后这一段已经保存，面板只等用户选择续录或完成，不算录音进行中。
   const recordingInProgress = recordingPhase !== 'idle' && recordingPhase !== 'limitReached';
   // 拿到麦克风权限就显示面板，不等录音器准备完，点击后立刻有反馈。
@@ -711,20 +743,20 @@ function RecordingSession(props: RecordingSessionProps) {
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView
+      <View
         style={styles.screen}
-        edges={['top', 'bottom']}
         pointerEvents={sheetVisible ? 'none' : 'auto'}
         accessibilityElementsHidden={sheetVisible}
         importantForAccessibility={sheetVisible ? 'no-hide-descendants' : 'auto'}
       >
-        <View style={styles.screen}>
-          {/* ================================= */}
-          {/* 顶部导航 */}
-          {/* ================================= */}
+        {/* ================================= */}
+        {/* 顶部浮动导航 */}
+        {/* ================================= */}
 
-          <View style={styles.header}>
-            <GlassBackToolbar onBack={handleBack} />
+        <FloatingHeader
+          onBack={handleBack}
+          onHeightChange={setHeaderHeight}
+          right={
             <GlassToolbar accessibilityLabel="录音工具栏" style={styles.toolbar}>
               <Pressable
                 accessibilityRole="button"
@@ -732,115 +764,132 @@ function RecordingSession(props: RecordingSessionProps) {
                 onPress={openImages}
                 style={({ pressed }) => [styles.toolbarButton, pressed && styles.toolbarButtonPressed]}
               >
-                <Ionicons name="images-outline" size={24} color={palette.foreground} />
+                <Images size={24} color={palette.foreground} strokeWidth={2} accessible={false} />
               </Pressable>
+              <ActionMenu
+                actions={SESSION_ACTIONS}
+                onSelect={() => Alert.alert('建设中', '更多操作功能正在开发中。')}
+                disabled={recordingInProgress}
+                accessibilityLabel="更多操作"
+                style={[styles.toolbarButton, recordingInProgress && styles.disabledFade]}
+              >
+                <Ellipsis size={24} color={palette.foreground} strokeWidth={2} accessible={false} />
+              </ActionMenu>
             </GlassToolbar>
-          </View>
-
-          {/* ================================= */}
-          {/* 页面主体 */}
-          {/* ================================= */}
-
-          <View style={styles.body}>
-            {/* 已完成录音列表，笔记标题随列表滚动 */}
-            <ScrollView
-              style={styles.fill}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.listContent,
-                // 留出浮动控制区及间距，让最后一条录音可以滚动到按钮上方。
-                { paddingBottom: recordingControlsHeight + 24 },
-              ]}
-            >
-              <View style={styles.noteHeading}>
-                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.noteTitle}>
-                  {topic}
-                </Text>
-                {noteDate && <Text dynamicTypeRamp="footnote" style={styles.noteDate}>{noteDate}</Text>}
-                {snapshot.needsLogin ? (
-                  <Text dynamicTypeRamp="footnote" style={styles.syncError}>登录已过期，请重新登录后继续同步。</Text>
-                ) : snapshot.offline ? (
-                  <Text dynamicTypeRamp="footnote" style={styles.metaText}>当前离线，录音会保存在本机，联网后自动同步。</Text>
-                ) : loadFailed && (
-                  <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.retry}>
-                    <Text dynamicTypeRamp="footnote" style={styles.retryText}>未能加载云端录音，点按重试</Text>
-                  </Pressable>
-                )}
-              </View>
-              {recordings.length === 0 ? (
-                sessionLoading ? (
-                  <ScreenLoading label="正在加载录音记录" />
-                ) : (
-                  <RecordingEmptyState icon="mic-outline" description="点按下方麦克风开始录音" />
-                )
-              ) : (
-                <View style={styles.cardList}>
-                  {recordings.map((item, index) => {
-                    const title = `录音 ${recordings.length - index}`;
-                    return (
-                      <RecordingCard
-                        key={item.local_id}
-                        item={item}
-                        title={title}
-                        playing={playingId === item.local_id}
-                        deleting={deletingIds.has(item.local_id)}
-                        onPlay={() => playRecording(item)}
-                        onShare={() => void shareRecording(item)}
-                        onDelete={() => confirmRemoveRecording(item, title)}
-                        onRetry={() => void queue.retry(item.local_id).catch(() => Alert.alert('暂时无法重试'))}
-                      />
-                    );
-                  })}
-                </View>
-              )}
-            </ScrollView>
-
-            {/* ================================= */}
-            {/* 底部录音控制区 */}
-            {/* ================================= */}
-
-            <View
-              pointerEvents="box-none"
-              onLayout={event => setRecordingControlsHeight(event.nativeEvent.layout.height)}
-              style={styles.controls}
-            >
-
-              {/* 主录音按钮 */}
-              <View pointerEvents="box-none" style={styles.recordSlot}>
-                <GlassPressable
-                  tone="dark"
-                  onPress={startRecording}
-                  disabled={recordingInProgress}
-                  accessibilityLabel="开始录音"
-                  surfaceStyle={styles.recordButton}
-                >
-                  <Ionicons
-                    name="mic"
-                    size={34}
-                    color={palette.primaryForeground}
-                    accessible={false}
-                  />
-                </GlassPressable>
-              </View>
-
-            </View>
-          </View>
-
-        </View>
-      </SafeAreaView>
-
-      {sheetVisible && (
-        <RecordingPanel
-          phase={recordingPhase}
-          isRecording={isRecording}
-          saveError={recordingPhase === 'saveFailed' ? saveError : null}
-          seconds={recordingPhase === 'preparing' ? 0 : seconds}
-          waveHeights={animateWaveform ? waveHeights : REST_WAVE}
-          onStop={stopRecording}
-          onClose={closeRecordingPanel}
-          onContinue={startRecording}
+          }
         />
-      )}
+
+        {/* ================================= */}
+        {/* 页面主体 */}
+        {/* ================================= */}
+
+        {/* 已完成录音列表，笔记标题随列表滚动并从浮动顶栏下方滑过 */}
+        <ScrollView
+          style={styles.fill}
+          automaticallyAdjustContentInsets={false}
+          contentInsetAdjustmentBehavior="never"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.listContent,
+            {
+              paddingTop: insets.top + headerHeight,
+              // 留出浮动控制区及间距，让最后一条录音可以滚动到按钮上方。
+              paddingBottom: insets.bottom + recordingControlsHeight + 24,
+              paddingLeft: 20 + insets.left,
+              paddingRight: 20 + insets.right,
+            },
+          ]}
+        >
+          <View style={styles.noteHeading}>
+            <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.noteTitle}>
+              {topic}
+            </Text>
+            {noteDate && <Text dynamicTypeRamp="footnote" style={styles.noteDate}>{noteDate}</Text>}
+            {snapshot.needsLogin ? (
+              <Text dynamicTypeRamp="footnote" style={styles.syncError}>登录已过期，请重新登录后继续同步。</Text>
+            ) : snapshot.offline ? (
+              <Text dynamicTypeRamp="footnote" style={styles.metaText}>当前离线，录音会保存在本机，联网后自动同步。</Text>
+            ) : loadFailed && (
+              <Button variant="link" size="sm" onPress={() => void refresh()} style={styles.retry}>
+                <ButtonText style={styles.retryText}>未能加载云端录音，点按重试</ButtonText>
+              </Button>
+            )}
+          </View>
+          {recordings.length === 0 ? (
+            sessionLoading ? (
+              <ScreenLoading label="正在加载录音记录" />
+            ) : (
+              <RecordingEmptyState icon={Mic} description="点按下方麦克风开始录音" />
+            )
+          ) : (
+            <View style={styles.cardList}>
+              {recordings.map((item, index) => {
+                const title = `录音 ${recordings.length - index}`;
+                return (
+                  <RecordingCard
+                    key={item.local_id}
+                    item={item}
+                    title={title}
+                    playing={playingId === item.local_id}
+                    deleting={deletingIds.has(item.local_id)}
+                    onPlay={() => playRecording(item)}
+                    onShare={() => void shareRecording(item)}
+                    onDelete={() => confirmRemoveRecording(item, title)}
+                    onRetry={() => void queue.retry(item.local_id).catch(() => Alert.alert('暂时无法重试'))}
+                  />
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+
+        {/* ================================= */}
+        {/* 底部录音控制区 */}
+        {/* ================================= */}
+
+        <View
+          pointerEvents="box-none"
+          onLayout={event => setRecordingControlsHeight(event.nativeEvent.layout.height)}
+          style={[
+            styles.controls,
+            {
+              bottom: insets.bottom + 8,
+              left: 20 + insets.left,
+              right: 20 + insets.right,
+            },
+          ]}
+        >
+          {/* 主录音按钮 */}
+          <View pointerEvents="box-none" style={styles.recordSlot}>
+            <GlassPressable
+              tone="dark"
+              onPress={startRecording}
+              disabled={recordingInProgress}
+              accessibilityLabel="开始录音"
+              surfaceStyle={styles.recordButton}
+            >
+              <Mic
+                size={34}
+                color={palette.primaryForeground}
+                strokeWidth={2}
+                accessible={false}
+              />
+            </GlassPressable>
+          </View>
+        </View>
+      </View>
+
+      <RecordingPanel
+        visible={sheetVisible}
+        phase={recordingPhase}
+        isRecording={isRecording}
+        saveError={recordingPhase === 'saveFailed' ? saveError : null}
+        seconds={recordingPhase === 'preparing' ? 0 : seconds}
+        waveHeights={animateWaveform ? waveHeights : REST_WAVE}
+        onStop={stopRecording}
+        onClose={closeRecordingPanel}
+        onContinue={startRecording}
+      />
     </View>
   );
 }
@@ -859,17 +908,26 @@ const useStyles = createStyles(palette => ({
   cardTitle: { ...Typography.headline, flex: 1, color: palette.foreground },
   statusBadge: {
     flexShrink: 0,
-    borderRadius: 6,
+    borderRadius: 9999,
     borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    backgroundColor: palette.muted,
-    borderColor: palette.border,
+    borderColor: 'transparent',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  statusBadgeLabel: { ...Typography.caption1, color: palette.mutedForeground },
+  statusBadgeSyncing: { backgroundColor: palette.selectionSurface },
+  statusBadgePending: { backgroundColor: palette.warningSurface },
+  statusBadgeFailed: {
+    backgroundColor: palette.destructiveSurface,
+    borderColor: palette.destructiveBorder,
+  },
+  statusBadgeDeleting: { backgroundColor: palette.destructiveSurface },
+  statusBadgeLabel: { ...Typography.caption1Emphasized },
+  statusLabelSyncing: { color: palette.selection },
+  statusLabelPending: { color: palette.warning },
+  statusLabelDanger: { color: palette.destructive },
   syncError: { ...Typography.footnote, color: palette.destructive, marginTop: 6 },
-  retry: { minHeight: 44, justifyContent: 'center' },
-  retryText: { ...Typography.footnoteEmphasized, color: palette.selection },
+  retry: { alignSelf: 'flex-start', justifyContent: 'flex-start' },
+  retryText: { color: palette.selection, textAlign: 'left' },
   metaText: { ...Typography.footnote, color: palette.mutedForeground },
   metaDuration: { ...Typography.footnoteEmphasized, color: palette.foreground },
   moreButton: { height: 44, width: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
@@ -887,19 +945,6 @@ const useStyles = createStyles(palette => ({
   pressedFade: { opacity: DIMMED_OPACITY },
   disabledFade: { opacity: DISABLED_OPACITY },
 
-  panelDock: { position: 'absolute', bottom: 0, alignItems: 'center' },
-  panel: {
-    width: '100%',
-    maxWidth: 540,
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    borderRadius: 0,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-  },
-  panelHeader: { flexDirection: 'row' },
-  panelScroll: { flexGrow: 0, flexShrink: 1 },
   panelBody: { gap: 12 },
   meter: { minHeight: 64, justifyContent: 'center' },
   panelError: { ...Typography.footnote, color: palette.destructive, textAlign: 'center' },
@@ -908,8 +953,8 @@ const useStyles = createStyles(palette => ({
   elapsedLimit: { ...Typography.title3, color: palette.mutedForeground },
   limitNotice: { paddingBottom: 24 },
   limitTitle: { ...Typography.title2, color: palette.foreground, textAlign: 'center' },
-  panelSecondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  panelSecondaryLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
+  panelSecondary: { paddingVertical: 0 },
+  panelSecondaryLabel: { color: palette.foreground },
   sheetWaveform: {
     flexGrow: 1,
     flexDirection: 'row',
@@ -922,15 +967,6 @@ const useStyles = createStyles(palette => ({
   },
   sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: palette.accent },
   sheetWaveBarIdle: { backgroundColor: palette.accentMuted },
-  header: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
   toolbar: { columnGap: 8 },
   toolbarButton: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   toolbarButtonPressed: { backgroundColor: palette.pressedOverlay },
@@ -942,9 +978,6 @@ const useStyles = createStyles(palette => ({
   cardList: { gap: 12 },
   controls: {
     position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 8,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,

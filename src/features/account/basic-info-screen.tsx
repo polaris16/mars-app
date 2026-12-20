@@ -4,6 +4,9 @@ import { Typography } from '@/constants/typography';
 import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { ContentSurface } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
+import { Avatar, AvatarBadge, AvatarImage } from '@/components/ui/gluestack/avatar';
+import { Input, InputField } from '@/components/ui/gluestack/input';
+import { Radio, RadioGroup, RadioLabel } from '@/components/ui/gluestack/radio';
 import { OnboardingActionBar } from '@/components/onboarding/onboarding-action-bar';
 import { BirthdayPicker } from '@/components/onboarding/birthday-picker';
 import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
@@ -15,18 +18,16 @@ import { router, usePathname } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Calendar, Camera, Mars, Venus } from 'lucide-react-native';
 
 import { useAuth } from '@/store/AuthContext';
 import { updateMyProfile, uploadMyAvatar } from '@/services/userService';
@@ -188,17 +189,15 @@ export default function BasicInfoScreen() {
                   onPress={handleChooseAvatar}
                   style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}
                 >
-                  <View style={styles.avatar}>
-                    <Image
+                  <Avatar size="2xl" style={styles.avatar}>
+                    <AvatarImage
                       source={avatar ? { uri: avatar } : DEFAULT_AVATAR_SOURCE}
-                      style={styles.avatarImage}
-                      resizeMode="cover"
+                      alt="个人头像"
                     />
-                  </View>
-
-                  <View style={styles.cameraBadge}>
-                    <Ionicons name="camera-outline" size={14} color={palette.primaryForeground} />
-                  </View>
+                    <AvatarBadge style={styles.cameraBadge}>
+                      <Camera size={14} color={palette.primaryForeground} strokeWidth={2} accessible={false} />
+                    </AvatarBadge>
+                  </Avatar>
                 </Pressable>
 
                 <Text dynamicTypeRamp="subheadline" style={styles.avatarHint}>
@@ -225,16 +224,18 @@ export default function BasicInfoScreen() {
                     </Text>
                   </View>
 
-                  <TextInput style={[styles.textField, nicknameError && styles.fieldError, { minHeight: inputHeight }]}
-                    accessibilityLabel="姓名或昵称，必填"
-                    value={nickname}
-                    onChangeText={value => setNickname(value.slice(0, MAX_NICKNAME_LENGTH))}
-                    onBlur={() => setNicknameTouched(true)}
-                    placeholder="请输入你的名字或好记的昵称"
-                    placeholderTextColor={palette.placeholder}
-                    maxLength={MAX_NICKNAME_LENGTH}
-                    returnKeyType="done"
-                  />
+                  <Input variant="outline" isInvalid={Boolean(nicknameError)} style={styles.textField}>
+                    <InputField
+                      accessibilityLabel="姓名或昵称，必填"
+                      value={nickname}
+                      onChangeText={value => setNickname(value.slice(0, MAX_NICKNAME_LENGTH))}
+                      onBlur={() => setNicknameTouched(true)}
+                      placeholder="请输入你的名字或好记的昵称"
+                      placeholderTextColor={palette.placeholder}
+                      maxLength={MAX_NICKNAME_LENGTH}
+                      returnKeyType="done"
+                    />
+                  </Input>
 
                   {nicknameError && (
                     <Text dynamicTypeRamp="footnote" style={styles.error} accessibilityLiveRegion="polite">
@@ -250,36 +251,42 @@ export default function BasicInfoScreen() {
                     <Text style={styles.required}> *</Text>
                   </Text>
 
-                  <View style={styles.genderRow}>
+                  <RadioGroup
+                    value={gender ?? ''}
+                    onChange={value => setGender(value as Gender)}
+                    accessibilityLabel="性别，必填"
+                    style={styles.genderRow}
+                  >
                     {([
-                      { value: 'male', label: '男', symbol: '♂' },
-                      { value: 'female', label: '女', symbol: '♀' },
+                      { value: 'male', label: '男', Icon: Mars },
+                      { value: 'female', label: '女', Icon: Venus },
                     ] as const).map(item => {
                       const selected = gender === item.value;
+                      const GenderIcon = item.Icon;
 
                       return (
-                        <Pressable
+                        <Radio
                           key={item.value}
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: selected }}
-                          onPress={() => setGender(item.value)}
-                          style={({ pressed }) => [styles.genderOption, selected && styles.genderOptionSelected, pressed && styles.pressed]}
+                          value={item.value}
+                          accessibilityLabel={item.label}
+                          style={[styles.genderOption, selected && styles.genderOptionSelected]}
                         >
-                          <Text dynamicTypeRamp="title3"
-                            style={[styles.genderSymbol, selected && styles.genderTextSelected]}
-                          >
-                            {item.symbol}
-                          </Text>
+                          <GenderIcon
+                            size={20}
+                            color={selected ? palette.primaryForeground : palette.foreground}
+                            strokeWidth={2}
+                            accessible={false}
+                          />
 
-                          <Text dynamicTypeRamp="body"
+                          <RadioLabel dynamicTypeRamp="body"
                             style={[styles.genderLabel, selected && styles.genderTextSelected]}
                           >
                             {item.label}
-                          </Text>
-                        </Pressable>
+                          </RadioLabel>
+                        </Radio>
                       );
                     })}
-                  </View>
+                  </RadioGroup>
                 </View>
 
                 {/* 出生日期 */}
@@ -303,7 +310,7 @@ export default function BasicInfoScreen() {
                         : '请选择出生日期'}
                     </Text>
 
-                    <Ionicons name="calendar-outline" size={16} color={palette.mutedForeground} />
+                    <Calendar size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
                   </Pressable>
 
                   {birthdayError && (
@@ -329,9 +336,7 @@ export default function BasicInfoScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
-      {showDatePicker && (
-        <BirthdayPicker value={birthday} onConfirm={handleDateConfirm} onClose={() => setShowDatePicker(false)} />
-      )}
+      <BirthdayPicker visible={showDatePicker} value={birthday} onConfirm={handleDateConfirm} onClose={() => setShowDatePicker(false)} />
     </GlassScreen>
   );
 }
@@ -345,9 +350,8 @@ const useStyles = createStyles(palette => ({
   avatarSection: { marginBottom: 32, alignItems: 'center' },
   avatarButton: { borderRadius: 48 },
   pressed: { opacity: DIMMED_OPACITY },
-  avatar: { height: 96, width: 96, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 9999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.accentSubtle },
-  avatarImage: { height: '100%', width: '100%' },
-  cameraBadge: { position: 'absolute', bottom: 0, right: 0, height: 28, width: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9999, borderWidth: 2, borderColor: palette.surface, backgroundColor: palette.primary },
+  avatar: { borderWidth: 1, borderColor: palette.border },
+  cameraBadge: { height: 28, width: 28 },
   avatarHint: { ...Typography.subheadEmphasized, marginTop: 12, color: palette.foreground },
   avatarCaption: { ...Typography.caption1, marginTop: 4, color: palette.mutedForeground },
   form: { gap: 20, padding: 20 },
@@ -356,13 +360,12 @@ const useStyles = createStyles(palette => ({
   label: { ...Typography.subhead, color: palette.foreground },
   required: { color: palette.destructive },
   counter: { ...Typography.caption1, color: palette.mutedForeground },
-  textField: { ...Typography.body, borderRadius: 12, borderWidth: 1, borderColor: palette.controlBorder, backgroundColor: palette.surface, paddingHorizontal: 14, paddingVertical: 12, color: palette.foreground },
+  textField: { paddingInline: 14 },
   fieldError: { borderColor: palette.destructive },
   error: { ...Typography.footnote, color: palette.destructive },
   genderRow: { flexDirection: 'row', gap: 12 },
   genderOption: { minHeight: 48, paddingVertical: 12, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.muted },
   genderOptionSelected: { borderColor: palette.primary, backgroundColor: palette.primary },
-  genderSymbol: { ...Typography.title3, color: palette.foreground },
   genderLabel: { ...Typography.body, color: palette.foreground },
   genderTextSelected: { color: palette.primaryForeground },
   dateField: { paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, borderWidth: 1, borderColor: palette.controlBorder, backgroundColor: palette.surface, paddingHorizontal: 14 },

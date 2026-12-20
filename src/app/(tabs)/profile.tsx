@@ -1,12 +1,13 @@
 import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { Avatar, AvatarImage } from '@/components/ui/gluestack/avatar';
 import { DEFAULT_AVATAR_SOURCE } from '@/constants/avatar';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
 import { useAuth } from '@/store/AuthContext';
-import { Ionicons } from '@expo/vector-icons';
+import { Calendar, ChevronRight, Gift, Heart, Mic, Server, Settings, User, Users } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ProfileScreen() {
@@ -29,56 +30,56 @@ export default function ProfileScreen() {
             onPress={() => router.push('/settings')}
             surfaceStyle={styles.settingsButton}
           >
-            <Ionicons name="settings-outline" size={20} color={palette.subtleForeground} accessible={false} />
+            <Settings size={20} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
           </GlassPressable>
         </View>
         <ContentSurface style={styles.profile}>
-          <View style={styles.avatar}>
-            <Image source={user?.avatar ? { uri: user.avatar } : DEFAULT_AVATAR_SOURCE} style={styles.avatarImage} />
-          </View>
+          <Avatar size="xl" style={styles.avatar}>
+            <AvatarImage source={user?.avatar ? { uri: user.avatar } : DEFAULT_AVATAR_SOURCE} alt={user?.nickname || '用户头像'} />
+          </Avatar>
           <Text dynamicTypeRamp="title2" style={styles.name}>{user?.nickname || '个人中心'}</Text>
         </ContentSurface>
         <Text dynamicTypeRamp="footnote" style={styles.sectionTitle}>我的资料</Text>
         <ContentPressable accessibilityLabel={`个人资料，${profileSummary}`} onPress={() => router.push('/account/basic-info')} surfaceStyle={styles.row}>
-          <View style={styles.icon}><Ionicons name="person-outline" size={22} color={palette.accent} /></View>
+          <View style={styles.icon}><User size={22} color={palette.accent} strokeWidth={2} accessible={false} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>个人资料</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>{profileSummary}</Text></View>
-          <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
+          <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
         </ContentPressable>
         <ContentPressable accessibilityLabel={`兴趣，${interestsSummary}`} onPress={() => router.push('/account/interests')} style={styles.nextRow} surfaceStyle={styles.row}>
-          <View style={styles.icon}><Ionicons name="heart-outline" size={22} color={palette.accent} /></View>
+          <View style={styles.icon}><Heart size={22} color={palette.accent} strokeWidth={2} accessible={false} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>兴趣</Text><Text dynamicTypeRamp="subheadline" numberOfLines={2} style={styles.description}>{interestsSummary}</Text></View>
-          <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
+          <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
         </ContentPressable>
         <Text dynamicTypeRamp="footnote" style={[styles.sectionTitle, styles.laterSectionTitle]}>我的空间</Text>
         <ContentPressable accessibilityLabel="联系人" onPress={() => router.navigate('/contacts')} surfaceStyle={styles.row}>
-          <View style={styles.icon}><Ionicons name="people-outline" size={22} color={palette.accent} /></View>
+          <View style={styles.icon}><Users size={22} color={palette.accent} strokeWidth={2} accessible={false} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>联系人</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>查找和管理联系人</Text></View>
-          <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
+          <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
         </ContentPressable>
         <ContentPressable accessibilityLabel="礼遇" onPress={() => router.navigate('/benefits')} style={styles.nextRow} surfaceStyle={styles.row}>
-          <View style={styles.icon}><Ionicons name="gift-outline" size={22} color={palette.accent} /></View>
+          <View style={styles.icon}><Gift size={22} color={palette.accent} strokeWidth={2} accessible={false} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>礼遇</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>企业赠礼</Text></View>
-          <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
+          <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
         </ContentPressable>
         <ContentSurface style={[styles.row, styles.nextRow]}>
           <View style={styles.icon}>
-            <Ionicons name="calendar-outline" size={22} color={palette.accent} accessible={false} />
+            <Calendar size={22} color={palette.accent} strokeWidth={2} accessible={false} />
           </View>
           <View style={styles.rowContent}>
             <Text dynamicTypeRamp="headline" style={styles.rowTitle}>预约</Text>
           </View>
         </ContentSurface>
         <ContentPressable accessibilityLabel="记录" onPress={() => router.push('/recorder/list')} surfaceStyle={styles.row} style={styles.nextRow}>
-          <View style={styles.icon}><Ionicons name="mic-outline" size={22} color={palette.accent} /></View>
+          <View style={styles.icon}><Mic size={22} color={palette.accent} strokeWidth={2} accessible={false} /></View>
           <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>我的录音</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>查看和管理已完成的录音</Text></View>
-          <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
+          <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
         </ContentPressable>
         {__DEV__ && <>
           <Text dynamicTypeRamp="footnote" style={[styles.sectionTitle, styles.laterSectionTitle]}>开发调试</Text>
           <ContentPressable onPress={() => router.push('/debug/debug_store')} surfaceStyle={styles.row}>
-            <View style={styles.icon}><Ionicons name="server-outline" size={22} color={palette.accent} /></View>
+            <View style={styles.icon}><Server size={22} color={palette.accent} strokeWidth={2} accessible={false} /></View>
             <View style={styles.rowContent}><Text dynamicTypeRamp="headline" style={styles.rowTitle}>本地存储调试</Text><Text dynamicTypeRamp="subheadline" style={styles.description}>查看 SecureStore 数据及清理存储</Text></View>
-            <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} />
+            <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
           </ContentPressable>
         </>}
       </ScrollView>
@@ -95,8 +96,7 @@ const useStyles = createStyles(palette => ({
   settingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   subtitle: { ...Typography.subhead, marginTop: 6, color: palette.mutedForeground },
   profile: { padding: 28, alignItems: 'center', marginBottom: 30, borderRadius: 28 },
-  avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: palette.surface, backgroundColor: palette.accentSubtle },
-  avatarImage: { width: 80, height: 80 },
+  avatar: { overflow: 'hidden', borderWidth: 3, borderColor: palette.surface },
   name: { ...Typography.title2, marginTop: 16, color: palette.foreground, textAlign: 'center' },
   description: { ...Typography.subhead, color: palette.mutedForeground },
   sectionTitle: { ...Typography.footnoteEmphasized, color: palette.mutedForeground, marginBottom: 12 },

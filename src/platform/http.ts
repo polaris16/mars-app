@@ -1,7 +1,20 @@
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 
-const API_BASE_URL = Constants.expoConfig?.extra?.apiBaseUrl as string;
+const CONFIGURED_API_BASE_URL = Constants.expoConfig?.extra?.apiBaseUrl as string;
+
+/** Dev bundles are loaded from Metro, whose host is this machine's current address. Reuse it so a changing LAN IP still reaches the local API. Release builds keep the configured URL. */
+function resolveApiBaseUrl(): string {
+  if (typeof __DEV__ === 'undefined' || !__DEV__) return CONFIGURED_API_BASE_URL;
+
+  const hostUri = Constants.expoConfig?.hostUri?.replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
+  const host = hostUri?.split(':')[0];
+  if (!host) return CONFIGURED_API_BASE_URL;
+
+  return CONFIGURED_API_BASE_URL.replace(/^(https?:\/\/)[^/:]+/, `$1${host}`);
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 const AUTH_TOKEN_KEY = 'access_token';
 
 type RequestOptions = {

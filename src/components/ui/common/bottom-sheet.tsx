@@ -1,5 +1,9 @@
-import { useGestureEventsHandlersDefault, type GestureEventsHandlersHookType } from '@gorhom/bottom-sheet';
-import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import {
+  useGestureEventsHandlersDefault,
+  type BottomSheetBackdropProps,
+  type GestureEventsHandlersHookType,
+} from '@gorhom/bottom-sheet';
+import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,15 +13,18 @@ import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassCloseButton } from '@/components/ui/common/glass-surface';
 import {
   BottomSheet as GluestackSheet,
+  BottomSheetBackdrop as GluestackBackdrop,
   BottomSheetContent,
   BottomSheetPortal,
   type BottomSheetRef,
 } from '@/components/ui/gluestack/bottomsheet';
-import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
-import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
+import { useAccessibility } from '@/hooks/use-accessibility';
 import { createStyles } from '@/hooks/use-theme';
 import { confirmDiscard } from '@/utils/confirm-discard';
+
+export const SHEET_MAX_WIDTH = 540;
+export const SHEET_PADDING = 20;
 
 const headerControlSize = 44;
 const headerPadding = 12;
@@ -26,10 +33,13 @@ type BottomSheetProps = PropsWithChildren<{
   visible: boolean;
   title?: string;
   onClose?: () => void;
+  /** Intercepts close requests (button, backdrop, back key) when the parent controls closing with its own confirmation. */
+  onRequestClose?: () => void;
   closeLabel?: string;
-  closeVariant?: 'text' | 'glass-icon';
-  closePosition?: 'left' | 'right';
+  closeDisabled?: boolean;
+  headerRight?: ReactNode;
   dismissOnBackdropPress?: boolean;
+  allowPanDownToClose?: boolean;
   avoidKeyboard?: boolean;
   expanded?: boolean;
   sheetStyle?: StyleProp<ViewStyle>;
@@ -37,8 +47,14 @@ type BottomSheetProps = PropsWithChildren<{
   hasUnsavedChanges?: boolean;
 }>;
 
-type SheetControls = Pick<BottomSheetProps, 'title' | 'closeLabel' | 'closeVariant' | 'closePosition' | 'hasUnsavedChanges'> & {
-  requestClose?: () => void;
+type SheetControls = Pick<
+  BottomSheetProps,
+  'title' | 'closeLabel' | 'closeDisabled' | 'headerRight' | 'dismissOnBackdropPress' | 'hasUnsavedChanges'
+> & {
+  hasCloseAction: boolean;
+  customRequestClose: boolean;
+  canPanConfirm: boolean;
+  requestClose: () => void;
   setHeaderHeight: (height: number) => void;
 };
 
@@ -48,40 +64,62 @@ function SheetHeader() {
   const styles = useStyles();
   const controls = useContext(SheetContext);
   if (!controls) return null;
-  const { title, closeLabel = '关闭', closeVariant, closePosition, requestClose, setHeaderHeight } = controls;
+  const {
+    title,
+    closeLabel = '关闭',
+    closeDisabled = false,
+    headerRight,
+    hasCloseAction,
+    requestClose,
+    setHeaderHeight,
+  } = controls;
+  const showRightSlot = Boolean(headerRight) || Boolean(hasCloseAction && title);
   return (
     <View
-      style={[styles.header, closePosition === 'right' && styles.headerReversed]}
+      style={styles.header}
       onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}
-      onAccessibilityEscape={requestClose}
+      onAccessibilityEscape={hasCloseAction && !closeDisabled ? requestClose : undefined}
     >
-      {requestClose && (closeVariant === 'glass-icon' ? (
-        <GlassCloseButton accessibilityLabel={closeLabel} onPress={requestClose} />
-      ) : (
-        <Pressable accessibilityRole="button" onPress={requestClose} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-          <Text dynamicTypeRamp="body" style={styles.closeLabel}>{closeLabel}</Text>
-        </Pressable>
-      ))}
+      {hasCloseAction && (
+        <GlassCloseButton accessibilityLabel={closeLabel} disabled={closeDisabled} onPress={requestClose} />
+      )}
       {title ? (
         <View style={styles.titleSlot}>
           <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>{title}</Text>
         </View>
       ) : null}
-      {requestClose && title ? <View style={styles.headerBalance} /> : null}
+      {showRightSlot ? <View style={styles.headerRight}>{headerRight}</View> : null}
     </View>
   );
 }
 
-function TransparentBackdrop() {
+function DimmedBackdrop(props: BottomSheetBackdropProps) {
   const controls = useContext(SheetContext);
-  return <Pressable style={StyleSheet.absoluteFill} onPress={controls?.requestClose} accessible={false} importantForAccessibility="no" />;
+  const dismissible = Boolean(controls?.dismissOnBackdropPress && controls?.hasCloseAction && !controls?.closeDisabled);
+  const directClose = dismissible && !controls?.hasUnsavedChanges && !controls?.customRequestClose;
+  return (
+    <GluestackBackdrop
+      {...props}
+      opacity={0.45}
+      pressBehavior={directClose ? 'close' : 'none'}
+    >
+      {dismissible && !directClose ? (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={controls?.requestClose}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+      ) : null}
+    </GluestackBackdrop>
+  );
 }
 
-// 有草稿时禁用直接下拉关闭，让面板回弹并保留表单，等待用户决定。
+// 有草稿或自定义确认时禁用直接下拉关闭，让面板回弹并保留内容，等待用户决定。
 const useSheetGestures: GestureEventsHandlersHookType = () => {
   const { handleOnEnd: finishGesture, ...handlers } = useGestureEventsHandlersDefault();
   const controls = useContext(SheetContext);
-  const confirm = controls?.hasUnsavedChanges ? controls.requestClose : undefined;
+  const confirm = controls?.canPanConfirm && !controls?.closeDisabled ? controls.requestClose : undefined;
   return {
     ...handlers,
     handleOnEnd(source, event) {
@@ -92,16 +130,18 @@ const useSheetGestures: GestureEventsHandlersHookType = () => {
       }
     },
   };
-}
+};
 
 export function BottomSheet({
   visible,
   title,
   onClose,
+  onRequestClose,
   closeLabel,
-  closeVariant,
-  closePosition,
+  closeDisabled = false,
+  headerRight,
   dismissOnBackdropPress = false,
+  allowPanDownToClose,
   avoidKeyboard = false,
   expanded = false,
   sheetStyle,
@@ -112,13 +152,13 @@ export function BottomSheet({
   const ref = useRef<BottomSheetRef>(null);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { reduceMotion, highContrast } = useGlassAccessibility();
+  const { reduceMotion, highContrast } = useAccessibility();
   const [containerHeight, setContainerHeight] = useState(height);
   const [headerHeight, setHeaderHeight] = useState(headerControlSize + headerPadding * 2);
   const available = Math.max(0, containerHeight - insets.top);
   const maxHeight = Math.max(0, available * 0.92 - headerHeight);
   const minHeight = expanded ? Math.max(0, available * 0.48 - headerHeight) : 0;
-  const marginHorizontal = Math.max(insets.left, insets.right, (width - 540) / 2);
+  const marginHorizontal = Math.max(insets.left, insets.right, (width - SHEET_MAX_WIDTH) / 2);
 
   useEffect(() => {
     if (visible) ref.current?.open();
@@ -126,21 +166,44 @@ export function BottomSheet({
   }, [visible]);
 
   const close = () => ref.current?.close();
+  const hasCloseAction = Boolean(onClose || onRequestClose);
+  const customRequestClose = Boolean(onRequestClose);
+  const canPanClose = (allowPanDownToClose ?? hasCloseAction) && hasCloseAction;
+  const canPanConfirm = canPanClose && (hasUnsavedChanges || customRequestClose);
+
   const requestClose = () => {
-    if (!onClose) return;
+    if (!hasCloseAction || closeDisabled) return;
+    if (onRequestClose) {
+      onRequestClose();
+      return;
+    }
     if (!hasUnsavedChanges) return close();
     confirmDiscard({ title: '放弃已填写的内容？', discardLabel: '放弃', keepLabel: '继续编辑', onDiscard: close });
   };
 
   return (
-    <SheetContext.Provider value={{ title, closeLabel, closeVariant, closePosition, hasUnsavedChanges, requestClose: onClose && requestClose, setHeaderHeight }}>
+    <SheetContext.Provider
+      value={{
+        title,
+        closeLabel,
+        closeDisabled,
+        headerRight,
+        dismissOnBackdropPress,
+        hasUnsavedChanges,
+        hasCloseAction,
+        customRequestClose,
+        canPanConfirm,
+        requestClose,
+        setHeaderHeight,
+      }}
+    >
       <GluestackSheet ref={ref} onClose={visible ? onClose : undefined}>
         <BottomSheetPortal
           onRequestClose={requestClose}
-          backdropComponent={dismissOnBackdropPress ? TransparentBackdrop : undefined}
-          handleComponent={title || onClose ? SheetHeader : null}
-          enableHandlePanningGesture={Boolean(onClose)}
-          enablePanDownToClose={Boolean(onClose) && !hasUnsavedChanges}
+          backdropComponent={DimmedBackdrop}
+          handleComponent={title || hasCloseAction || headerRight ? SheetHeader : null}
+          enableHandlePanningGesture={canPanClose && !closeDisabled}
+          enablePanDownToClose={canPanClose && !hasUnsavedChanges && !customRequestClose && !closeDisabled}
           gestureEventsHandlersHook={useSheetGestures}
           enableContentPanningGesture={false}
           enableDynamicSizing
@@ -154,7 +217,7 @@ export function BottomSheet({
         >
           <BottomSheetContent
             focusScope={false}
-            onAccessibilityEscape={requestClose}
+            onAccessibilityEscape={hasCloseAction && !closeDisabled ? requestClose : undefined}
             style={[styles.content, { maxHeight, minHeight, paddingBottom: insets.bottom + 20 }]}
           >
             {children}
@@ -197,15 +260,11 @@ export function BottomSheetForm({ submitLabel, submitDisabled, loading, onSubmit
 const useStyles = createStyles(palette => ({
   sheet: { backgroundColor: palette.surface, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden' },
   highContrast: { borderWidth: 1, borderColor: palette.primary },
-  content: { paddingInline: 20, gap: 12 },
-  header: { paddingHorizontal: 20, paddingVertical: headerPadding, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerReversed: { flexDirection: 'row-reverse' },
+  content: { paddingInline: SHEET_PADDING, gap: 12 },
+  header: { paddingHorizontal: SHEET_PADDING, paddingVertical: headerPadding, flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleSlot: { minWidth: 0, minHeight: headerControlSize, flex: 1, justifyContent: 'center' },
   title: { ...Typography.headline, color: palette.foreground, textAlign: 'center' },
-  headerBalance: { width: headerControlSize },
-  close: { minWidth: headerControlSize, minHeight: headerControlSize, paddingHorizontal: 12, paddingVertical: 8, borderRadius: headerControlSize / 2, backgroundColor: palette.screen, alignItems: 'center', justifyContent: 'center' },
-  closeLabel: { ...Typography.body, color: palette.foreground },
-  pressed: { opacity: DIMMED_OPACITY },
+  headerRight: { minWidth: headerControlSize, alignItems: 'flex-end', justifyContent: 'center' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   fields: { gap: 12 },
   submit: { flexShrink: 0 },

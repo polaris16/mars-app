@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Bookmark, Calendar, MessageCircle, MessageCircleMore, RefreshCw, Share as ShareIcon, Star, User } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -6,9 +6,12 @@ import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet, BottomSheetScrollView } from '@/components/ui/common/bottom-sheet';
-import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
+import { ContentSurface } from '@/components/ui/common/content-surface';
+import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
+import { GlassContainer } from '@/components/ui/gluestack/liquid-glass';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { companions, type CompanionFeedback } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
@@ -46,9 +49,11 @@ export default function CompanionDetailsScreen() {
         {id && !current ? <ScreenLoading label="正在加载伙伴详情" /> : (
           <ContentSurface style={styles.unavailable}>
             <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{current?.error ?? '找不到这位青年伙伴。'}</Text>
-            {id && <ContentPressable onPress={() => setAttempt(value => value + 1)} tone="muted" surfaceStyle={styles.iconButton}>
-              <Ionicons name="refresh" size={20} color={styles.heading.color} accessible={false} />
-            </ContentPressable>}
+            {id && (
+              <Button action="muted" size="md" accessibilityLabel="重试" onPress={() => setAttempt(value => value + 1)} style={styles.retryButton}>
+                <RefreshCw size={20} color={styles.heading.color} strokeWidth={2} accessible={false} />
+              </Button>
+            )}
           </ContentSurface>
         )}
       </SafeAreaView>
@@ -88,14 +93,14 @@ function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail
       <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.header}>
           <GlassBackToolbar title="" onBack={onBack} />
-          <View style={styles.headerActions}>
+          <GlassContainer spacing={8} style={styles.headerActions}>
             <GlassPressable accessibilityLabel={`分享${name}的资料`} onPress={shareProfile} surfaceStyle={styles.iconButton}>
-              <Ionicons name="share-outline" size={22} color={palette.foreground} accessible={false} />
+              <ShareIcon size={22} color={palette.foreground} strokeWidth={2} accessible={false} />
             </GlassPressable>
             <GlassPressable accessibilityLabel={favorite ? '已收藏' : '未收藏'} accessibilityState={{ selected: favorite }} onPress={() => setPanel('favorite')} surfaceStyle={styles.iconButton}>
-              <Ionicons name={favorite ? 'bookmark' : 'bookmark-outline'} size={21} color={palette.foreground} accessible={false} />
+              <Bookmark size={21} color={palette.foreground} fill={favorite ? palette.foreground : 'none'} strokeWidth={2} accessible={false} />
             </GlassPressable>
-          </View>
+          </GlassContainer>
         </View>
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -120,7 +125,7 @@ function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail
 
           <View style={styles.stats}>
             <Stat label="服务时长" value={formatDuration(companion.total_service_seconds)} />
-            <Stat label="好评评分" value={rating == null ? '暂无评分' : rating.toFixed(1)} icon="star" />
+            <Stat label="好评评分" value={rating == null ? '暂无评分' : rating.toFixed(1)} ratingStar />
             <Stat label="完成服务" value={String(companion.completed_service_count) + ' 次'} />
           </View>
 
@@ -133,7 +138,7 @@ function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail
 
           <ContentSurface style={styles.messageCard}>
             <View style={styles.inline}>
-              <View style={styles.symbol}><Ionicons name="chatbubble-ellipses-outline" size={18} color={palette.subtleForeground} accessible={false} /></View>
+              <View style={styles.symbol}><MessageCircleMore size={18} color={palette.subtleForeground} strokeWidth={2} accessible={false} /></View>
               <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>伙伴寄语</Text>
             </View>
             <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{message || '暂无伙伴寄语'}</Text>
@@ -150,21 +155,26 @@ function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail
 
         <View style={styles.footer}>
           <View style={styles.footerActions}>
-            <ContentPressable accessibilityLabel={`私聊${name}`} disabled={!companion.can_consult} onPress={() => setPanel('chat')} tone="muted" surfaceStyle={styles.chatButton}>
-              <Ionicons name="chatbubble-outline" size={21} color={palette.foreground} accessible={false} />
-              <Text dynamicTypeRamp="footnote" style={styles.actionLabel}>私聊</Text>
-            </ContentPressable>
-            <ContentPressable
-              accessibilityLabel={`立即预约${name}`}
+            <Button
+              action="muted"
+              size="lg"
+              accessibilityLabel={`私聊${name}`}
+              isDisabled={!companion.can_consult}
+              onPress={() => setPanel('chat')}
+              style={styles.chatButton}
+            >
+              <MessageCircle size={21} color={palette.foreground} strokeWidth={2} accessible={false} />
+              <ButtonText dynamicTypeRamp="footnote" style={styles.actionLabel}>私聊</ButtonText>
+            </Button>
+            <DarkButton
+              size="large"
+              label={companion.can_book ? '立即预约' : '暂不可预约'}
+              accessibilityLabel={companion.can_book ? `立即预约${name}` : `${name}暂不可预约`}
+              trailingIcon={Calendar}
               disabled={!companion.can_book}
-              tone={companion.can_book ? 'dark' : 'muted'}
               onPress={() => setPanel('book')}
               style={styles.bookTarget}
-              surfaceStyle={styles.bookButton}
-            >
-              <Text dynamicTypeRamp="headline" style={[styles.bookLabel, !companion.can_book ? styles.bookLabelRecorded : undefined]}>{companion.can_book ? '立即预约' : '暂不可预约'}</Text>
-              <Ionicons name="calendar-outline" size={19} color={companion.can_book ? palette.primaryForeground : palette.mutedForeground} accessible={false} />
-            </ContentPressable>
+            />
           </View>
         </View>
       </SafeAreaView>
@@ -174,7 +184,6 @@ function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail
         title={panel === 'chat' ? '私聊咨询' : panel === 'favorite' ? '收藏状态' : panel === 'book' ? '预约' : '分享伙伴资料'}
         onClose={() => setPanel(null)}
         closeLabel="关闭"
-        closeVariant="glass-icon"
         dismissOnBackdropPress
       >
         {panel !== null && (
@@ -205,14 +214,14 @@ function formatEarliest(value: string) {
   }).format(date) + '（北京时间）';
 }
 
-function Stat({ label, value, icon }: { label: string; value: string; icon?: 'star' }) {
+function Stat({ label, value, ratingStar }: { label: string; value: string; ratingStar?: boolean }) {
   const styles = useStyles();
   const featureColors = useFeatureColors();
   return (
     <ContentSurface style={styles.stat}>
       <Text dynamicTypeRamp="footnote" style={styles.caption}>{label}</Text>
       <View style={styles.inline}>
-        {icon && <Ionicons name={icon} size={16} color={featureColors.ratingStar} accessible={false} />}
+        {ratingStar && <Star size={16} color={featureColors.ratingStar} fill={featureColors.ratingStar} strokeWidth={2} accessible={false} />}
         <Text dynamicTypeRamp="title3" style={styles.statValue}>{value}</Text>
       </View>
     </ContentSurface>
@@ -225,7 +234,7 @@ function FeedbackCard({ feedback }: { feedback: CompanionFeedback }) {
   return (
     <ContentSurface style={styles.messageCard}>
       <View style={styles.inline}>
-        <View style={styles.symbol}><Ionicons name="person-outline" size={18} color={palette.subtleForeground} accessible={false} /></View>
+        <View style={styles.symbol}><User size={18} color={palette.subtleForeground} strokeWidth={2} accessible={false} /></View>
         <View style={styles.feedbackAuthor}>
           <Text dynamicTypeRamp="headline" style={styles.heading}>{feedback.author}</Text>
           <Text dynamicTypeRamp="footnote" style={styles.caption}>{feedback.context}</Text>
@@ -241,6 +250,7 @@ const useStyles = createStyles(palette => ({
   header: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   headerActions: { flexDirection: 'row', gap: 6 },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  retryButton: { width: 44, height: 44, paddingHorizontal: 0, paddingVertical: 0 },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 18 },
   portraitFrame: { aspectRatio: 4 / 3, maxHeight: 370, borderRadius: 24, overflow: 'hidden', backgroundColor: palette.fill },
@@ -266,11 +276,8 @@ const useStyles = createStyles(palette => ({
   feedbackAuthor: { flex: 1 },
   footer: { paddingHorizontal: 16, paddingVertical: 8, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
   footerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  chatButton: { minHeight: 48, minWidth: 48, paddingHorizontal: 10, paddingVertical: 6, gap: 2, alignItems: 'center', justifyContent: 'center' },
+  chatButton: { minWidth: 52, flexDirection: 'column', paddingHorizontal: 14, paddingVertical: 6, gap: 2 },
   actionLabel: { ...Typography.footnoteEmphasized, color: palette.foreground },
   bookTarget: { flexGrow: 1 },
-  bookButton: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, flexWrap: 'wrap', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  bookLabel: { ...Typography.headline, color: palette.primaryForeground, flexShrink: 1, textAlign: 'center' },
-  bookLabelRecorded: { color: palette.mutedForeground },
   unavailable: { marginHorizontal: 16, padding: 16 },
 }));

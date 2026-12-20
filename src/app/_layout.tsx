@@ -1,25 +1,28 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
+import { LucideProvider } from 'lucide-react-native';
 import { useEffect } from 'react';
 
 import { SessionGate } from '@/features/auth/session-gate';
 import { RecordingSyncProvider } from '@/features/recorder/recording-sync';
 import { AuthProvider } from '@/store/AuthContext';
-import { GlassAccessibilityProvider } from '@/components/ui/gluestack/liquid-glass';
 import { GluestackUIProvider } from '@/components/ui/gluestack/gluestack-ui-provider';
+import { AccessibilityProvider } from '@/hooks/use-accessibility';
 import { AppThemeProvider, useTheme } from '@/hooks/use-theme';
 import '@/global.css';
 
 export default function RootLayout() {
   return (
-    <GluestackUIProvider mode="system">
-      <GlassAccessibilityProvider>
-        <AppThemeProvider>
-          <ThemedApp />
-        </AppThemeProvider>
-      </GlassAccessibilityProvider>
-    </GluestackUIProvider>
+    <LucideProvider strokeWidth={2}>
+      <GluestackUIProvider mode="system">
+        <AccessibilityProvider>
+          <AppThemeProvider>
+            <ThemedApp />
+          </AppThemeProvider>
+        </AccessibilityProvider>
+      </GluestackUIProvider>
+    </LucideProvider>
   );
 }
 

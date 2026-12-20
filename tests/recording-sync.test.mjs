@@ -88,7 +88,7 @@ test('首页反复点「说两句」每次都是空白会话，不接续同步�
   const queue = await open(t, { offline: true });
   for (const n of [2, 3]) {
     const params = homeRecordingParams();
-    assert.equal(params.topic, '说两句');
+    assert.equal(params.topic, '自由记录');
     assert.ok(params.localSessionId);
     assert.equal(params.recordingId, undefined);
     assert.equal(params.topicId, undefined);
@@ -99,7 +99,7 @@ test('首页反复点「说两句」每次都是空白会话，不接续同步�
   const { rows } = historyView(queue.getSnapshot(), null, [], false);
   assert.equal(rows.length, 3);
   assert.equal(new Set(rows.map(row => row.key)).size, 3);
-  assert.equal(rows.filter(row => row.title === '说两句').length, 2);
+  assert.equal(rows.filter(row => row.title === '自由记录').length, 2);
   assert.equal(rows[0].localSessionId, previous.localSessionId);
 });
 

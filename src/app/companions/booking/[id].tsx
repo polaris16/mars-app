@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Calendar, ChevronRight, CircleCheck, Lock, MapPin, MessageCircle, type LucideIcon } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet, BottomSheetForm } from '@/components/ui/common/bottom-sheet';
@@ -9,6 +9,8 @@ import { ContentPressable, ContentSurface } from '@/components/ui/common/content
 import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassScreen } from '@/components/ui/common/glass-surface';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
+import { Textarea, TextareaInput } from '@/components/ui/gluestack/textarea';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { companions, type Companion } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
@@ -103,10 +105,10 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
       >
         <ContentSurface style={styles.card}>
           <View style={styles.addressHeading}>
-            <SectionTitle icon="location-outline" title="预约地址" />
+            <SectionTitle icon={MapPin} title="预约地址" />
             <ContentPressable onPress={() => { Keyboard.dismiss(); setEditingAddress(true); }} surfaceStyle={styles.changeAddress}>
               <Text dynamicTypeRamp="footnote" style={styles.actionText}>更换地址</Text>
-              <Ionicons name="chevron-forward" size={16} color={palette.mutedForeground} accessible={false} />
+              <ChevronRight size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
             </ContentPressable>
           </View>
           <View style={styles.addressCard}>
@@ -121,7 +123,7 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
         </ContentSurface>
 
         <ContentSurface style={styles.card}>
-          <SectionTitle icon="calendar-outline" title="选择预约时段" subtitle={`与${companion.name}交流 · 北京时间`} />
+          <SectionTitle icon={Calendar} title="选择预约时段" subtitle={`与${companion.name}交流 · 北京时间`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dates}>
             {days.map(item => {
               const active = item.dateKey === day?.dateKey;
@@ -170,20 +172,17 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
         </ContentSurface>
 
         <ContentSurface style={styles.card}>
-          <SectionTitle icon="chatbubble-outline" title="预约留言与心愿嘱托" subtitle="可以告诉伙伴您想聊的话题，或需要协助的生活小事。" />
-          <View style={styles.noteField}>
-            <TextInput
+          <SectionTitle icon={MessageCircle} title="预约留言与心愿嘱托" subtitle="可以告诉伙伴您想聊的话题，或需要协助的生活小事。" />
+          <Textarea style={styles.noteField}>
+            <TextareaInput
               accessibilityLabel="预约留言，选填"
-              multiline
               maxLength={noteLimit}
               value={note}
               onChangeText={setNote}
               placeholder="例如，想和您一起翻翻旧相册。"
-              placeholderTextColor={palette.placeholder}
-              style={styles.noteInput}
             />
             <Text dynamicTypeRamp="caption1" style={styles.counter}>{note.length}/{noteLimit} 字</Text>
-          </View>
+          </Textarea>
         </ContentSurface>
       </ScrollView>
 
@@ -191,7 +190,7 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
         <DarkButton size="large" label="确定" disabled={!selectedSlot} onPress={confirm} />
       </View>
 
-      <BottomSheet visible={editingAddress} title="更换地址" closeVariant="glass-icon" avoidKeyboard dismissOnBackdropPress hasUnsavedChanges={addressDirty} onClose={() => { Keyboard.dismiss(); setEditingAddress(false); }}>
+      <BottomSheet visible={editingAddress} title="更换地址" avoidKeyboard dismissOnBackdropPress hasUnsavedChanges={addressDirty} onClose={() => { Keyboard.dismiss(); setEditingAddress(false); }}>
         {editingAddress && <AddressForm initialAddress={address} onDirtyChange={setAddressDirty} onSelect={value => {
           Keyboard.dismiss();
           setAddress(value);
@@ -202,12 +201,13 @@ function BookingForm({ companion, onBack }: { companion: Companion; onBack: () =
   );
 }
 
-function SectionTitle({ icon, title, subtitle }: { icon: 'location-outline' | 'calendar-outline' | 'chatbubble-outline'; title: string; subtitle?: string }) {
+function SectionTitle({ icon, title, subtitle }: { icon: LucideIcon; title: string; subtitle?: string }) {
   const styles = useStyles();
   const palette = usePalette();
+  const Icon = icon;
   return (
     <View style={styles.sectionTitle}>
-      <Ionicons name={icon} size={21} color={palette.foreground} accessible={false} />
+      <Icon size={21} color={palette.foreground} strokeWidth={2} accessible={false} />
       <View style={styles.sectionText}>
         <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>{title}</Text>
         {subtitle ? <Text dynamicTypeRamp="footnote" style={styles.secondary}>{subtitle}</Text> : null}
@@ -235,8 +235,8 @@ function SlotButton({ slot, selected, inRow, onPress }: { slot: BookingSlot; sel
     >
       <View style={styles.slotHeading}>
         <Text dynamicTypeRamp="subheadline" style={[styles.addressTitle, selected && styles.inverse, disabled && styles.captionColor]}>{time}</Text>
-        {selected && <Ionicons name="checkmark-circle" size={18} color={palette.primaryForeground} accessible={false} />}
-        {disabled && <Ionicons name="lock-closed-outline" size={15} color={palette.mutedForeground} accessible={false} />}
+        {selected && <CircleCheck size={18} color={palette.primaryForeground} strokeWidth={2.2} accessible={false} />}
+        {disabled && <Lock size={15} color={palette.mutedForeground} strokeWidth={2} accessible={false} />}
       </View>
       <Text dynamicTypeRamp="caption1" style={[styles.caption, selected && styles.inverse]}>{status}</Text>
     </ContentPressable>
@@ -245,7 +245,6 @@ function SlotButton({ slot, selected, inRow, onPress }: { slot: BookingSlot; sel
 
 function AddressForm({ initialAddress, onDirtyChange, onSelect }: { initialAddress: BookingAddress; onDirtyChange: (dirty: boolean) => void; onSelect: (address: BookingAddress) => void }) {
   const styles = useStyles();
-  const palette = usePalette();
   const initialDraft = initialAddress.name ? '' : initialAddress.detail;
   const [draft, setDraft] = useState(initialDraft);
   const detail = draft.trim();
@@ -259,19 +258,18 @@ function AddressForm({ initialAddress, onDirtyChange, onSelect }: { initialAddre
 
   return (
     <BottomSheetForm submitLabel="使用此地址" submitDisabled={!detail} onSubmit={() => onSelect({ detail })}>
-      <TextInput
-        accessibilityLabel="详细地址"
-        multiline
-        maxLength={160}
-        value={draft}
-        onChangeText={setDraft}
-        placeholder="请输入详细地址"
-        placeholderTextColor={palette.placeholder}
-        style={[styles.noteInput, styles.addressInput]}
-      />
-      <ContentPressable tone="muted" onPress={() => onSelect(serviceAddress)} surfaceStyle={styles.confirmButton}>
-        <Text dynamicTypeRamp="subheadline" style={styles.addressTitle}>使用服务网点地址</Text>
-      </ContentPressable>
+      <Textarea>
+        <TextareaInput
+          accessibilityLabel="详细地址"
+          maxLength={160}
+          value={draft}
+          onChangeText={setDraft}
+          placeholder="请输入详细地址"
+        />
+      </Textarea>
+      <Button action="muted" size="lg" onPress={() => onSelect(serviceAddress)} style={styles.confirmButton}>
+        <ButtonText dynamicTypeRamp="subheadline" style={styles.confirmLabel}>使用服务网点地址</ButtonText>
+      </Button>
     </BottomSheetForm>
   );
 }
@@ -293,7 +291,7 @@ const useStyles = createStyles(palette => ({
   sectionTitle: { flexDirection: 'row', alignItems: 'flex-start', flexShrink: 1, gap: 8 },
   sectionText: { flexShrink: 1, gap: 3 },
   addressHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  changeAddress: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 3 },
+  changeAddress: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 3, borderRadius: 9999 },
   actionText: { ...Typography.footnoteEmphasized, color: palette.subtleForeground },
   addressCard: { backgroundColor: palette.muted, padding: 12, borderRadius: 14, gap: 6 },
   addressName: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
@@ -307,10 +305,9 @@ const useStyles = createStyles(palette => ({
   slotTarget: { flex: 1, minWidth: 0 },
   slotButton: { flexGrow: 1, minHeight: 66, padding: 10, borderRadius: 14, justifyContent: 'center', gap: 4 },
   slotHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  noteField: { backgroundColor: palette.muted, borderRadius: 14, padding: 12, gap: 4 },
-  noteInput: { ...Typography.body, minHeight: 90, padding: 0, textAlignVertical: 'top', color: palette.foreground },
-  addressInput: { backgroundColor: palette.muted, borderRadius: 14, padding: 12 },
+  noteField: { gap: 4 },
   counter: { ...Typography.caption1, color: palette.mutedForeground, textAlign: 'right' },
   footer: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
-  confirmButton: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  confirmButton: { paddingHorizontal: 16 },
+  confirmLabel: { ...Typography.subheadEmphasized, color: palette.foreground },
 }));

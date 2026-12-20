@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight, CircleX, Mic, Phone, Plus, Search, UserPlus, Users } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ContactsSheet, type ContactsPanel } from '@/components/contacts/contacts-sheet';
@@ -10,6 +10,8 @@ import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { Avatar, AvatarFallbackText } from '@/components/ui/gluestack/avatar';
+import { Input, InputField } from '@/components/ui/gluestack/input';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
@@ -66,7 +68,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
   const [saveError, setSaveError] = useState('');
   const [busy, setBusy] = useState(false);
   const [resolving, setResolving] = useState<{ id: string; action: 'accept' | 'reject' } | null>(null);
-  const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const searchRef = useRef<TextInputInstance>(null);
   const listRef = useRef<FlatList<DirectoryRow>>(null);
   const searching = query.trim().length > 0;
 
@@ -163,44 +165,42 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
           <View style={styles.header}>
             <GlassBackToolbar title="" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
             <GlassPressable accessibilityLabel="添加联系人" disabled={!directory} onPress={() => openPanel({ kind: 'add' })} surfaceStyle={styles.addButton}>
-              <Ionicons name="add" size={24} color={directory ? palette.foreground : palette.disabledForeground} />
+              <Plus size={24} color={directory ? palette.foreground : palette.disabledForeground} strokeWidth={2} accessible={false} />
             </GlassPressable>
           </View>
 
           <View style={styles.searchArea}>
-            <ContentSurface style={styles.search}>
-              <Ionicons name="search-outline" size={21} color={palette.mutedForeground} accessible={false} />
-              <TextInput
-                ref={searchRef}
+            <Input variant="surface" style={styles.search}>
+              <Search size={21} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
+              <InputField
+                ref={input => { searchRef.current = input as unknown as TextInputInstance | null; }}
                 value={query}
                 onChangeText={changeQuery}
                 onBlur={() => setShowDictationHint(false)}
                 onSubmitEditing={Keyboard.dismiss}
                 accessibilityLabel="搜索联系人"
                 placeholder="搜索联系人"
-                placeholderTextColor={palette.placeholder}
                 returnKeyType="search"
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={styles.searchInput}
               />
               {query ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="清除搜索" onPress={() => changeQuery('')} style={({ pressed }) => [styles.searchAction, pressed && styles.pressed]}>
-                  <Ionicons name="close-circle" size={20} color={palette.mutedForeground} />
+                  <CircleX size={20} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
                 </Pressable>
               ) : (
                 <Pressable accessibilityRole="button" accessibilityLabel="使用键盘语音搜索" onPress={() => { searchRef.current?.focus(); setShowDictationHint(true); }} style={({ pressed }) => [styles.searchAction, pressed && styles.pressed]}>
-                  <Ionicons name="mic-outline" size={21} color={palette.mutedForeground} />
+                  <Mic size={21} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
                 </Pressable>
               )}
-            </ContentSurface>
+            </Input>
             {showDictationHint && <Text accessibilityLiveRegion="polite" dynamicTypeRamp="footnote" style={styles.hint}>可使用键盘上的麦克风，输入姓名或手机号。</Text>}
           </View>
 
           {directory && !searching && (
             <ContentPressable style={styles.requestsOuter} surfaceStyle={styles.requests} accessibilityLabel={`新的朋友，${requests.length} 条好友申请`} onPress={() => openPanel({ kind: 'requests' })}>
               <View style={styles.requestIcon}>
-                <Ionicons name="person-add-outline" size={22} color={palette.accent} accessible={false} />
+                <UserPlus size={22} color={palette.accent} strokeWidth={2} accessible={false} />
               </View>
               <View style={styles.rowText}>
                 <Text dynamicTypeRamp="headline" style={styles.name}>新的朋友</Text>
@@ -209,7 +209,7 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
               {requests.length > 0 && (
                 <View style={styles.badge}><Text dynamicTypeRamp="caption1" style={styles.badgeLabel}>{requests.length}</Text></View>
               )}
-              <Ionicons name="chevron-forward" size={17} color={palette.mutedForeground} accessible={false} />
+              <ChevronRight size={17} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
             </ContentPressable>
           )}
 
@@ -232,7 +232,9 @@ function ContactDirectoryScreen({ accountId }: { accountId: string }) {
               )}
               ListEmptyComponent={(
                 <ContentSurface style={styles.empty}>
-                  <Ionicons name={searching ? 'search-outline' : 'people-outline'} size={30} color={palette.accent} accessible={false} />
+                  {searching
+                    ? <Search size={30} color={palette.accent} strokeWidth={2} accessible={false} />
+                    : <Users size={30} color={palette.accent} strokeWidth={2} accessible={false} />}
                   <Text dynamicTypeRamp="headline" style={styles.name}>{searching ? '没有找到匹配的结果' : '还没有联系人'}</Text>
                   <Text dynamicTypeRamp="subheadline" style={styles.emptyNote}>{searching ? '试试其他姓名、手机号、备注或拼音。' : '添加联系人后，就可以在这里查找。'}</Text>
                   {!searching && (
@@ -286,16 +288,16 @@ function DirectoryEntry({ row, height, onPress }: { row: Extract<DirectoryRow, {
       onPress={onPress}
       style={({ pressed }) => [styles.entry, { height }, row.first && styles.entryFirst, row.last ? styles.entryLast : styles.entryDivider, pressed && styles.entryPressed]}
     >
-      <View style={[styles.avatar, { width: 42 * avatarScale, height: 42 * avatarScale, borderRadius: 15 * avatarScale }]} accessible={false}>
+      <Avatar style={[styles.avatar, { width: 42 * avatarScale, height: 42 * avatarScale, borderRadius: 15 * avatarScale }]} accessible={false}>
         {avatar
-          ? <Text dynamicTypeRamp="headline" style={styles.avatarLabel}>{avatar}</Text>
-          : <Ionicons name="call-outline" size={Math.round(19 * avatarScale)} color={palette.accent} accessible={false} />}
-      </View>
+          ? <AvatarFallbackText dynamicTypeRamp="headline" style={styles.avatarLabel}>{avatar}</AvatarFallbackText>
+          : <Phone size={Math.round(19 * avatarScale)} color={palette.accent} strokeWidth={2} accessible={false} />}
+      </Avatar>
       <View style={styles.rowText}>
         <Text numberOfLines={1} dynamicTypeRamp="headline" style={styles.name}>{label}</Text>
         <Text numberOfLines={1} dynamicTypeRamp="subheadline" style={styles.note}>{note || tag || '好友'}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={palette.mutedForeground} accessible={false} />
+      <ChevronRight size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
     </Pressable>
   );
 }
@@ -306,8 +308,7 @@ const useStyles = createStyles(palette => ({
   header: { minHeight: 64, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   searchArea: { marginTop: 6, marginBottom: 12, gap: 6 },
-  search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingStart: 14, paddingEnd: 4 },
-  searchInput: { ...Typography.body, flex: 1, minWidth: 0, paddingVertical: 12, color: palette.foreground },
+  search: { borderRadius: 18, gap: 10, paddingLeft: 14, paddingRight: 4 },
   searchAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: DIMMED_OPACITY },
   hint: { ...Typography.footnote, color: palette.mutedForeground, paddingHorizontal: 6 },

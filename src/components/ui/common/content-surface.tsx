@@ -1,5 +1,5 @@
 import { Pressable, View, type PressableProps, type ViewProps } from 'react-native';
-import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
+import { useAccessibility } from '@/hooks/use-accessibility';
 import { createStyles } from '@/hooks/use-theme';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 
@@ -9,7 +9,7 @@ type SurfaceProps = ViewProps & { tone?: Tone };
 /** Opaque surfaces keep cards and forms in the content layer. */
 export function ContentSurface({ tone = 'light', style, ...props }: SurfaceProps) {
   const styles = useStyles();
-  const { highContrast } = useGlassAccessibility();
+  const { highContrast } = useAccessibility();
   return <View {...props} style={[
     styles.surface,
     styles[tone],

@@ -18,10 +18,16 @@ export const CARD_WAVE = [
 export const MAX_RECORDING_DURATION_MS = 10 * 60 * 1000;
 export const LIMIT_WARNING_SECONDS = 60;
 export const RECORDING_SAMPLE_RATE_HZ = 44_100;
+export const FREE_RECORDING_TITLE = '自由记录';
+
+export function formatRecordingTitle(title: string | null | undefined, topicId?: number | null) {
+  if (topicId == null && title === '说两句') return FREE_RECORDING_TITLE;
+  return title || '语音记录';
+}
 
 export function homeRecordingParams(topic?: TopicItem) {
   // 每次点「说两句」都分配新会话；同一页面内录制的多段仍共用这个编号。
-  if (!topic) return { topic: '说两句', localSessionId: randomUUID() };
+  if (!topic) return { topic: FREE_RECORDING_TITLE, localSessionId: randomUUID() };
   return {
     topic: topic.title,
     topicId: String(topic.topic_id),
@@ -211,6 +217,8 @@ export interface RecordingHistoryRow {
   recordedAt: string | null;
   count: number;
   duration: number;
+  attachmentCount?: number;
+  excerpt?: string;
 }
 
 /** 列表接口只有汇总数。确认请求可能已生效但回执尚未到达时，额外核对该项目的素材编号。 */
@@ -231,14 +239,17 @@ export function recordingHistory(
   for (const session of sessions) {
     const id = session.session_id;
     if (session.assetIds) cloudAssets.set(id, session.assetIds);
+    const excerpt = session.transcript_excerpt?.trim();
     rows.set(id, {
       key: keys.get(id) ?? `session:${id}`,
       sessionId: id,
       topicId: session.topic_id,
-      title: session.topic_title || session.title || '语音记录',
+      title: formatRecordingTitle(session.topic_title || session.title, session.topic_id),
       recordedAt: session.last_recorded_at ?? session.created_at,
       count: session.fragment_count,
       duration: session.duration_ms,
+      ...(session.attachment_count > 0 ? { attachmentCount: session.attachment_count } : {}),
+      ...(excerpt ? { excerpt } : {}),
     });
   }
 
@@ -255,7 +266,7 @@ export function recordingHistory(
       sessionId: id,
       localSessionId: id == null ? entry.localSessionId : undefined,
       topicId: entry.topicId ?? null,
-      title: entry.title,
+      title: formatRecordingTitle(entry.title, entry.topicId),
       recordedAt: null,
       count: 0,
       duration: 0,

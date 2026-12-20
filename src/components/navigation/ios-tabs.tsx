@@ -20,7 +20,7 @@ export default function IOSTabs() {
       {mainTabs.map(tab => (
         <NativeTabs.Trigger key={tab.name} name={tab.name} contentStyle={contentStyle} disableAutomaticContentInsets>
           <NativeTabs.Trigger.Label>{tab.title}</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: tab.sfDefault, selected: tab.sfSelected }} renderingMode="template" />
+          <NativeTabs.Trigger.Icon sf={tab.sf} renderingMode="template" />
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>

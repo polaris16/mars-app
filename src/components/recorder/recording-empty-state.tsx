@@ -1,17 +1,18 @@
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import { Typography } from '@/constants/typography';
-import { Ionicons } from '@expo/vector-icons';
+import type { LucideIcon } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 
 export function RecordingEmptyState({ icon, description }: {
-  icon: 'mic-outline' | 'document-text-outline';
+  icon: LucideIcon;
   description?: string;
 }) {
   const styles = useStyles();
   const palette = usePalette();
+  const Icon = icon;
   return (
     <View style={styles.container}>
-      <Ionicons name={icon} size={34} color={palette.mutedForeground} accessible={false} importantForAccessibility="no" />
+      <Icon size={34} color={palette.mutedForeground} strokeWidth={2} accessible={false} importantForAccessibility="no" />
       <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>暂无录音</Text>
       {description ? <Text dynamicTypeRamp="subheadline" style={styles.description}>{description}</Text> : null}
     </View>

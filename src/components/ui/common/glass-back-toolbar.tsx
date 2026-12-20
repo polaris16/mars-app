@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft } from 'lucide-react-native';
 import { Pressable, Text } from 'react-native';
 
 import { GlassToolbar } from '@/components/ui/common/glass-surface';
@@ -22,7 +22,7 @@ export function GlassBackToolbar({ title, onBack }: GlassBackToolbarProps) {
         accessibilityLabel="返回"
         style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
       >
-        <Ionicons name="chevron-back" size={23} color={palette.foreground} />
+        <ChevronLeft size={23} color={palette.foreground} strokeWidth={2} accessible={false} />
       </Pressable>
       {title ? (
         <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>

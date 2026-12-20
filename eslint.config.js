@@ -22,24 +22,29 @@ module.exports = defineConfig([
         {
           paths: [
             {
-              name: '@/components/ui/gluestack/icon',
-              importNames: ['Icon'],
-              message: '图标使用 @expo/vector-icons；这里只引入传给 CheckboxIcon 等表单控件的图形。',
+              name: '@expo/vector-icons',
+              message: '图标统一使用 lucide-react-native（默认 strokeWidth={2}，见 DESIGN.md「样式写法」）。',
             },
           ],
           patterns: [
             {
               group: [
                 '@/components/ui/gluestack/*',
+                '!@/components/ui/gluestack/avatar',
+                '!@/components/ui/gluestack/button',
+                '!@/components/ui/gluestack/divider',
                 '!@/components/ui/gluestack/input',
+                '!@/components/ui/gluestack/link',
+                '!@/components/ui/gluestack/radio',
+                '!@/components/ui/gluestack/spinner',
+                '!@/components/ui/gluestack/textarea',
                 '!@/components/ui/gluestack/checkbox',
                 '!@/components/ui/gluestack/modal',
                 '!@/components/ui/gluestack/bottomsheet',
-                '!@/components/ui/gluestack/icon',
                 '!@/components/ui/gluestack/liquid-glass',
                 '!@/components/ui/gluestack/gluestack-ui-provider',
               ],
-              message: 'src/ 只使用 gluestack 的 Input、Checkbox、Modal、BottomSheet；按钮和底部弹层使用 src/components/ui/common 中的共享组件。新增 gluestack 组件前先更新 DESIGN.md「组件与维护」和这里的允许列表。',
+              message: 'src/ 优先使用已接入的 gluestack 组件（Button、Input、Textarea、Checkbox、Radio、Spinner、Avatar、Link、Divider、Modal、BottomSheet 等）；新增 gluestack 组件前先更新 DESIGN.md「组件与维护」和这里的允许列表。',
             },
           ],
         },

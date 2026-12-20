@@ -14,7 +14,18 @@ import {
     View
 } from 'react-native';
 
-import { Ionicons } from '@expo/vector-icons';
+import {
+  ChevronDown,
+  ChevronUp,
+  CircleUserRound,
+  Eye,
+  EyeOff,
+  Info,
+  KeyRound,
+  RefreshCw,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Stack } from 'expo-router';
 import { redirectToError } from '@/utils/redirect-to-error';
 import * as SecureStore from 'expo-secure-store';
@@ -188,7 +199,7 @@ export default function StorageDebugPage() {
           onPress={loadStorage}
           disabled={loading}
         >
-          <Ionicons name="refresh" size={20} color={palette.primaryForeground} />
+          <RefreshCw size={20} color={palette.primaryForeground} strokeWidth={2} accessible={false} />
         </TouchableOpacity>
       </View>
 
@@ -261,7 +272,7 @@ export default function StorageDebugPage() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeading}>
-              <Ionicons name="key-outline" size={20} color={palette.accent} />
+              <KeyRound size={20} color={palette.accent} strokeWidth={2} accessible={false} />
               <Text dynamicTypeRamp="headline" style={styles.sectionHeadingLabel}>
                 Access Token
               </Text>
@@ -288,14 +299,14 @@ export default function StorageDebugPage() {
             <View style={styles.actions}>
               <ActionButton
                 title={showToken ? '隐藏' : '显示'}
-                icon={showToken ? 'eye-off-outline' : 'eye-outline'}
+                icon={showToken ? EyeOff : Eye}
                 onPress={() => setShowToken(!showToken)}
                 disabled={!data.token}
               />
 
               <ActionButton
                 title="删除"
-                icon="trash-outline"
+                icon={Trash2}
                 danger
                 onPress={() => deleteItem(TOKEN_KEY, 'Access Token')}
                 disabled={!data.token}
@@ -308,10 +319,11 @@ export default function StorageDebugPage() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeading}>
-              <Ionicons
-                name="person-circle-outline"
+              <CircleUserRound
                 size={21}
                 color={palette.accent}
+                strokeWidth={2}
+                accessible={false}
               />
               <Text dynamicTypeRamp="headline" style={styles.sectionHeadingLabel}>
                 Auth Session
@@ -334,11 +346,11 @@ export default function StorageDebugPage() {
                 {expanded ? '收起完整数据' : '查看完整数据'}
               </Text>
 
-              <Ionicons
-                name={expanded ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={palette.accent}
-              />
+              {expanded ? (
+                <ChevronUp size={18} color={palette.accent} strokeWidth={2} accessible={false} />
+              ) : (
+                <ChevronDown size={18} color={palette.accent} strokeWidth={2} accessible={false} />
+              )}
             </TouchableOpacity>
 
             {expanded && (
@@ -358,7 +370,7 @@ export default function StorageDebugPage() {
             <View style={styles.actions}>
               <ActionButton
                 title="删除 Session"
-                icon="trash-outline"
+                icon={Trash2}
                 danger
                 onPress={() => deleteItem(SESSION_KEY, 'Auth Session')}
                 disabled={!data.session}
@@ -374,17 +386,18 @@ export default function StorageDebugPage() {
           disabled={loading || (!data.token && !data.session)}
           activeOpacity={0.8}
         >
-          <Ionicons name="trash-outline" size={19} color={palette.primaryForeground} />
+          <Trash2 size={19} color={palette.primaryForeground} strokeWidth={2} accessible={false} />
           <Text dynamicTypeRamp="headline" style={styles.clearAllLabel}>
             清空全部认证数据
           </Text>
         </TouchableOpacity>
 
         <View style={styles.note}>
-          <Ionicons
-            name="information-circle-outline"
+          <Info
             size={16}
             color={palette.placeholder}
+            strokeWidth={2}
+            accessible={false}
           />
           <Text dynamicTypeRamp="footnote" style={styles.noteText}>
             清空认证数据将同时退出登录，并清除内存中的用户及角色状态。
@@ -436,13 +449,14 @@ function ActionButton({
   disabled = false,
 }: {
   title: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: LucideIcon;
   onPress: () => void;
   danger?: boolean;
   disabled?: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
+  const Icon = icon;
   return (
     <Pressable
       accessibilityRole="button"
@@ -450,10 +464,11 @@ function ActionButton({
       onPress={onPress}
       disabled={disabled}
     >
-      <Ionicons
-        name={icon}
+      <Icon
         size={16}
         color={danger ? palette.destructive : palette.accent}
+        strokeWidth={2}
+        accessible={false}
       />
       <Text dynamicTypeRamp="subheadline" style={[styles.actionLabel, danger && styles.actionLabelDanger, disabled && styles.actionLabelDisabled]}>
         {title}

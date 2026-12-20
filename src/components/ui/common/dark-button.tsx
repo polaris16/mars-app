@@ -1,12 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, Text, type StyleProp, type ViewStyle } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { useWindowDimensions, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
-import { createStyles, usePalette } from '@/hooks/use-theme';
-import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
-import { Typography } from '@/constants/typography';
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
+import { Button, ButtonSpinner, ButtonText } from '@/components/ui/gluestack/button';
+import { usePalette } from '@/hooks/use-theme';
 
 type DarkButtonProps = {
   label: string;
@@ -15,41 +11,74 @@ type DarkButtonProps = {
   /** An action is in progress: shows an activity indicator and ignores presses. Stays more readable than a disabled button. */
   loading?: boolean;
   onPress?: () => void;
+  onPressIn?: PressableProps['onPressIn'];
+  onPressOut?: PressableProps['onPressOut'];
   /** `large` is the main action of a form, dialog or onboarding step. */
   size?: 'regular' | 'large';
-  leadingIcon?: IconName;
-  trailingIcon?: IconName;
+  leadingIcon?: LucideIcon;
+  trailingIcon?: LucideIcon;
+  leadingIconFilled?: boolean;
+  trailingIconFilled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function DarkButton({ label, accessibilityLabel, disabled, loading, onPress, size = 'regular', leadingIcon, trailingIcon, style }: DarkButtonProps) {
-  const styles = useStyles();
+export function DarkButton({
+  label,
+  accessibilityLabel,
+  disabled,
+  loading,
+  onPress,
+  onPressIn,
+  onPressOut,
+  size = 'regular',
+  leadingIcon,
+  trailingIcon,
+  leadingIconFilled,
+  trailingIconFilled,
+  style,
+}: DarkButtonProps) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const large = size === 'large';
-  const iconSize = large ? 18 : 16;
+  const iconScale = Math.max(1, Math.min(fontScale, 2));
+  const iconSize = Math.round((large ? 21 : 18) * iconScale);
+  const LeadingIcon = leadingIcon;
+  const TrailingIcon = trailingIcon;
+
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      action="primary"
+      variant="solid"
+      size={large ? 'lg' : 'md'}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ busy: loading }}
-      disabled={disabled || loading}
+      isDisabled={disabled}
+      isLoading={loading}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, large && styles.large, style, loading || pressed ? styles.dimmed : disabled && styles.disabled]}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={style}
     >
       {loading
-        ? <ActivityIndicator size="small" color={palette.primaryForeground} accessible={false} />
-        : leadingIcon && <Ionicons name={leadingIcon} size={iconSize} color={palette.primaryForeground} accessible={false} />}
-      <Text dynamicTypeRamp={large ? 'headline' : 'subheadline'} style={large ? styles.largeLabel : styles.label}>{label}</Text>
-      {trailingIcon && <Ionicons name={trailingIcon} size={iconSize} color={palette.primaryForeground} accessible={false} />}
-    </Pressable>
+        ? <ButtonSpinner />
+        : LeadingIcon && (
+          <LeadingIcon
+            size={iconSize}
+            color={palette.primaryForeground}
+            fill={leadingIconFilled ? palette.primaryForeground : 'none'}
+            strokeWidth={2}
+            accessible={false}
+          />
+        )}
+      <ButtonText>{label}</ButtonText>
+      {TrailingIcon && (
+        <TrailingIcon
+          size={iconSize}
+          color={palette.primaryForeground}
+          fill={trailingIconFilled ? palette.primaryForeground : 'none'}
+          strokeWidth={2}
+          accessible={false}
+        />
+      )}
+    </Button>
   );
 }
-
-const useStyles = createStyles(palette => ({
-  button: { minHeight: 44, flexDirection: 'row', gap: 8, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 22, backgroundColor: palette.primary, alignItems: 'center', justifyContent: 'center' },
-  large: { minHeight: 52, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 9999 },
-  dimmed: { opacity: DIMMED_OPACITY },
-  disabled: { opacity: DISABLED_OPACITY },
-  label: { ...Typography.subheadEmphasized, flexShrink: 1, color: palette.primaryForeground, textAlign: 'center' },
-  largeLabel: { ...Typography.headline, flexShrink: 1, color: palette.primaryForeground, textAlign: 'center' },
-}));

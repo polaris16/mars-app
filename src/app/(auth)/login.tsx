@@ -14,13 +14,15 @@ import { openBrowserAsync } from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Ionicons } from '@expo/vector-icons';
+import { Check, CircleX, ShieldLock } from 'lucide-react-native';
 
 import { DarkButton } from '@/components/ui/common/dark-button';
+import { Checkbox, CheckboxIcon, CheckboxIndicator, CheckboxLabel } from '@/components/ui/gluestack/checkbox';
+import { Divider } from '@/components/ui/gluestack/divider';
 import { Input, InputField } from '@/components/ui/gluestack/input';
-import { useGlassAccessibility } from '@/components/ui/gluestack/liquid-glass';
+import { Link, LinkText } from '@/components/ui/gluestack/link';
+import { useAccessibility } from '@/hooks/use-accessibility';
 
 const PHONE_LENGTH = 11;
 const CODE_LENGTH = 6;
@@ -44,10 +46,11 @@ export default function LoginScreen() {
   const palette = usePalette();
   const inputHeight = useInputHeight();
   const { fontScale, width } = useWindowDimensions();
-  const { highContrast } = useGlassAccessibility();
+  const { highContrast } = useAccessibility();
   // Reserve the full row for digits on narrow screens and at larger text sizes.
   const stackedFields = width < 360 || fontScale >= 1.2;
   const checkSize = Math.round(CHECK_SIZE * Math.min(fontScale, 2));
+  const checkIconSize = Math.round(13 * Math.min(fontScale, 2));
   const phoneInput = useRef<TextInputInstance>(null);
   const codeInput = useRef<TextInputInstance>(null);
   const [phone, setPhone] = useState('');
@@ -242,7 +245,7 @@ export default function LoginScreen() {
       style={({ pressed }) => [styles.clearButton, pressed && styles.dimmed]}
       onPress={() => { changePhone(''); phoneInput.current?.focus(); }}
     >
-      <Ionicons name="close-circle" size={20} color={palette.mutedForeground} />
+      <CircleX size={20} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
     </Pressable>
   );
 
@@ -280,7 +283,7 @@ export default function LoginScreen() {
                     {!stackedFields && (
                       <>
                         <Text dynamicTypeRamp="body" style={styles.countryCode} accessibilityElementsHidden importantForAccessibility="no">+86</Text>
-                        <View style={styles.inputDivider} />
+                        <Divider orientation="vertical" style={styles.inputDivider} />
                       </>
                     )}
                     <InputField style={styles.phoneField}
@@ -304,10 +307,7 @@ export default function LoginScreen() {
                 <View style={styles.field}>
                   <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>短信验证码</Text>
                   <Input style={[styles.codeInput, fieldFrame(codeInvalid)]} isInvalid={codeInvalid}>
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={palette.placeholder} strokeWidth={1.8} accessible={false} style={!codeAvailable && styles.dimmed}>
-                      <Path d="M12 3 3.5 6.5V12c0 5 4.5 8 8.5 9 4-1 8.5-4 8.5-9V6.5L12 3Z" strokeLinejoin="round" />
-                      <Rect x={8.5} y={10} width={7} height={6} rx={1.5} /><Path d="M10 10V8a2 2 0 0 1 4 0v2" />
-                    </Svg>
+                    <ShieldLock size={20} color={palette.placeholder} strokeWidth={2} accessible={false} style={!codeAvailable && styles.dimmed} />
                     {/* Not dimmed while unavailable: the placeholder is the instruction and has to stay readable. */}
                     <InputField style={styles.codeField}
                       ref={(input) => { codeInput.current = input as unknown as TextInputInstance | null; }}
@@ -345,26 +345,28 @@ export default function LoginScreen() {
 
               <View style={styles.agreement}>
                 <View style={styles.agreementRow}>
-                  <Pressable
-                    accessibilityRole="checkbox"
+                  <Checkbox
+                    value="agreement"
+                    isChecked={agreed}
+                    isInvalid={agreementInvalid}
+                    onChange={changeAgreement}
                     accessibilityLabel="我已阅读并同意用户协议和隐私政策"
-                    aria-checked={agreed}
-                    onPress={() => changeAgreement(!agreed)}
-                    style={({ pressed }) => [styles.agreementToggle, pressed && styles.dimmed]}
+                    style={styles.agreementToggle}
                   >
-                    <Ionicons name={agreed ? 'checkmark-circle' : 'ellipse-outline'} size={checkSize} color={agreementInvalid ? palette.destructive : agreed ? palette.primary : palette.mutedForeground} accessible={false} />
-                    <Text dynamicTypeRamp="footnote" style={styles.agreementSentence}>我已阅读并同意</Text>
-                  </Pressable>
+                    <CheckboxIndicator shape="circle" style={{ width: checkSize, height: checkSize }}>
+                      <CheckboxIcon as={Check} width={checkIconSize} height={checkIconSize} />
+                    </CheckboxIndicator>
+                    <CheckboxLabel dynamicTypeRamp="footnote" style={styles.agreementSentence}>我已阅读并同意</CheckboxLabel>
+                  </Checkbox>
                   {POLICIES.map(policy => (
-                    <Pressable
+                    <Link
                       key={policy.title}
-                      accessibilityRole="link"
                       accessibilityLabel={policy.title}
                       onPress={() => openPolicy(policy)}
-                      style={({ pressed }) => [styles.policyLink, pressed && styles.dimmed]}
+                      style={styles.policyLink}
                     >
-                      <Text dynamicTypeRamp="footnote" style={styles.policyLabel}>《{policy.title}》</Text>
-                    </Pressable>
+                      <LinkText>《{policy.title}》</LinkText>
+                    </Link>
                   ))}
                 </View>
                 {feedbackFor('agreement')}
@@ -414,6 +416,5 @@ const useStyles = createStyles(palette => ({
   agreementRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   agreementToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: MIN_TARGET, maxWidth: '100%' },
   agreementSentence: { ...Typography.footnote, flexShrink: 1, color: palette.mutedForeground },
-  policyLink: { minHeight: MIN_TARGET, maxWidth: '100%', justifyContent: 'center' },
-  policyLabel: { ...Typography.footnote, color: palette.selection },
+  policyLink: { maxWidth: '100%' },
 }));

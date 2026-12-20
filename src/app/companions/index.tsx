@@ -1,16 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight, Search, Sparkles, Star, X } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
+import { Input, InputField } from '@/components/ui/gluestack/input';
 import { Typography } from '@/constants/typography';
-import { useInputHeight } from '@/hooks/use-input-height';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { fetchYouthPartners } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
@@ -53,7 +54,6 @@ export default function CompanionsScreen() {
   const { bookings } = useCompanionSession();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
-  const inputHeight = useInputHeight();
   const { balanceId } = useLocalSearchParams<{ balanceId?: string }>();
   const [reload, setReload] = useState(0);
   const requestKey = JSON.stringify([balanceId, reload]);
@@ -140,25 +140,27 @@ export default function CompanionsScreen() {
               }}
               surfaceStyle={styles.searchButton}
             >
-              <Ionicons name={searchOpen ? 'close' : 'search-outline'} size={22} color={palette.foreground} accessible={false} />
+              {searchOpen
+                ? <X size={22} color={palette.foreground} strokeWidth={2} accessible={false} />
+                : <Search size={22} color={palette.foreground} strokeWidth={2} accessible={false} />}
             </GlassPressable>
           </View>
 
           {searchOpen && (
-            <ContentSurface style={styles.searchField}>
-              <Ionicons name="search-outline" size={19} color={palette.mutedForeground} accessible={false} />
-              <TextInput
-                autoFocus
-                accessibilityLabel="搜索伙伴姓名、专业或技能"
-                placeholder="搜索姓名、专业或技能"
-                placeholderTextColor={palette.placeholder}
-                autoCorrect={false}
-                returnKeyType="search"
-                value={query}
-                onChangeText={setQuery}
-                style={[styles.input, { minHeight: inputHeight }]}
-              />
-            </ContentSurface>
+            <View style={styles.searchArea}>
+              <Input variant="surface" style={styles.searchField}>
+                <Search size={19} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
+                <InputField
+                  autoFocus
+                  accessibilityLabel="搜索伙伴姓名、专业或技能"
+                  placeholder="搜索姓名、专业或技能"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  value={query}
+                  onChangeText={setQuery}
+                />
+              </Input>
+            </View>
           )}
 
           <ScrollView
@@ -170,30 +172,35 @@ export default function CompanionsScreen() {
           >
             <ContentSurface tone="dark" style={[styles.banner, singleColumn && styles.bannerStacked]}>
               <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.bannerTitle}>找到志趣相投的青年伙伴</Text>
-              <ContentPressable onPress={recommendCompanion} surfaceStyle={styles.matchButton}>
-                <Ionicons name="sparkles" size={16} color={featureColors.aiSparkle} accessible={false} />
-                <Text dynamicTypeRamp="footnote" style={styles.matchLabel}>AI 选伙伴</Text>
-              </ContentPressable>
+              <Button action="surface" size="sm" onPress={recommendCompanion} style={styles.matchButton}>
+                <Sparkles size={16} color={featureColors.aiSparkle} strokeWidth={2} accessible={false} />
+                <ButtonText style={styles.matchLabel}>AI 选伙伴</ButtonText>
+              </Button>
             </ContentSurface>
 
             <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
               {filters.map(item => (
-                <ContentPressable
+                <Button
                   key={item}
-                  tone={item === filter ? 'dark' : 'light'}
+                  action={item === filter ? 'primary' : 'surface'}
+                  size="sm"
                   accessibilityState={{ selected: item === filter }}
                   onPress={() => setFilter(item)}
-                  surfaceStyle={styles.filter}
+                  style={styles.filter}
                 >
-                  <Text dynamicTypeRamp="footnote" style={[styles.filterLabel, item === filter && styles.inverse]}>{item}</Text>
-                </ContentPressable>
+                  <ButtonText style={item !== filter ? styles.filterLabel : undefined}>{item}</ButtonText>
+                </Button>
               ))}
             </ScrollView>
 
             {loading ? <ScreenLoading label="正在加载伙伴" /> : error ? (
               <ContentSurface style={styles.empty}>
                 <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{error}</Text>
-                {balanceId && <ContentPressable onPress={() => setReload(value => value + 1)} surfaceStyle={styles.filter}><Text style={styles.filterLabel}>重试</Text></ContentPressable>}
+                {balanceId && (
+                  <Button action="muted" size="sm" onPress={() => setReload(value => value + 1)} style={styles.filter}>
+                    <ButtonText style={styles.filterLabel}>重试</ButtonText>
+                  </Button>
+                )}
               </ContentSurface>
             ) : orderedCompanions.length ? (
               <View style={styles.grid}>
@@ -210,13 +217,14 @@ export default function CompanionsScreen() {
             ) : (
               <ContentSurface style={styles.empty}>
                 <Text dynamicTypeRamp="headline" style={styles.name}>没有符合条件的伙伴</Text>
-                <ContentPressable
+                <Button
+                  action="muted"
+                  size="sm"
                   onPress={() => { setQuery(''); setFilter('全部'); }}
-                  tone="muted"
-                  surfaceStyle={styles.filter}
+                  style={styles.filter}
                 >
-                  <Text dynamicTypeRamp="footnote" style={styles.filterLabel}>查看全部伙伴</Text>
-                </ContentPressable>
+                  <ButtonText style={styles.filterLabel}>查看全部伙伴</ButtonText>
+                </Button>
               </ContentSurface>
             )}
           </ScrollView>
@@ -273,13 +281,13 @@ function CompanionCard({ companion, width, booked, onOpen }: { companion: YouthP
       </View>
       <View style={styles.cardFooter}>
         <View style={styles.rating}>
-          <Ionicons name="star" size={14} color={featureColors.ratingStar} accessible={false} />
+          <Star size={14} color={featureColors.ratingStar} fill={featureColors.ratingStar} strokeWidth={2} accessible={false} />
           <Text dynamicTypeRamp="footnote" style={styles.ratingLabel}>{rating == null ? '暂无评分' : rating.toFixed(1)}</Text>
           <Text dynamicTypeRamp="caption1" style={styles.caption}>({reviews}次)</Text>
         </View>
         <View style={styles.cardIndicator}>
           {booked && <Text dynamicTypeRamp="caption1" style={styles.caption}>已记录</Text>}
-          <Ionicons name="chevron-forward" size={16} color={palette.mutedForeground} accessible={false} />
+          <ChevronRight size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
         </View>
       </View>
     </ContentPressable>
@@ -291,17 +299,17 @@ const useStyles = createStyles(palette => ({
   page: { flex: 1, width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center' },
   header: { minHeight: 64, paddingHorizontal: pagePadding, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   searchButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  searchField: { marginHorizontal: pagePadding, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8, borderRadius: 16 },
-  input: { ...Typography.body, color: palette.foreground, flex: 1, minWidth: 0, paddingVertical: 12 },
+  searchArea: { paddingHorizontal: pagePadding },
+  searchField: { paddingInline: 14 },
   content: { paddingHorizontal: pagePadding, paddingTop: 8, paddingBottom: 32, gap: 12 },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderRadius: 20 },
   bannerStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   bannerTitle: { ...Typography.headline, color: palette.primaryForeground, flexShrink: 1 },
-  matchButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 6 },
-  matchLabel: { ...Typography.footnoteEmphasized, color: palette.foreground },
+  matchButton: { gap: 5, paddingHorizontal: 12, paddingVertical: 6 },
+  matchLabel: { color: palette.foreground },
   filters: { gap: 7, paddingVertical: 2 },
-  filter: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
-  filterLabel: { ...Typography.footnoteEmphasized, color: palette.subtleForeground, textAlign: 'center' },
+  filter: { paddingHorizontal: 14, paddingVertical: 8 },
+  filterLabel: { color: palette.subtleForeground },
   inverse: { color: palette.primaryForeground },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: cardGap },
   card: { flexGrow: 1, padding: 12, gap: 10 },
