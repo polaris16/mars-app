@@ -105,7 +105,7 @@ function WaveBar({ index, height, phase, energy }: {
   return <Animated.View style={[styles.waveBar, barTone, { height }, style]} />;
 }
 
-const useStyles = createStyles((palette, _featureColors, dark) => ({
+const useStyles = createStyles((palette, { homeHeroWave }, dark) => ({
   stage: { marginBottom: 30 },
   groundShadow: {
     position: 'absolute',
@@ -131,14 +131,14 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
       : '0 0 0 0.5px rgba(23, 23, 23, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.95)',
     backgroundImage: dark
       ? `linear-gradient(155deg, ${palette.accent}33 0%, ${palette.accent}17 45%, ${palette.accent}00 85%)`
-      : `linear-gradient(155deg, ${palette.accent}26 0%, ${palette.accent}0F 45%, ${palette.accent}00 85%)`,
+      : `linear-gradient(155deg, ${palette.accent}40 0%, ${palette.accent}0F 45%, ${palette.accent}00 85%)`,
   },
   title: { ...Typography.title1, color: palette.foreground },
   description: { ...Typography.subhead, color: palette.mutedForeground, marginTop: 9 },
   wave: { flexDirection: 'row', height: 76, alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 4 },
   waveBar: { width: 4, borderRadius: 3 },
-  waveBarCore: { backgroundColor: palette.accent },
-  waveBarMid: { backgroundColor: `${palette.accent}${dark ? 'B3' : 'A6'}` },
-  waveBarEdge: { backgroundColor: `${palette.accent}${dark ? '73' : '66'}` },
+  waveBarCore: { backgroundColor: homeHeroWave },
+  waveBarMid: { backgroundColor: `${homeHeroWave}${dark ? 'B3' : 'A6'}` },
+  waveBarEdge: { backgroundColor: `${homeHeroWave}${dark ? '73' : '99'}` },
   recordAction: { width: '100%', marginTop: 8 },
 }));

@@ -17,7 +17,6 @@ import { ArrowRight } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 import { useAuth } from '@/store/AuthContext';
-import { homeRouteFor } from '@/utils/home-route';
 
 export default function RoleSelectScreen() {
   const styles = useStyles();
@@ -55,8 +54,6 @@ export default function RoleSelectScreen() {
     setSubmitting(true);
 
     selectRole(selectedRole);
-
-    router.replace(homeRouteFor());
   };
 
   return (

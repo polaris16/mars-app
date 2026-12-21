@@ -32,12 +32,15 @@ export function getCachedTopicTags(): ReadonlyMap<number, HomeTopicTag> {
 
 export async function getRecommendedTopics(
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  signal?: AbortSignal,
 ): Promise<RecommendedTopicsResponse> {
   const response = await get<RecommendedTopicsResponse>(
-    `/api/topics/recommended?page=${page}&page_size=${pageSize}&mode=catalog`
+    `/api/topics/recommended?page=${page}&page_size=${pageSize}&mode=catalog`,
+    { signal },
   );
-  rememberTopics(response?.items);
+  if (!Array.isArray(response?.items)) throw new ApiError('未能读取推荐话题');
+  if (!signal?.aborted) rememberTopics(response.items);
   return response;
 }
 
@@ -57,7 +60,7 @@ export async function getTopicDetail(topicId: number): Promise<TopicItem> {
   return topic;
 }
 
-/** 批量补齐录音历史里话题对应的首页标签（家人点题 / 灵感话题）；未命中时由调用方回退为「说两句」。 */
+/** 批量补齐录音历史里话题对应的首页标签（亲友点题 / 灵感话题）；未命中时由调用方回退为「说两句」。 */
 export async function resolveTopicTags(
   topicIds: Iterable<number | null | undefined>,
   ownerId: string,

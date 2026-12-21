@@ -14,7 +14,6 @@ import { useInputHeight } from '@/hooks/use-input-height';
 import { formatDate, MIN_BIRTHDAY_YEAR, parseBirthday } from '@/utils/profile-date';
 import { redirectToError } from '@/utils/redirect-to-error';
 import * as ImagePicker from 'expo-image-picker';
-import { router, usePathname } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
@@ -45,13 +44,11 @@ function getBirthdayError(date: Date) {
   return undefined;
 }
 
-export default function BasicInfoScreen() {
+export default function BasicInfoScreen({ onSaved }: { onSaved: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
   const inputHeight = useInputHeight();
   const { user, completeBasicInfo } = useAuth();
-  const pathname = usePathname();
-  const editingProfile = pathname.startsWith('/account');
 
   const [avatar, setAvatar] = useState(user?.avatar ?? '');
   const [avatarMimeType, setAvatarMimeType] = useState<string | null>(null);
@@ -142,13 +139,9 @@ export default function BasicInfoScreen() {
         birthday: formatDate(birthday),
       });
 
-      if (editingProfile) {
-        router.dismissTo('/(tabs)/profile');
-      } else {
-        // This form stays mounted when the user goes back from interests.
-        setAvatar(savedAvatar);
-        router.push('/(auth)/interests');
-      }
+      // 从兴趣页返回时仍使用已上传的头像。
+      setAvatar(savedAvatar);
+      onSaved();
     } catch {
       redirectToError();
     } finally {

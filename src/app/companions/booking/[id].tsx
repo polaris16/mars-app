@@ -29,14 +29,13 @@ export default function ConfirmBookingScreen() {
   const goBack = () => {
     Keyboard.dismiss();
     if (router.canGoBack()) router.back();
-    else if (companion) router.replace({ pathname: '/companions/[id]', params: { id: companion.id } });
-    else router.replace('/companions');
+    else router.replace('/benefits');
   };
 
   return (
     <GlassScreen>
       <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.page}>
-        <View style={styles.header}><GlassBackToolbar title="确认预约" onBack={goBack} /></View>
+        <View style={styles.header}><GlassBackToolbar title="确认预约（演示）" onBack={goBack} /></View>
         {companion ? <BookingForm key={companion.id} companion={companion} onBack={goBack} /> : (
           <ContentSurface style={[styles.card, styles.missing]}>
             <Text dynamicTypeRamp="subheadline" style={styles.bodySecondary}>找不到这位青年伙伴。</Text>

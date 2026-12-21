@@ -1,4 +1,4 @@
-import { recordingHistory, type HistorySession } from '@/features/recorder/recording-model';
+import { recordingHistory, type HistorySession, type RecordingHistoryRow } from '@/features/recorder/recording-model';
 import type { RecordingSnapshot } from '@/services/recording-queue';
 import type { PendingRecordingEntry, SavedRecording } from '@/services/recording-task';
 import { getRecordingSessionDetail } from '@/services/recordingService';
@@ -58,4 +58,46 @@ export function historyView(snapshot: RecordingSnapshot, cloud: HistoryPage | nu
   const localOnly = rows.filter(row => row.sessionId == null).length;
   const total = hasMore ? Math.max(rows.length, cloud.total + localOnly) : rows.length;
   return { rows, total, hasMore };
+}
+
+function recentDay(date: Date, now: Date) {
+  if (date.toDateString() === now.toDateString()) return '今天';
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return '昨天';
+}
+
+function sectionLabel(value: string | null, now: Date) {
+  if (!value) return '尚未录制';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '其他';
+  const day = recentDay(date, now);
+  if (day) return day;
+  const month = `${date.getMonth() + 1} 月`;
+  return date.getFullYear() === now.getFullYear() ? month : `${date.getFullYear()} 年 ${month}`;
+}
+
+export function groupHistoryRows(rows: readonly RecordingHistoryRow[], now = new Date()) {
+  const sections: { label: string; items: RecordingHistoryRow[] }[] = [];
+  for (const row of rows) {
+    const label = sectionLabel(row.recordedAt, now);
+    const current = sections.at(-1);
+    if (current?.label === label) current.items.push(row);
+    else sections.push({ label, items: [row] });
+  }
+  return sections;
+}
+
+export function formatHistoryTime(value: string | null, now = new Date()) {
+  if (!value) return '尚未录制';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const time = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  if (recentDay(date, now)) return time;
+  const day = date.toLocaleDateString(
+    'zh-CN',
+    date.getFullYear() === now.getFullYear()
+      ? { month: 'numeric', day: 'numeric' }
+      : { year: 'numeric', month: 'numeric', day: 'numeric' },
+  );
+  return `${day} ${time}`;
 }

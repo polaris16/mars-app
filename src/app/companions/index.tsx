@@ -1,6 +1,6 @@
 import { ChevronRight, Search, Sparkles, Star, X } from 'lucide-react-native';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +15,6 @@ import { Typography } from '@/constants/typography';
 import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { fetchYouthPartners } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
-import { useCompanionSession } from '@/store/companion-session';
 import type { YouthPartner } from '@/types/youth-partner';
 
 const contentMaxWidth = 680;
@@ -46,29 +45,33 @@ function matchesFilter(partner: YouthPartner, filter: string) {
 }
 
 export default function CompanionsScreen() {
+  const { balanceId } = useLocalSearchParams<{ balanceId?: string }>();
+  // 深链或被拦截的演示路由没有权益上下文，先回到礼遇选择权益。
+  if (!balanceId) return <Redirect href="/benefits" />;
+  return <CompanionList balanceId={balanceId} />;
+}
+
+function CompanionList({ balanceId }: { balanceId: string }) {
   const styles = useStyles();
   const palette = usePalette();
   const featureColors = useFeatureColors();
   const router = useRouter();
   const { user } = useAuth();
-  const { bookings } = useCompanionSession();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
-  const { balanceId } = useLocalSearchParams<{ balanceId?: string }>();
   const [reload, setReload] = useState(0);
   const requestKey = JSON.stringify([balanceId, reload]);
   const [result, setResult] = useState<{ key: string; partners: YouthPartner[]; error: string } | null>(null);
   const partners = result?.key === requestKey ? result.partners : [];
-  const loading = Boolean(balanceId) && result?.key !== requestKey;
-  const error = !balanceId ? '缺少权益余额，请从权益页面进入。' : result?.key === requestKey ? result.error : '';
+  const loading = result?.key !== requestKey;
+  const error = result?.key === requestKey ? result.error : '';
   const [filter, setFilter] = useState('全部');
   useEffect(() => {
     let active = true;
-    if (!balanceId) return;
     async function loadPartners() {
       const all: YouthPartner[] = [];
       for (let page = 1; active; page++) {
-        const response = await fetchYouthPartners(balanceId!, page);
+        const response = await fetchYouthPartners(balanceId, page);
         if (!active) return;
         all.push(...response.items);
         if (!response.items.length || page * response.page_size >= response.total) break;
@@ -110,7 +113,6 @@ export default function CompanionsScreen() {
     Keyboard.dismiss();
     const interests = (user?.interests ?? []).map(interest => interest.trim().toLowerCase()).filter(Boolean);
     const matches = visibleCompanions
-      .filter(companion => !bookings[String(companion.partner_id)])
       .map(companion => ({ companion, overlap: interests.filter(interest => searchableText(companion).includes(interest)).length }))
       .sort((left, right) => right.overlap - left.overlap || (right.companion.average_rating ?? 0) - (left.companion.average_rating ?? 0));
     const match = matches[0]?.companion;
@@ -196,11 +198,9 @@ export default function CompanionsScreen() {
             {loading ? <ScreenLoading label="正在加载伙伴" /> : error ? (
               <ContentSurface style={styles.empty}>
                 <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{error}</Text>
-                {balanceId && (
-                  <Button action="muted" size="sm" onPress={() => setReload(value => value + 1)} style={styles.filter}>
-                    <ButtonText style={styles.filterLabel}>重试</ButtonText>
-                  </Button>
-                )}
+                <Button action="muted" size="sm" onPress={() => setReload(value => value + 1)} style={styles.filter}>
+                  <ButtonText style={styles.filterLabel}>重试</ButtonText>
+                </Button>
               </ContentSurface>
             ) : orderedCompanions.length ? (
               <View style={styles.grid}>
@@ -209,7 +209,6 @@ export default function CompanionsScreen() {
                     key={companion.partner_id}
                     companion={companion}
                     width={cardWidth}
-                    booked={Boolean(bookings[String(companion.partner_id)])}
                     onOpen={() => openCompanion(String(companion.partner_id))}
                   />
                 ))}
@@ -242,7 +241,7 @@ export default function CompanionsScreen() {
   );
 }
 
-function CompanionCard({ companion, width, booked, onOpen }: { companion: YouthPartner; width: number; booked: boolean; onOpen: () => void }) {
+function CompanionCard({ companion, width, onOpen }: { companion: YouthPartner; width: number; onOpen: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
   const featureColors = useFeatureColors();
@@ -285,10 +284,7 @@ function CompanionCard({ companion, width, booked, onOpen }: { companion: YouthP
           <Text dynamicTypeRamp="footnote" style={styles.ratingLabel}>{rating == null ? '暂无评分' : rating.toFixed(1)}</Text>
           <Text dynamicTypeRamp="caption1" style={styles.caption}>({reviews}次)</Text>
         </View>
-        <View style={styles.cardIndicator}>
-          {booked && <Text dynamicTypeRamp="caption1" style={styles.caption}>已记录</Text>}
-          <ChevronRight size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
-        </View>
+        <ChevronRight size={16} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
       </View>
     </ContentPressable>
   );
@@ -328,7 +324,6 @@ const useStyles = createStyles(palette => ({
   cardFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
   rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3 },
   ratingLabel: { ...Typography.footnoteEmphasized, color: palette.foreground },
-  cardIndicator: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   empty: { padding: 20, gap: 10, alignItems: 'center' },
   noticeDock: { position: 'absolute', bottom: 12, left: pagePadding, right: pagePadding, alignItems: 'center' },
   notice: { maxWidth: '100%', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 10 },

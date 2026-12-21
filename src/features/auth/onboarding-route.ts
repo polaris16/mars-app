@@ -1,4 +1,5 @@
 import type { User, UserRole } from '@/types/user';
+import { homeRouteFor } from '@/utils/home-route';
 
 export type SessionSnapshot = {
   initialized: boolean;
@@ -22,4 +23,13 @@ export function onboardingRoute(session: SessionSnapshot): OnboardingRoute | nul
   if (!session.user.interestsCompleted) return '/(auth)/interests';
   if (session.roles.length > 1 && !session.currentRole) return '/(auth)/role-select';
   return null;
+}
+
+/** 根 Stack 的屏幕名相对最近的布局；error 没有子布局，因此叫 error/index。 */
+export function sessionRedirect(screen: string, session: SessionSnapshot) {
+  if (!session.initialized || screen === 'error/index') return null;
+  const next = onboardingRoute(session);
+  // 引导内可以返回上一步；完成后离开引导，其他已授权的深链不改写。
+  if (screen === '(auth)') return next ? null : homeRouteFor();
+  return next;
 }

@@ -1,259 +1,160 @@
-import { GlassEmptyTab } from '@/components/ui/common/glass-empty-tab';
-import { ContentPressable } from '@/components/ui/common/content-surface';
-import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
-import { Button, ButtonText } from '@/components/ui/gluestack/button';
-import { HomeHeroCard } from '@/components/home/home-hero-card';
-import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
-import { FamilyTopicCard, InspirationTopicCard } from '@/components/home/home-topic-cards';
-import { createStyles, usePalette } from '@/hooks/use-theme';
-import { Typography } from '@/constants/typography';
-import { homeRecordingParams } from '@/features/recorder/recording-model';
-import { getRecommendedTopics, isFamilyTopic } from '@/services/topicService';
-import { useAuth } from '@/store/AuthContext';
-import type { TopicItem } from '@/types/topic';
-import { redirectToError } from '@/utils/redirect-to-error';
-import { Building2, List, Users } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
+import { Building2, List, Users } from 'lucide-react-native';
+import { useCallback, type ReactElement } from 'react';
+import { FlatList, RefreshControl, Text, View, useWindowDimensions, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export type { TopicItem };
+import { HomeHeroCard } from '@/components/home/home-hero-card';
+import { HomeTopicCard } from '@/components/home/home-topic-cards';
+import { GlassEmptyTab } from '@/components/ui/common/glass-empty-tab';
+import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
+import { Button, ButtonText } from '@/components/ui/gluestack/button';
+import { Typography } from '@/constants/typography';
+import { topicLabels, type TopicFilter } from '@/features/home/topic-feed';
+import { useRecommendedTopics } from '@/features/home/use-recommended-topics';
+import { homeRecordingParams } from '@/features/recorder/recording-model';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { useAuth } from '@/store/AuthContext';
+import type { TopicItem } from '@/types/topic';
 
-const PAGE_SIZE = 10;
-const recommendationFilters = [
-  { id: 'all', label: '全部' },
-  { id: 'family', label: '家人点题' },
-  { id: 'idea', label: '灵感话题' },
-] as const;
+const filters: readonly TopicFilter[] = ['all', 'family', 'inspiration'];
 
-type RecommendationFilter = (typeof recommendationFilters)[number]['id'];
+function topicKey(topic: TopicItem) {
+  return String(topic.topic_id);
+}
+
+function openRecorder(topic?: TopicItem) {
+  router.push({ pathname: '/recorder', params: homeRecordingParams(topic) });
+}
 
 export default function HomeScreen() {
+  const { initialized, token, user } = useAuth();
+  if (!initialized || !token || !user) return <ScreenLoading />;
+  if (user.identity === 'junior') {
+    return <GlassEmptyTab title="首页" subtitle="晚辈" icon={Users} message="这里还没有内容" />;
+  }
+  if (user.identity === 'enterprise') {
+    return <GlassEmptyTab title="首页" subtitle="企业用户" icon={Building2} message="这里还没有内容" />;
+  }
+  return <TopicHome key={user.id} />;
+}
+
+function TopicHome() {
   const styles = useStyles();
   const palette = usePalette();
-  const { user } = useAuth();
-  const identityHome = user?.identity === 'junior' || user?.identity === 'enterprise';
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
-  const stackTopics = fontScale >= 1.5 || width - insets.left - insets.right < 360;
+  const stacked = fontScale >= 1.5 || width - insets.left - insets.right < 360;
+  const { filter, topics, status, hasMore, selectFilter, refresh, reload, loadMore } = useRecommendedTopics();
+  const canLoadMore = topics.length > 0 && hasMore && status === 'idle';
 
-  const openRecorder = (topic?: TopicItem) => {
-    router.push({ pathname: '/recorder', params: homeRecordingParams(topic) });
-  };
-  const [filter, setFilter] = useState<RecommendationFilter>('all');
-  const [topics, setTopics] = useState<TopicItem[]>([]);
-  const [page, setPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const onEndReachedCalledDuringMomentum = useRef(true);
+  const renderTopic = useCallback(({ item }: ListRenderItemInfo<TopicItem>) => (
+    <HomeTopicCard topic={item} stacked={stacked} onRecord={openRecorder} />
+  ), [stacked]);
 
-  const recommendations: Record<RecommendationFilter, TopicItem[]> = {
-    all: topics,
-    family: topics.filter(isFamilyTopic),
-    idea: topics.filter(topic => !isFamilyTopic(topic)),
-  };
-
-  const fetchTopics = useCallback(
-    (targetPage: number) => getRecommendedTopics(targetPage, PAGE_SIZE)
-      .then(res => {
-        const newItems = res?.items ?? [];
-        const total = typeof res?.total === 'number' ? res.total : undefined;
-
-        if (targetPage === 1) {
-          setTopics(newItems);
-          setPage(1);
-          const reachedEnd =
-            newItems.length === 0 ||
-            newItems.length < PAGE_SIZE ||
-            (total !== undefined && newItems.length >= total);
-          setHasMore(!reachedEnd);
-        } else {
-          setTopics((prev) => {
-            const existingIds = new Set(prev.map((i) => i.topic_id));
-            const uniqueNew = newItems.filter((i) => !existingIds.has(i.topic_id));
-            const updated = [...prev, ...uniqueNew];
-            const reachedEnd =
-              newItems.length === 0 ||
-              newItems.length < PAGE_SIZE ||
-              (total !== undefined && updated.length >= total);
-            setHasMore(!reachedEnd);
-            return updated;
-          });
-          setPage(targetPage);
-        }
-      })
-      .catch(() => {
-        redirectToError();
-      })
-      .finally(() => {
-        setIsLoading(false);
-        setIsRefreshing(false);
-        setIsLoadingMore(false);
-      }),
-    []
-  );
-
-  const loadTopics = useCallback((targetPage: number, isRefresh = false) => {
-    if (isRefresh) {
-      setIsRefreshing(true);
-    } else if (targetPage === 1) {
-      setIsLoading(true);
-    } else {
-      setIsLoadingMore(true);
-    }
-    return fetchTopics(targetPage);
-  }, [fetchTopics]);
-
-  useEffect(() => {
-    if (identityHome) return;
-    void fetchTopics(1);
-  }, [fetchTopics, identityHome]);
-
-  const handleRefresh = useCallback(() => {
-    loadTopics(1, true);
-  }, [loadTopics]);
-
-  const handleLoadMore = useCallback(() => {
-    if (onEndReachedCalledDuringMomentum.current) {
-      return;
-    }
-    if (
-      isLoading ||
-      isLoadingMore ||
-      isRefreshing ||
-      !hasMore ||
-      topics.length === 0
-    ) {
-      return;
-    }
-    onEndReachedCalledDuringMomentum.current = true;
-    loadTopics(page + 1);
-  }, [
-    isLoading,
-    isLoadingMore,
-    isRefreshing,
-    hasMore,
-    topics.length,
-    page,
-    loadTopics,
-  ]);
-
-  const renderEmpty = () => {
-    if (isLoading) {
-      return <ScreenLoading label="正在加载话题" />;
-    }
-
-    return (
+  let empty: ReactElement | undefined;
+  if (topics.length === 0 && (status === 'loading' || status === 'loadingMore')) {
+    empty = <ScreenLoading label="正在加载话题" />;
+  } else if (topics.length === 0 && status === 'idle') {
+    const subject = filter === 'all' ? '推荐话题' : topicLabels[filter];
+    empty = (
       <View style={styles.emptyState}>
         <Text dynamicTypeRamp="body" style={styles.emptyLabel}>
-          暂无灵感话题
+          {hasMore ? `还没找到${subject}` : `暂无${subject}`}
         </Text>
-        <Button variant="link" size="sm" onPress={() => loadTopics(1)} style={styles.refreshAction}>
-          <ButtonText style={styles.refreshLabel}>重新加载</ButtonText>
+        <Button variant="link" size="sm" onPress={hasMore ? loadMore : reload}>
+          <ButtonText>{hasMore ? '继续查找' : '重新加载'}</ButtonText>
         </Button>
       </View>
     );
-  };
-
-  const renderFooter = () => {
-    if (topics.length === 0) return null;
-
-    if (isLoadingMore) return <ListLoadingFooter label="正在加载更多话题" />;
-
-    return null;
-  };
-
-  const renderItem = ({ item }: { item: TopicItem }) => {
-    if (isFamilyTopic(item)) {
-      return (
-        <FamilyTopicCard
-          topic={item}
-          stacked={stackTopics}
-          onRecord={() => openRecorder(item)}
-        />
-      );
-    }
-
-    return (
-      <InspirationTopicCard
-        topic={item}
-        stacked={stackTopics}
-        onRecord={() => openRecorder(item)}
-      />
-    );
-  };
-
-  if (user?.identity === 'junior') {
-    return <GlassEmptyTab title="首页" subtitle="晚辈" icon={Users} message="这里还没有内容" />;
   }
-  if (user?.identity === 'enterprise') {
-    return <GlassEmptyTab title="首页" subtitle="企业用户" icon={Building2} message="这里还没有内容" />;
+
+  let footer: ReactElement | undefined;
+  if (topics.length > 0 && status === 'loadingMore') {
+    footer = <ListLoadingFooter label="正在加载更多话题" />;
+  } else if (canLoadMore) {
+    footer = (
+      <Button variant="link" size="sm" onPress={loadMore}>
+        <ButtonText>加载更多话题</ButtonText>
+      </Button>
+    );
   }
 
   return (
     <GlassScreen>
-      <StatusBar style="auto" />
       <SafeAreaView style={styles.fill} edges={['top', 'left', 'right']}>
-        <FlatList<TopicItem>
-          data={recommendations[filter]}
-          keyExtractor={item => `${isFamilyTopic(item) ? 'family' : 'idea'}-${item.topic_id}`}
-          renderItem={renderItem}
+        <FlatList
+          data={topics}
+          keyExtractor={topicKey}
+          renderItem={renderTopic}
+          ListHeaderComponent={<HomeHeader filter={filter} onSelect={selectFilter} />}
           ItemSeparatorComponent={TopicSeparator}
-          ListFooterComponent={renderFooter}
-          ListEmptyComponent={renderEmpty}
+          ListEmptyComponent={empty}
+          ListFooterComponent={footer}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: 110 + insets.bottom }]}
-          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={palette.mutedForeground} colors={[palette.primary]} />}
-          onEndReached={handleLoadMore}
+          refreshControl={
+            <RefreshControl
+              refreshing={status === 'refreshing'}
+              onRefresh={refresh}
+              tintColor={palette.mutedForeground}
+              colors={[palette.primary]}
+            />
+          }
+          onEndReached={canLoadMore ? loadMore : undefined}
           onEndReachedThreshold={0.2}
-          onMomentumScrollBegin={() => { onEndReachedCalledDuringMomentum.current = false; }}
-          ListHeaderComponent={<>
-          <View style={styles.header}>
-            <View style={styles.brand}>
-              <View style={styles.fill}>
-                <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>美刻</Text>
-                <Text dynamicTypeRamp="subheadline" style={styles.caption}>此刻，即美好</Text>
-              </View>
-            </View>
-            <GlassPressable
-              accessibilityLabel="录音列表"
-              onPress={() => router.push('/recorder/list')}
-              surfaceStyle={styles.recordingsButton}
-            >
-              <List size={20} color={palette.subtleForeground} strokeWidth={2} accessible={false} />
-            </GlassPressable>
-          </View>
-
-          <HomeHeroCard onRecord={() => openRecorder()} />
-
-          <View style={styles.sectionHeader}>
-            <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
-            <View style={styles.filters}>
-              {recommendationFilters.map(({ id, label }) => {
-                const selected = filter === id;
-                return (
-                  <ContentPressable
-                    key={id}
-                    accessibilityState={{ selected }}
-                    onPress={() => setFilter(id)}
-                    surfaceStyle={[styles.filter, selected && styles.selectedFilter]}
-                  >
-                    <Text dynamicTypeRamp="footnote" style={[styles.filterLabel, selected && styles.selectedFilterLabel]}>
-                      {label}
-                    </Text>
-                  </ContentPressable>
-                );
-              })}
-            </View>
-          </View>
-          </>}
         />
       </SafeAreaView>
     </GlassScreen>
+  );
+}
+
+function HomeHeader({ filter, onSelect }: {
+  filter: TopicFilter;
+  onSelect: (filter: TopicFilter) => void;
+}) {
+  const styles = useStyles();
+  const palette = usePalette();
+  return (
+    <>
+      <View style={styles.header}>
+        <View style={styles.titleCopy}>
+          <Text accessibilityRole="header" dynamicTypeRamp="largeTitle" style={styles.title}>美刻</Text>
+          <Text dynamicTypeRamp="subheadline" style={styles.caption}>此刻，即美好</Text>
+        </View>
+        <GlassPressable
+          accessibilityLabel="录音列表"
+          onPress={() => router.push('/recorder/list')}
+          surfaceStyle={styles.recordingsButton}
+        >
+          <List size={20} color={palette.subtleForeground} accessible={false} />
+        </GlassPressable>
+      </View>
+
+      <HomeHeroCard onRecord={() => openRecorder()} />
+
+      <View style={styles.sectionHeader}>
+        <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
+        <View style={styles.filters}>
+          {filters.map(id => {
+            const selected = filter === id;
+            return (
+              <Button
+                key={id}
+                action={selected ? 'primary' : 'surface'}
+                size="sm"
+                accessibilityState={{ selected }}
+                onPress={() => onSelect(id)}
+                style={styles.filter}
+              >
+                <ButtonText style={selected ? undefined : styles.filterLabel}>{topicLabels[id]}</ButtonText>
+              </Button>
+            );
+          })}
+        </View>
+      </View>
+    </>
   );
 }
 
@@ -266,20 +167,16 @@ const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
-  brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titleCopy: { flex: 1, minWidth: 0, gap: 6 },
   recordingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { ...Typography.largeTitle, color: palette.foreground },
-  caption: { ...Typography.subhead, marginTop: 6, color: palette.mutedForeground },
+  caption: { ...Typography.subhead, color: palette.mutedForeground },
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   sectionTitle: { ...Typography.title2, color: palette.foreground },
   filters: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', gap: 8 },
-  filter: { minHeight: 44, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
-  selectedFilter: { backgroundColor: palette.selectionSurface },
-  filterLabel: { ...Typography.footnoteEmphasized, color: palette.subtleForeground, textAlign: 'center' },
-  selectedFilterLabel: { color: palette.selection },
+  filter: { paddingVertical: 8 },
+  filterLabel: { color: palette.subtleForeground },
   topicSeparator: { height: 12 },
   emptyState: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 64 },
-  emptyLabel: { ...Typography.body, color: palette.mutedForeground },
-  refreshAction: { marginTop: 8 },
-  refreshLabel: { color: palette.selection },
+  emptyLabel: { ...Typography.body, color: palette.mutedForeground, textAlign: 'center' },
 }));

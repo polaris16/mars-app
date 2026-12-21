@@ -38,7 +38,7 @@ export default function CompanionDetailsScreen() {
     return () => { active = false; };
   }, [id, requestKey]);
   const current = result?.key === requestKey ? result : null;
-  const goBack = () => router.canGoBack() ? router.back() : router.replace('/companions');
+  const goBack = () => router.canGoBack() ? router.back() : router.replace('/benefits');
 
   if (current?.data) return <CompanionDetails key={id} companion={current.data} onBack={goBack} />;
 

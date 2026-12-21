@@ -1,45 +1,32 @@
-import { ContentSurface } from '@/components/ui/common/content-surface';
-import { GlassScreen } from '@/components/ui/common/glass-surface';
-import { createStyles, usePalette } from '@/hooks/use-theme';
-import { DIMMED_OPACITY } from '@/constants/interaction';
-import { Typography } from '@/constants/typography';
-import { useInputHeight } from '@/hooks/use-input-height';
-import { loginWithPhoneCode, sendPhoneCode } from '@/services/authService';
-import { useAuth } from '@/store/AuthContext';
-import { redirectToError } from '@/utils/redirect-to-error';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
-
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Check, CircleX, ShieldLock } from 'lucide-react-native';
+import { useRef } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Check, CircleX, ShieldLock } from 'lucide-react-native';
-
+import { ContentSurface } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
+import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { Checkbox, CheckboxIcon, CheckboxIndicator, CheckboxLabel } from '@/components/ui/gluestack/checkbox';
 import { Divider } from '@/components/ui/gluestack/divider';
 import { Input, InputField } from '@/components/ui/gluestack/input';
 import { Link, LinkText } from '@/components/ui/gluestack/link';
+import { DIMMED_OPACITY } from '@/constants/interaction';
+import { Typography } from '@/constants/typography';
+import { usePhoneLogin, type LoginFeedback } from '@/features/auth/use-phone-login';
 import { useAccessibility } from '@/hooks/use-accessibility';
+import { useInputHeight } from '@/hooks/use-input-height';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { redirectToError } from '@/utils/redirect-to-error';
 
-const PHONE_LENGTH = 11;
-const CODE_LENGTH = 6;
 const MIN_TARGET = 44;
 const CHECK_SIZE = 22;
 const POLICIES = [
   { title: '用户协议', url: process.env.EXPO_PUBLIC_USER_AGREEMENT_URL?.trim() },
   { title: '隐私政策', url: process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL?.trim() },
 ];
-type Feedback = { message: string; field?: 'phone' | 'code' | 'agreement' | 'policy'; error?: boolean };
-
-/** Autofill and paste can add the country code and separators, e.g. "+86 138 0013 8000". */
-function nationalNumber(value: string) {
-  const digits = value.replace(/\D/g, '');
-  const national = digits.length > PHONE_LENGTH ? digits.replace(/^(?:00)?86/, '') : digits;
-  return national.slice(0, PHONE_LENGTH);
-}
 
 export default function LoginScreen() {
   const styles = useStyles();
@@ -53,161 +40,20 @@ export default function LoginScreen() {
   const checkIconSize = Math.round(13 * Math.min(fontScale, 2));
   const phoneInput = useRef<TextInputInstance>(null);
   const codeInput = useRef<TextInputInstance>(null);
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [agreed, setAgreed] = useState(false);
-  // The number in the field now; a request that is still in flight only has the one it started with.
-  const latestPhone = useRef(phone);
-  // The number the last code was sent to, and when another can be sent to it.
-  const [requestedPhone, setRequestedPhone] = useState('');
-  const [resendAt, setResendAt] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [sendingCode, setSendingCode] = useState(false);
-  // A non-editable field can't take focus, so focus is requested here and applied after the render that makes it editable.
-  const [codeFocusRequests, setCodeFocusRequests] = useState(0);
-  const [feedback, setFeedback] = useState<Feedback>();
-  const { login } = useAuth();
-  const [submitting, setSubmitting] = useState(false);
-
-  const phoneValid = /^1[3-9]\d{9}$/.test(phone);
-  // The code that was sent stays usable while the number is being edited; only another complete
-  // number needs a code of its own, and it can ask for one right away.
-  const codeAvailable = requestedPhone !== '' && !(phoneValid && phone !== requestedPhone);
-  const resendWait = codeAvailable ? secondsLeft : 0;
-  const phoneInvalid = feedback?.field === 'phone';
-  const codeInvalid = feedback?.field === 'code' && !!feedback.error;
-  const agreementInvalid = feedback?.field === 'agreement';
-
-  // Counted from the clock, because timers stop while the app is in the background.
-  useEffect(() => {
-    if (!resendAt) return;
-    const timer = setInterval(() => {
-      const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
-      setSecondsLeft(left);
-      if (left === 0) clearInterval(timer);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [resendAt]);
-
-  useEffect(() => {
-    if (codeFocusRequests > 0) codeInput.current?.focus();
-  }, [codeFocusRequests]);
-
-  function showFeedback(next: Feedback) {
-    setFeedback(next);
-    // accessibilityLiveRegion only works on Android; VoiceOver needs an explicit announcement.
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(next.message);
-  }
-
-  function validatePhone() {
-    if (phoneValid) return true;
-    showFeedback({ message: '请输入有效的中国大陆手机号码', field: 'phone', error: true });
-    phoneInput.current?.focus();
-    return false;
-  }
-
-  async function requestCode() {
-    if (!validatePhone() || sendingCode || submitting || resendWait > 0) return;
-    // The number can be edited while the request is in flight; the result is then about another number.
-    const stillCurrent = () => latestPhone.current === phone;
-    try {
-      setSendingCode(true);
-      setFeedback(undefined);
-      const response = await sendPhoneCode({ phone });
-      setRequestedPhone(phone);
-      setResendAt(Date.now() + response.expires_in * 1000);
-      setSecondsLeft(response.expires_in);
-      if (!stillCurrent()) return;
-      setCode('');
-      showFeedback({ message: response.message, field: 'code' });
-      setCodeFocusRequests(count => count + 1);
-    } catch {
-      if (!stillCurrent()) return;
-      redirectToError();
-    } finally {
-      setSendingCode(false);
-    }
-  }
-
-  async function submit() {
-    if (submitting) return;
-
-    // 1. 检查协议
-    if (!agreed) {
-      Keyboard.dismiss();
-      showFeedback({
-        message: '请先阅读并同意用户协议和隐私政策',
-        field: 'agreement',
-        error: true,
-      });
-      return;
-    }
-
-    // 2. 检查手机号
-    if (!validatePhone()) return;
-
-    // 3. 检查验证码请求状态：验证码只对获取它的号码有效
-    const codeRequested = phone === requestedPhone;
-    if (!codeRequested || code.length !== CODE_LENGTH) {
-      showFeedback({
-        message: codeRequested
-          ? '请输入6位短信验证码'
-          : requestedPhone
-            ? '手机号码已更改，请重新获取验证码'
-            : '请先获取验证码',
-        field: 'code',
-        error: true,
-      });
-
-      codeInput.current?.focus();
-      return;
-    }
-
-    try {
-      Keyboard.dismiss();
-      setSubmitting(true);
-      setFeedback(undefined);
-
-      const response = await loginWithPhoneCode({ phone, code });
-      await login({
-        token: response.access_token,
-        user: {
-          id: String(response.user.user_id),
-          nickname: response.user.display_name ?? `用户${phone.slice(-4)}`,
-          avatar: response.user.avatar_url ?? '',
-          profileCompleted: response.onboarding_completed,
-          interestsCompleted: response.onboarding_completed,
-          interests: [],
-        },
-        roles: [],
-      });
-
-      if (response.onboarding_completed) {
-        router.replace('/(tabs)');
-      } else {
-        // Keep login in the onboarding stack without retaining the used code.
-        setCode('');
-        router.push('/(auth)/basic-info');
-      }
-    } catch {
-      redirectToError();
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  function changeAgreement(checked: boolean) {
-    setAgreed(checked);
-    if (agreementInvalid) setFeedback(undefined);
-  }
+  const { phone, code, agreement, codeRequest, feedback, setPolicyError, submitting, submit } = usePhoneLogin({
+    phoneInput,
+    codeInput,
+    onNeedsProfile: () => router.push('/(auth)/basic-info'),
+    onError: redirectToError,
+  });
 
   async function openPolicy({ title, url }: (typeof POLICIES)[number]) {
     Keyboard.dismiss();
     if (!url?.startsWith('https://')) {
-      showFeedback({ field: 'policy', error: true, message: `《${title}》暂不可用` });
+      setPolicyError(`《${title}》暂不可用`);
       return;
     }
-    if (feedback?.field === 'policy') setFeedback(undefined);
+    setPolicyError(undefined);
     try {
       await openBrowserAsync(url);
     } catch {
@@ -215,17 +61,7 @@ export default function LoginScreen() {
     }
   }
 
-  function changePhone(value: string) {
-    const next = nationalNumber(value);
-    // Digits typed past the limit leave the number, and any message about it, as they were.
-    if (next === phone) return;
-    latestPhone.current = next;
-    setPhone(next);
-    // The typed code, the requested number and its wait are kept: a slip while editing costs nothing.
-    setFeedback(undefined);
-  }
-
-  function feedbackFor(field: Feedback['field']) {
+  function feedbackFor(field: LoginFeedback['field']) {
     if (!feedback || feedback.field !== field) return null;
     return <Text dynamicTypeRamp="footnote" style={[styles.feedback, feedback.error && styles.feedbackError]} accessibilityLiveRegion="polite">{feedback.message}</Text>;
   }
@@ -237,23 +73,30 @@ export default function LoginScreen() {
     borderColor: invalid ? palette.destructive : highContrast ? palette.primary : 'transparent',
   });
 
-  const clearPhoneButton = phone.length > 0 && (
+  const clearPhoneButton = phone.value.length > 0 && (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="清除手机号码"
       disabled={submitting}
       style={({ pressed }) => [styles.clearButton, pressed && styles.dimmed]}
-      onPress={() => { changePhone(''); phoneInput.current?.focus(); }}
+      onPress={() => { phone.onChange(''); phoneInput.current?.focus(); }}
     >
       <CircleX size={20} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
     </Pressable>
   );
 
-  const codeRequestDisabled = sendingCode || submitting || resendWait > 0;
+  const codeRequestLabel = codeRequest.sending
+    ? '发送中...'
+    : codeRequest.resendWait > 0 ? `${codeRequest.resendWait}s 后重试` : '获取验证码';
   const codeRequestButton = (
-    <Pressable accessibilityRole="button" disabled={codeRequestDisabled} onPress={requestCode} style={({ pressed }) => [styles.codeRequestButton, (pressed || codeRequestDisabled) && styles.dimmed]}>
+    <Pressable
+      accessibilityRole="button"
+      disabled={codeRequest.disabled}
+      onPress={codeRequest.send}
+      style={({ pressed }) => [styles.codeRequestButton, (pressed || codeRequest.disabled) && styles.dimmed]}
+    >
       <View style={[styles.codeRequestBezel, stackedFields && styles.codeRequestBezelStacked]}>
-        <Text dynamicTypeRamp="footnote" style={styles.codeRequestLabel}>{sendingCode ? '发送中...' : resendWait > 0 ? `${resendWait}s 后重试` : '获取验证码'}</Text>
+        <Text dynamicTypeRamp="footnote" style={styles.codeRequestLabel}>{codeRequestLabel}</Text>
       </View>
     </Pressable>
   );
@@ -278,7 +121,7 @@ export default function LoginScreen() {
                     </Text>
                     {stackedFields && clearPhoneButton}
                   </View>
-                  <Input style={[styles.phoneInput, fieldFrame(phoneInvalid)]} isInvalid={phoneInvalid}>
+                  <Input style={[styles.phoneInput, fieldFrame(phone.invalid)]} isInvalid={phone.invalid}>
                     {/* Only mainland numbers are supported, so the prefix is a label; the field's own label reads it out. */}
                     {!stackedFields && (
                       <>
@@ -295,9 +138,9 @@ export default function LoginScreen() {
                       editable={!submitting}
                       placeholderTextColor={palette.mutedForeground}
                       keyboardType="phone-pad"
-                      onChangeText={changePhone}
+                      onChangeText={phone.onChange}
                       placeholder="请输入手机号码"
-                      value={phone}
+                      value={phone.value}
                     />
                     {!stackedFields && clearPhoneButton}
                   </Input>
@@ -306,25 +149,22 @@ export default function LoginScreen() {
 
                 <View style={styles.field}>
                   <Text dynamicTypeRamp="subheadline" style={styles.mutedSubhead}>短信验证码</Text>
-                  <Input style={[styles.codeInput, fieldFrame(codeInvalid)]} isInvalid={codeInvalid}>
-                    <ShieldLock size={20} color={palette.placeholder} strokeWidth={2} accessible={false} style={!codeAvailable && styles.dimmed} />
+                  <Input style={[styles.codeInput, fieldFrame(code.invalid)]} isInvalid={code.invalid}>
+                    <ShieldLock size={20} color={palette.placeholder} strokeWidth={2} accessible={false} style={!code.available && styles.dimmed} />
                     {/* Not dimmed while unavailable: the placeholder is the instruction and has to stay readable. */}
                     <InputField style={styles.codeField}
                       ref={(input) => { codeInput.current = input as unknown as TextInputInstance | null; }}
                       accessibilityLabel="短信验证码"
-                      accessibilityState={{ disabled: !codeAvailable }}
-                      editable={codeAvailable && !submitting}
+                      accessibilityState={{ disabled: !code.available }}
+                      editable={code.available && !submitting}
                       autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
                       placeholderTextColor={palette.mutedForeground}
                       keyboardType="number-pad"
-                      maxLength={CODE_LENGTH}
-                      onChangeText={(value) => {
-                        setCode(value.replace(/\D/g, '').slice(0, CODE_LENGTH));
-                        setFeedback(undefined);
-                      }}
+                      maxLength={code.maxLength}
+                      onChangeText={code.onChange}
                       onSubmitEditing={submit}
-                      placeholder={codeAvailable ? '请输入6位验证码' : '请先获取验证码'}
-                      value={code}
+                      placeholder={code.available ? '请输入6位验证码' : '请先获取验证码'}
+                      value={code.value}
                     />
                     {!stackedFields && codeRequestButton}
                   </Input>
@@ -338,7 +178,7 @@ export default function LoginScreen() {
                   style={styles.submitButton}
                   onPress={submit}
                   loading={submitting}
-                  disabled={code.length !== CODE_LENGTH}
+                  disabled={!code.complete}
                 />
                 {feedbackFor(undefined)}
               </ContentSurface>
@@ -347,9 +187,9 @@ export default function LoginScreen() {
                 <View style={styles.agreementRow}>
                   <Checkbox
                     value="agreement"
-                    isChecked={agreed}
-                    isInvalid={agreementInvalid}
-                    onChange={changeAgreement}
+                    isChecked={agreement.checked}
+                    isInvalid={agreement.invalid}
+                    onChange={agreement.onChange}
                     accessibilityLabel="我已阅读并同意用户协议和隐私政策"
                     style={styles.agreementToggle}
                   >

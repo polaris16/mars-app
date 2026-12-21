@@ -290,6 +290,26 @@ export function recordingHistoryParams(row: RecordingHistoryRow) {
   };
 }
 
+export type RecordingRouteParams = {
+  topic?: string;
+  topicId?: string | string[];
+  recordingId?: string | string[];
+  localSessionId?: string;
+};
+
+function routeId(value: string | string[] | undefined) {
+  const first = Array.isArray(value) ? value[0] : value;
+  return first && /^\d+$/.test(first) ? Number(first) : null;
+}
+
+export function parseRecordingParams(params: RecordingRouteParams) {
+  const topicId = routeId(params.topicId);
+  const recordingId = routeId(params.recordingId);
+  const localId = typeof params.localSessionId === 'string' ? params.localSessionId : undefined;
+  const topic = formatRecordingTitle(typeof params.topic === 'string' ? params.topic : null, topicId);
+  return { topic, topicId, recordingId, localId };
+}
+
 /** 有服务端编号后只按该编号归属片段；新录音拿到编号前按本地会话隔离。 */
 export function belongsToSession(entry: PendingRecordingEntry, sessionId: number | null, localSessionId: string) {
   return sessionId != null ? entry.sessionId === sessionId : entry.localSessionId === localSessionId;

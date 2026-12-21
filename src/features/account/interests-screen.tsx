@@ -6,7 +6,6 @@ import { DarkButton } from '@/components/ui/common/dark-button';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Button, ButtonText } from '@/components/ui/gluestack/button';
 import { OnboardingActionBar } from '@/components/onboarding/onboarding-action-bar';
-import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ScrollView,
@@ -18,17 +17,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/store/AuthContext';
 import { getInterests, updateMyInterests } from '@/services/userService';
 import type { InterestOption } from '@/types/user';
-import { homeRouteFor } from '@/utils/home-route';
 import { redirectToError } from '@/utils/redirect-to-error';
 
 const MIN_SELECTION = 3;
 const MAX_SELECTION = 5;
 
-export default function InterestsScreen() {
+type InterestsScreenProps = {
+  onBack: () => void;
+  onSaved: () => void;
+};
+
+export default function InterestsScreen({ onBack, onSaved }: InterestsScreenProps) {
   const styles = useStyles();
-  const { user, roles, completeInterests } = useAuth();
-  const pathname = usePathname();
-  const editingProfile = pathname.startsWith('/account');
+  const { user, completeInterests } = useAuth();
   const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
   const [selectedInterestIds, setSelectedInterestIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,25 +97,12 @@ export default function InterestsScreen() {
       completeInterests(interestOptions
         .filter(option => selectedInterestIds.includes(option.interest_id))
         .map(option => option.name));
-
-      if (editingProfile) {
-        handleBack();
-      } else if (!user?.profileCompleted) {
-        router.replace('/(auth)/basic-info');
-      } else if (roles.length > 1) {
-        router.push('/(auth)/role-select');
-      } else {
-        router.replace(homeRouteFor());
-      }
+      onSaved();
     } catch {
       redirectToError();
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function handleBack() {
-    router.dismissTo(editingProfile ? '/(tabs)/profile' : '/(auth)/basic-info');
   }
 
   return (
@@ -124,7 +112,7 @@ export default function InterestsScreen() {
 
           {/* 顶部导航 */}
           <View style={styles.nav}>
-            <GlassBackToolbar onBack={handleBack} />
+            <GlassBackToolbar onBack={onBack} />
           </View>
 
           {loading ? <ScreenLoading label="正在加载兴趣领域" /> : <>

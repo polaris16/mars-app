@@ -46,7 +46,7 @@
 
 - 启动页：产品名“美刻”是唯一主标题，使用 `largeTitle`（34 / 41 / 700）；“此刻，即美好”为副标题，使用 `title3` 的字号和行高（20 / 25），字重 Regular / 400；“M · 陪伴 · 温暖 · 喜悦”为解释说明，使用 `subhead`（15 / 20 / 400）及次要文字色。Logo 和产品名归为一组，副标题与说明归为一组，组间距 32pt、说明间距 12pt；Logo 图片自带透明边，按显示效果让图形与产品名相距约 20pt，组内距离要明显小于组间距；小屏和大字体下允许换行、增高和滚动。启动页约 1.2 秒后进入下一页（入场动画 0.65 秒，再停留约半秒），不为展示品牌延长停留；登录状态还没读完时才继续等待。这是基于 iOS 语义字体建立的品牌层级映射，不是 Apple 规定的固定启动页模板。[Apple Launching](https://developer.apple.com/design/human-interface-guidelines/launching)
 - 首页、发现、消息、我的是同一级 Tab 入口：顶部标题统一使用 `largeTitle`（34 / 41 / 700），副标题统一使用 `subhead`（15 / 20 / 400），标题与副标题间距为 6。首页的标题是“首页”，与 Tab 名称一致；页面标题说明当前内容，不用产品名“美刻”，副标题仍是“此刻，即美好”。
-- 首页：宣传标题 `title1`，推荐话题标题 `title2`，话题名称 `headline`，摘要与区块说明 `subhead`，人数与今日精选 `caption1`，主录音操作 `headline`。颜色只用于突出焦点和区分类别：宣传卡片从左上角起叠加基于 `accent` 的蓝调渐变与 Liquid Glass 风格高光边框（增强对比度时去掉）；话题卡片保持 `surface` 底色，「家人点题」标签用 `warm` 文字配 `warm-surface` 底，「灵感话题」标签用 `selection-blue` 配 `selection-surface`，标签文字本身说明类别。筛选标签只显示名称，不带括号数量。
+- 首页：宣传标题 `title1`，推荐话题标题 `title2`，话题名称 `headline`，摘要与区块说明 `subhead`，人数与今日精选 `caption1`，主录音操作 `headline`。颜色只用于突出焦点和区分类别：宣传卡片从左上角起叠加 `accent` 蓝调渐变（最高不透明度浅色 25%、深色 20%）与 Liquid Glass 风格高光边框，增强对比度时去掉这两层。声波使用 `homeHeroWave`，两端不透明度为浅色 60%、深色 45%。话题卡片保持 `surface` 底色，「亲友点题」标签用 `warm` 文字配 `warm-surface` 底，「灵感话题」标签用 `selection-blue` 文字配 `selection-surface` 底，标签文字本身说明类别。两种标签仅在边缘叠加 Liquid Glass 风格高光，左上亮、右下弱，文字下方保持实色；开启「增强对比度」或「降低透明度」时去掉高光。推荐话题筛选默认选中「全部」，选中项用 `primary` 底配 `primary-foreground` 文字，未选中项用 `surface` 底配 `subtle-foreground` 文字。筛选标签只显示名称，不带括号数量。
 - 发现、消息、我的：顶层标题 `largeTitle`；副标题与描述 `subhead`；列表入口 `headline`。
 - 登录、注册身份、个人资料、兴趣、角色选择：页面标题 `title1`，表单标签 `subhead`，输入文字 `body`，主按钮 `headline`，错误与协议 `footnote`。登录页从上到下依次是品牌区（108pt 标志，下方间距 24pt）、表单卡片和协议，不按屏幕高度拉开间距。
 - 手机号和验证码是 `fill` 底色、不带描边的填充式输入框：聚焦时不加边框，出错时显示 `destructive` 边框，开启「增强对比度」时加 `primary` 描边；占位文字和清除图标用 `muted-foreground`。`+86` 是静态前缀，不可点按；手机号支持系统自动填充，带国家码或分隔符的号码会还原成 11 位。“获取验证码”在输入框内四周各留 6pt；屏宽小于 360pt 或字体缩放达到 1.2 倍时，`+86` 和清除按钮移到手机号标签行，“获取验证码”移至输入框下方。
@@ -162,20 +162,20 @@ App 跟随系统的浅色和深色外观，并在系统开启「增强对比度�
 | warning-surface | `#FFF4DF` | `#3B2808` | 同浅色 | 同深色 | 等待与暂停状态标签的底；`warning` 在其上浅色约 5.0:1，深色约 8.2:1 |
 | success | `#18794E` | `#3DD68C` | `#0F5C3A` | `#6EE7A8` | 成功提示文字、状态点与「说两句」标签文字；与 `surface` 浅色约 5.4:1，深色约 9:1 |
 | success-surface | `#E6F7EE` | `#0E3323` | 同浅色 | 同深色 | 「说两句」等翠绿标签的底；`success` 在其上浅色约 4.9:1，深色约 7.4:1 |
-| selection-blue | `#005CB8` | `#66B2FF` | `#00478F` | `#99CCFF` | 选中状态，以及需要蓝色的可读文字；按实际表面核验对比度 |
-| selection-surface | `#E6F1FF` | `#0E2A47` | 同浅色 | 同深色 | 选中筛选项、「灵感话题」分类标签等蓝色表面；`selection-blue` 在其上浅色约 5.7:1，深色约 6.5:1 |
-| warm | `#BE1E56` | `#FF85B0` | `#8C123E` | `#FFB3CE` | 「家人点题」等暖色分类标签的文字；与 `surface` 浅色约 6.0:1，深色约 7.5:1 |
+| selection-blue | `#005CB8` | `#66B2FF` | `#00478F` | `#99CCFF` | 选中状态和需要蓝色的可读文字 |
+| selection-surface | `#E6F1FF` | `#0E2A47` | 同浅色 | 同深色 | 「灵感话题」和录音页「同步中」标签的底色；`selection-blue` 在其上浅色约 5.7:1，深色约 6.5:1 |
+| warm | `#BE1E56` | `#FF85B0` | `#8C123E` | `#FFB3CE` | 「亲友点题」等暖色分类标签的文字；与 `surface` 浅色约 6.0:1，深色约 7.5:1 |
 | warm-surface | `#FFEAF1` | `#3F1426` | 同浅色 | 同深色 | 暖色分类标签的底；`warm` 在其上浅色约 5.2:1，深色约 6.9:1 |
 | accent | `#0088FF` | `#1A94FF` | `#0066CC` | `#4DA6FF` | TabBar 选中色、图标、波形等装饰；浅色下与白色约 3.5:1，不用于普通文字 |
 | accent-muted | `accent` 32% | `accent` 45% | `accent` 45% | `accent` 45% | 未激活的波形条 |
-| accent-subtle | `accent` 9% | `accent` 16% | `accent` 9% | `accent` 16% | 强调图标的底、首页宣传卡片的蓝色渐变 |
+| accent-subtle | `accent` 9% | `accent` 16% | `accent` 9% | `accent` 16% | 强调图标的底 |
 | media-foreground | `#FAFAFA` | `#FAFAFA` | `#FFFFFF` | `#FFFFFF` | 照片、视频和深色遮罩上的文字与图标；不随外观变化 |
 | pressed-overlay | 深色 10% | 白色 16% | 同浅色 | 同深色 | 玻璃工具栏内图标按钮的按下态 |
 | shadow | `#171717` | `#000000` | 同浅色 | 同深色 | 阴影基色，配合透明度使用 |
 
 `primary` 与 `primary-foreground` 在深色外观下互换明暗：浅色里的黑底白字按钮在深色里是白底黑字。`DarkButton`、`ContentSurface` 和 `GlassSurface` 的 `tone="dark"` 指的是“用 `primary` 的醒目表面”，不是固定的黑色。放在照片或深色遮罩上的文字不用 `primary-foreground`，用 `media-foreground`。
 
-只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中（代码里通过 `useFeatureColors()` 读取），不用于通用界面：评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、发现页换装插画 `tryOnArtwork`。`aiSparkle` 和 `tryOnArtwork` 有深色取值，其余两种外观相同。新增此类颜色同样先在这里登记。
+只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中（代码里通过 `useFeatureColors()` 读取），不用于通用界面：首页宣传卡片声波 `homeHeroWave`（浅色 `#0066FF`，深色和两套增强对比度外观沿用各自的 `accent`）、评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、发现页换装插画 `tryOnArtwork`。`aiSparkle` 和 `tryOnArtwork` 有深色取值，`ratingStar` 和 `availability` 不随外观变化。新增此类颜色同样先在这里登记。
 
 带透明度的材质参数（玻璃色调与描边高光）和照片上的深色遮罩属于材质，可以写在对应组件里，不登记为角色。材质在两种外观下取值不同时，用 `createStyles` 的第三个参数 `dark` 分别给出，例如首页宣传卡片的边缘高光、换装页画面上的半透明标签。
 
@@ -222,7 +222,7 @@ App 跟随系统的浅色和深色外观，并在系统开启「增强对比度�
 - `src/components/` 下，`ui/gluestack/` 存放 gluestack UI 封装，`ui/common/` 存放语义包装与特殊材质/平台共享组件。业务组件按功能放在 `home/`、`benefits/`、`contacts/`、`recorder/`、`onboarding/` 等目录；导航和启动页组件分别放在 `navigation/`、`splash/`。路由仍放在 `src/app/`。
 - 组件分层遵循两步原则：
   1. **优先使用 gluestack UI**：标准按钮使用 `Button`（`src/components/ui/gluestack/button`），单行输入框使用 `Input`（`filled` / `outline` / `surface` / `screen`），多行文本输入使用 `Textarea`，复选框使用 `Checkbox`，单选组使用 `Radio` / `RadioGroup`，加载指示器使用 `Spinner`，头像使用 `Avatar`，外链/协议链接使用 `Link`，分隔线使用 `Divider`，底部弹层和居中模态分别通过 `BottomSheet`、`AppModal` 复用 gluestack 的 `BottomSheet`、`Modal`。需要接入新的 gluestack 控件时，先更新本文和 `eslint.config.js` 的允许列表。
-  2. **特殊样式与能力再自定义**：当 gluestack UI 不满足特殊视觉材质、平台原生交互或局部排版时（如 Liquid Glass 的 `GlassSurface`/`GlassPressable`/`GlassBackToolbar`、实色卡片 `ContentSurface`/`ContentPressable`、原生 `ActionMenu`、输入框内嵌操作按钮、日期滚动选择器及自定义插画），使用 `ui/common/` 或页面 `createStyles` 定制。
+  2. **特殊样式与能力再自定义**：当 gluestack UI 不满足特殊视觉材质、平台原生交互或局部排版时（如 Liquid Glass 的 `GlassSurface`/`GlassPressable`/`GlassBackToolbar`、实色卡片 `ContentSurface`/`ContentPressable`、带边缘高光的分类标签 `PillLabel`、原生 `ActionMenu`、输入框内嵌操作按钮、日期滚动选择器及自定义插画），使用 `ui/common/` 或页面 `createStyles` 定制。
 - `primary` 填充的主按钮（浅色下黑底、深色下白底）统一使用基于 gluestack `Button` 封装的 `DarkButton`，不在页面中重写；表单、对话框、底部弹层、卡片主操作和引导页底部的主操作用 `size="large"`（`minHeight: 52`、`headline`），图标通过 `leadingIcon` / `trailingIcon` 传入（基准尺寸 `large: 21` / `regular: 18`，并随系统 `fontScale` 在 1x–2x 范围内缩放）。次要操作、筛选胶囊、重试/文字按钮统一使用 gluestack `Button`（`action="secondary" | "muted" | "surface"` 或 `variant="outline" | "link"`），外链使用 gluestack `Link`。`Button` / `DarkButton` 及各类筛选标签、胶囊选项统一使用全胶囊圆角（`borderRadius: 9999`）；仅输入框内嵌按钮（如「获取验证码」与 16pt 输入框同心的 10pt 圆角）以及表单/网格多行选择块（如性别 12pt、日期与时段 14pt）按容器圆角匹配。输入框内的轻量图标按钮可用 `Pressable` 实现，同样提供按下态。
 - 页面不得通过修改业务数据、隐藏错误说明或关闭无障碍缩放来适配字号。
 - 新增文字先选语义层级。需要新层级时先更新 `src/constants/typography.ts` 和本文，再调整调用方。

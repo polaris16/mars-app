@@ -8,10 +8,10 @@ const { RecordingQueue } = await import('@/services/recording-queue');
 const { recordingStore } = await import('@/services/pending-recordings');
 const { uploadFileToOss } = await import('@/services/oss-utils');
 const { resolveRecordingUri, startRecordingPlayback } = await import('@/features/recorder/recording-playback');
-const { historyView, resolveHistorySessions } = await import('@/features/recorder/recording-history');
+const { formatHistoryTime, groupHistoryRows, historyView, resolveHistorySessions } = await import('@/features/recorder/recording-history');
 const {
   fragmentSyncStatus, homeRecordingParams, mapPendingEntry, mapSavedEntry, mapSessionToRecordings,
-  mergeServerAndPendingRecordings, recordingHistory, recordingHistoryParams, recordingSaveErrorMessage, sessionRecordings,
+  mergeServerAndPendingRecordings, parseRecordingParams, recordingHistory, recordingHistoryParams, recordingSaveErrorMessage, sessionRecordings,
 } = await import('@/features/recorder/recording-model');
 
 const root = Paths.document.uri;
@@ -229,6 +229,35 @@ test('推荐话题仍使用原话题和已有会话编号', () => {
   const topic = { title: '我的家乡', topic_id: 5, session_id: 42 };
   assert.deepEqual(homeRecordingParams(topic), { topic: topic.title, topicId: '5', recordingId: '42' });
   assert.deepEqual(homeRecordingParams({ ...topic, session_id: null }), { topic: topic.title, topicId: '5' });
+});
+
+test('录音入口解析首页和历史参数，区分已有项目与本地草稿', () => {
+  const topic = { title: '我的家乡', topic_id: 5, session_id: 42 };
+  assert.deepEqual(parseRecordingParams(homeRecordingParams(topic)), {
+    topic: topic.title, topicId: 5, recordingId: 42, localId: undefined,
+  });
+  const local = { title: '说两句', topicId: null, sessionId: null, localSessionId: 'draft' };
+  assert.deepEqual(parseRecordingParams(recordingHistoryParams(local)), {
+    topic: '自由记录', topicId: null, recordingId: null, localId: 'draft',
+  });
+  assert.deepEqual(parseRecordingParams({ topicId: ['5', '6'], recordingId: '42x' }), {
+    topic: '语音记录', topicId: 5, recordingId: null, localId: undefined,
+  });
+});
+
+test('历史列表按本地日期分组：跨年仍显示昨天，同月相邻记录保持顺序', () => {
+  const now = new Date(2026, 0, 1, 12);
+  const yesterday = new Date(2025, 11, 31, 23, 50);
+  const rows = [
+    now.toISOString(), yesterday.toISOString(), new Date(2025, 11, 30).toISOString(),
+    new Date(2025, 11, 29).toISOString(), 'invalid', null,
+  ].map((recordedAt, key) => ({ key, recordedAt }));
+  const sections = groupHistoryRows(rows, now);
+  assert.deepEqual(sections.map(section => section.label), ['今天', '昨天', '2025 年 12 月', '其他', '尚未录制']);
+  assert.deepEqual(sections[2].items, rows.slice(2, 4));
+  assert.equal(formatHistoryTime(rows[1].recordedAt, now), yesterday.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }));
+  assert.equal(formatHistoryTime(null, now), '尚未录制');
+  assert.equal(formatHistoryTime('invalid', now), 'invalid');
 });
 
 test('离线三段录音重启后只创建一次会话，首段 OSS 未完成时已绑定整组，最多并发两段', async t => {

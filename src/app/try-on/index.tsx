@@ -1,28 +1,5 @@
-import { BottomSheet, BottomSheetScrollView, SHEET_MAX_WIDTH, SHEET_PADDING } from '@/components/ui/common/bottom-sheet';
-import { ContentPressable } from '@/components/ui/common/content-surface';
-import { DarkButton } from '@/components/ui/common/dark-button';
-import { Button, ButtonText } from '@/components/ui/gluestack/button';
-import { Spinner } from '@/components/ui/gluestack/spinner';
-import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
-import { GlassScreen, GlassToolbar } from '@/components/ui/common/glass-surface';
-import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
-import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
-import { Typography } from '@/constants/typography';
-import { createStyles, usePalette } from '@/hooks/use-theme';
+import { router } from 'expo-router';
 import {
-  createTryOnIdempotencyKey,
-  createTryOnPreview,
-  getTryOnCategories,
-  getTryOnPreview,
-  getTryOnProducts,
-  TRY_ON_PAGE_SIZE,
-  uploadTryOnPhoto
-} from '@/services/productService';
-import type { Product, ProductCategory } from '@/types/product';
-import { redirectToError } from '@/utils/redirect-to-error';
-
-import {
-  Check,
   CircleCheck,
   FlipHorizontal2,
   Image as ImageIcon,
@@ -35,11 +12,23 @@ import {
   ZoomOut,
   type LucideIcon,
 } from 'lucide-react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Image, Pressable, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { GarmentSheet } from '@/components/try-on/garment-sheet';
+import { ContentPressable } from '@/components/ui/common/content-surface';
+import { DarkButton } from '@/components/ui/common/dark-button';
+import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { GlassScreen, GlassToolbar } from '@/components/ui/common/glass-surface';
+import { Button } from '@/components/ui/gluestack/button';
+import { Spinner } from '@/components/ui/gluestack/spinner';
+import { DISABLED_OPACITY } from '@/constants/interaction';
+import { Typography } from '@/constants/typography';
+import { useTryOnPhoto } from '@/features/try-on/use-try-on-photo';
+import { useTryOnProducts } from '@/features/try-on/use-try-on-products';
+import { createStyles, usePalette } from '@/hooks/use-theme';
+import { redirectToError } from '@/utils/redirect-to-error';
 
 /** 底部玻璃胶囊距屏幕侧边的距离。 */
 const FOOTER_SIDE_MARGIN = 20;
@@ -47,193 +36,30 @@ const FOOTER_SIDE_MARGIN = 20;
 export default function TryOnScreen() {
   const styles = useStyles();
   const palette = usePalette();
-  const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [originalPhoto, setOriginalPhoto] = useState<string | null>(null);
-  const [categories, setCategories] = useState<ProductCategory[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadedCount, setLoadedCount] = useState(0);
-  const requestInFlight = useRef(false);
-  const loadedCountRef = useRef(0);
-  const totalRef = useRef<number | null>(null);
-  const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
+  const catalog = useTryOnProducts(redirectToError);
+  const { selectedProduct } = catalog;
+  const {
+    photo, originalPhoto, showOriginal, toggleOriginal,
+    isPickingPhoto, isUploadingPhoto, isCreatingPreview, canDressUp,
+    pickPhoto, startTryOn,
+  } = useTryOnPhoto({
+    onPermissionDenied: () => Alert.alert('需要访问权限', '请允许访问照片图库后上传试装照片。'),
+    onError: redirectToError,
+  });
   const [flipped, setFlipped] = useState(false);
   const [zoomed, setZoomed] = useState(false);
-  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  // 照片上传成功后服务端返回的 ID；为 null 时不能打扮。
-  const [uploadedPhotoId, setUploadedPhotoId] = useState<number | null>(null);
-  const [isCreatingPreview, setIsCreatingPreview] = useState(false);
-  const pollingRef = useRef(false);
-  const [showOriginal, setShowOriginal] = useState(false);
   const [garmentSheetVisible, setGarmentSheetVisible] = useState(false);
   const [cartProductIds, setCartProductIds] = useState<number[]>([]);
-  const gap = 12;
-  const useSingleColumn = fontScale >= 1.5 || width < 340;
-  // 服装列表在弹窗内：与 BottomSheet 的横向安全区及最大宽度公式一致。
-  const sheetMargin = Math.max(insets.left, insets.right, (width - SHEET_MAX_WIDTH) / 2);
-  const sheetContentWidth = Math.max(0, width - sheetMargin * 2 - SHEET_PADDING * 2);
-  const cardWidth = useSingleColumn ? sheetContentWidth : (sheetContentWidth - gap) / 2;
-  // 服装多为竖向，图片区取 4:5；单列时卡片很宽，限制高度避免一张图占满一屏。
-  const garmentImageHeight = Math.min(cardWidth * 1.25, 240);
 
-  useEffect(() => {
-    let active = true;
-    getTryOnCategories()
-      .then(response => {
-        if (!active) return;
-        const enabled = response.items.filter(item => item.is_enabled).sort((a, b) => a.sort_order - b.sort_order);
-        setCategories(enabled);
-        setCategoryId(null);
-      })
-      .catch(() => { if (active) redirectToError(); })
-      .finally(() => { if (active) setCategoriesLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  const loadPage = useCallback(async (pageToLoad: number, replace: boolean) => {
-    if (requestInFlight.current) return;
-    if (!replace && totalRef.current !== null && loadedCountRef.current >= totalRef.current) return;
-
-    requestInFlight.current = true;
-    if (replace) setLoading(true);
-    else setLoadingMore(true);
-    try {
-      const response = await getTryOnProducts(pageToLoad, TRY_ON_PAGE_SIZE);
-      setProducts(current => replace ? response.items : [...current, ...response.items]);
-      setPage(response.page);
-      setTotal(response.total);
-      totalRef.current = response.total;
-
-      const nextLoadedCount = response.items.length === 0
-        ? response.total
-        : replace
-          ? response.items.length
-          : loadedCountRef.current + response.items.length;
-      loadedCountRef.current = nextLoadedCount;
-      setLoadedCount(nextLoadedCount);
-    } catch {
-      redirectToError();
-    } finally {
-      requestInFlight.current = false;
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(() => { void loadPage(1, true); }, 0);
-    return () => clearTimeout(timer);
-  }, [loadPage]);
-
-  const visibleProducts = useMemo(() => {
-    const tryOnProducts = products.filter(product => product.generation_modes?.includes('try_on'));
-    return categoryId === null ? tryOnProducts : tryOnProducts.filter(product => product.category_id === categoryId);
-  }, [products, categoryId]);
-  const hasMore = total === null || loadedCount < total;
-
-  const loadMore = () => {
-    if (!loading && !loadingMore && hasMore) void loadPage(page + 1, false);
-  };
-
-  const selectCategory = (nextCategoryId: number | null) => {
-    setCategoryId(nextCategoryId);
-    setSelectedProductId(null);
-  };
-
-  const pickPhoto = async () => {
-    if (isPickingPhoto || isUploadingPhoto || isCreatingPreview) return;
-    setIsPickingPhoto(true);
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('需要访问权限', '请允许访问照片图库后上传试装照片。');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false,
-        quality: 0.8,
-      });
-      if (!result.canceled) {
-        const asset = result.assets[0];
-        if (asset?.uri) void uploadPhoto(asset.uri, asset.fileName, asset.mimeType);
-      }
-    } catch {
-      redirectToError();
-    } finally {
-      setIsPickingPhoto(false);
-    }
-  };
-
-  const uploadPhoto = async (uri: string, filename?: string | null, mimeType?: string | null) => {
-      // 上传失败时回到上一张已上传成功的照片，避免画面与可用的 photo_id 不一致。
-    const previous = { photo, originalPhoto, uploadedPhotoId };
-    setIsUploadingPhoto(true);
-    setUploadedPhotoId(null);
-    setPhoto(uri);
-    setOriginalPhoto(uri);
-    setShowOriginal(false);
-    try {
-      const uploadedPhoto = await uploadTryOnPhoto(uri, filename, mimeType);
-      setUploadedPhotoId(uploadedPhoto.photo_id);
-    } catch {
-      setPhoto(previous.photo);
-      setOriginalPhoto(previous.originalPhoto);
-      setUploadedPhotoId(previous.uploadedPhotoId);
-      redirectToError();
-    } finally {
-      setIsUploadingPhoto(false);
-    }
-  };
-
-  const startTryOn = async () => {
-    if (!selectedProduct || uploadedPhotoId === null || isCreatingPreview) return;
+  const confirmGarment = () => {
+    if (!selectedProduct || !canDressUp) return;
     setGarmentSheetVisible(false);
-    setIsCreatingPreview(true);
-    setShowOriginal(false);
-    if (originalPhoto) setPhoto(originalPhoto);
-    try {
-      const created = await createTryOnPreview(
-        uploadedPhotoId,
-        selectedProduct.product_id,
-        selectedProduct.product_version_id,
-        createTryOnIdempotencyKey()
-      );
-      const previewId = created.preview_id;
-      pollingRef.current = true;
-      let preview = created;
-      for (let attempt = 0; attempt < 60 && pollingRef.current; attempt += 1) {
-        if (preview.status === 'succeeded' && preview.preview_url) {
-          setPhoto(preview.preview_url);
-          return;
-        }
-        if (preview.status === 'failed') {
-          throw new Error(preview.error_code ? `换装失败：${preview.error_code}` : '换装失败，请重试。');
-        }
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        if (!pollingRef.current) return;
-        preview = await getTryOnPreview(previewId);
-      }
-      if (pollingRef.current) redirectToError();
-    } catch {
-      redirectToError();
-    } finally {
-      pollingRef.current = false;
-      setIsCreatingPreview(false);
-    }
+    startTryOn(selectedProduct);
   };
 
-  const selectedProduct = products.find(item => item.product_id === selectedProductId);
+  const selectedProductId = selectedProduct?.product_id ?? null;
   const selectedInCart = selectedProductId !== null && cartProductIds.includes(selectedProductId);
-  const canDressUp = uploadedPhotoId !== null && !isUploadingPhoto && !isCreatingPreview;
 
   const addToCart = () => {
     if (selectedProductId === null || cartProductIds.includes(selectedProductId)) return;
@@ -261,7 +87,7 @@ export default function TryOnScreen() {
               <ContentPressable
                 accessibilityLabel="还原搭配"
                 onPress={() => {
-                  setSelectedProductId(null);
+                  catalog.selectProduct(null);
                   setFlipped(false);
                   setZoomed(false);
                 }}
@@ -280,7 +106,7 @@ export default function TryOnScreen() {
             )}
             {!showingExample && (
               <View style={styles.canvasControls}>
-                <RoundControl label="对比原图" icon={SquareSplitHorizontal} active={showOriginal} onPress={() => setShowOriginal(value => !value)} />
+                <RoundControl label="对比原图" icon={SquareSplitHorizontal} active={showOriginal} onPress={toggleOriginal} />
                 <RoundControl label="翻转视角" icon={FlipHorizontal2} active={flipped} onPress={() => setFlipped(value => !value)} />
                 <RoundControl label="放大预览" icon={zoomed ? ZoomOut : ZoomIn} active={zoomed} onPress={() => setZoomed(value => !value)} />
                 <RoundControl label="商品列表" icon={List} onPress={() => setGarmentSheetVisible(true)} />
@@ -336,62 +162,12 @@ export default function TryOnScreen() {
         </View>
       </View>
 
-      <BottomSheet
+      <GarmentSheet
+        {...catalog}
         visible={garmentSheetVisible}
-        title="单品试穿库"
         onClose={() => setGarmentSheetVisible(false)}
-        dismissOnBackdropPress
-        expanded
-      >
-        {/* 分类筛选固定在列表上方，横向滚动时一直滑到弹窗边缘。 */}
-        {categoriesLoading || (loading && products.length === 0) ? <ScreenLoading label="正在加载商品" /> : <>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroller} contentContainerStyle={styles.categoryList}>
-          <Pill label="全部" active={categoryId === null} onPress={() => selectCategory(null)} />
-          {categories.map(item => <Pill key={item.category_id} label={item.name} active={categoryId === item.category_id} onPress={() => selectCategory(item.category_id)} />)}
-        </ScrollView>
-        <BottomSheetScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => {
-          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 240) loadMore();
-        }} scrollEventThrottle={250}>
-          <View style={styles.grid}>
-            {visibleProducts.map(item => {
-              const selected = selectedProductId === item.product_id;
-              return (
-                <Pressable
-                  key={item.product_id}
-                  onPress={() => setSelectedProductId(item.product_id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={item.name}
-                  style={({ pressed }) => [styles.garmentCard, { width: cardWidth }, selected && styles.garmentCardSelected, pressed && styles.pressed]}
-                >
-                  {item.cover?.image_url ? (
-                    <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={[styles.garmentImage, { height: garmentImageHeight }]} />
-                  ) : (
-                    <View style={[styles.garmentImage, styles.garmentImagePlaceholder, { height: garmentImageHeight }]}>
-                      <Shirt size={32} color={palette.disabledForeground} strokeWidth={2} accessible={false} />
-                    </View>
-                  )}
-                  {/* 选中不只靠边框颜色，同时给一个勾选标记。 */}
-                  {selected && <View style={styles.selectedBadge}><Check size={15} color={palette.primaryForeground} strokeWidth={2.5} accessible={false} /></View>}
-                  <Text dynamicTypeRamp="subheadline" style={styles.garmentName}>{item.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {!loading && visibleProducts.length === 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>暂无商品</Text>}
-          {loadingMore && <ListLoadingFooter />}
-          {/* 筛选后列表可能不足一屏而无法滚动触发加载，保留一个可点击的入口。 */}
-          {!loading && !loadingMore && hasMore && (
-            <Button variant="link" size="sm" onPress={loadMore} style={styles.listMessage}>
-              <ButtonText style={styles.retryText}>加载更多</ButtonText>
-            </Button>
-          )}
-          {!loading && !loadingMore && !hasMore && products.length > 0 && <Text dynamicTypeRamp="footnote" style={styles.listMessageText}>没有更多商品了</Text>}
-        </BottomSheetScrollView>
-        </>}
-        <DarkButton size="large" label="确定" disabled={!selectedProduct} onPress={() => void startTryOn()} style={styles.sheetSubmit} />
-      </BottomSheet>
+        onConfirm={confirmGarment}
+      />
     </GlassScreen>
   );
 }
@@ -437,23 +213,6 @@ function BarAction({ label, accessibilityLabel, icon, active, disabled, busy, on
   );
 }
 
-function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const styles = useStyles();
-  return (
-    <Button
-      action={active ? 'primary' : 'surface'}
-      size="sm"
-      onPress={onPress}
-      accessibilityState={{ selected: active }}
-      style={[styles.pill, active && styles.pillActive]}
-    >
-      <ButtonText dynamicTypeRamp="footnote" style={[styles.pillText, active && styles.pillTextActive]}>
-        {label}
-      </ButtonText>
-    </Button>
-  );
-}
-
 const useStyles = createStyles((palette, _featureColors, dark) => ({
   header: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, gap: 8 },
   resetButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
@@ -480,27 +239,5 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   canvasControls: { marginLeft: 'auto', gap: 8 },
   roundControl: { width: 44, height: 44, paddingHorizontal: 0, paddingVertical: 0, borderWidth: 1, borderColor: palette.border, borderRadius: 22, backgroundColor: dark ? 'rgba(28,28,30,0.95)' : 'rgba(255,255,255,0.95)' },
   roundControlActive: { borderColor: palette.primary, backgroundColor: palette.primary },
-  sheetContent: { gap: 14, paddingBottom: 4 },
-  // 弹窗内容底边距是 20，再叠加底部安全区。收回 8，让按钮离底边更近，同时仍避开横条。
-  sheetSubmit: { flexShrink: 0, marginBottom: -8 },
-  pressed: { opacity: DIMMED_OPACITY },
   disabled: { opacity: DISABLED_OPACITY },
-  // 抵消弹窗的左右内边距，让筛选条滚到弹窗边缘；内容仍从内边距处起排。
-  categoryScroller: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SHEET_PADDING },
-  categoryList: { gap: 8, paddingHorizontal: SHEET_PADDING, paddingVertical: 2 },
-  pill: { paddingHorizontal: 15, paddingVertical: 0, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
-  pillActive: { borderColor: palette.primary, backgroundColor: palette.primary },
-  pillText: { ...Typography.subheadEmphasized, color: palette.subtleForeground },
-  pillTextActive: { color: palette.primaryForeground },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  listMessage: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  listMessageText: { ...Typography.footnote, color: palette.mutedForeground, textAlign: 'center' },
-  retryText: { ...Typography.footnoteEmphasized, color: palette.primary },
-  // 图片贴着卡片的上、左、右边铺满，由卡片的圆角裁切，不再是卡片里套一个带圆角的灰框。
-  garmentCard: { overflow: 'hidden', borderWidth: 2, borderColor: palette.border, borderRadius: 16, backgroundColor: palette.surface },
-  garmentCardSelected: { borderColor: palette.primary },
-  garmentImage: { width: '100%', backgroundColor: palette.muted },
-  garmentImagePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.fill },
-  selectedBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.primary },
-  garmentName: { ...Typography.subheadEmphasized, color: palette.foreground, paddingHorizontal: 12, paddingVertical: 10 },
 }));
