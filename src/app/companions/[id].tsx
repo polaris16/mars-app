@@ -45,7 +45,7 @@ export default function CompanionDetailsScreen() {
   return (
     <GlassScreen>
       <SafeAreaView style={styles.page}>
-        <View style={styles.header}><GlassBackToolbar title="青年伙伴详情" onBack={goBack} /></View>
+        <View style={styles.header}><GlassBackToolbar title="" onBack={goBack} /></View>
         {id && !current ? <ScreenLoading label="正在加载伙伴详情" /> : (
           <ContentSurface style={styles.unavailable}>
             <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{current?.error ?? '找不到这位青年伙伴。'}</Text>

@@ -1,6 +1,6 @@
-import { ChevronRight, Search, Sparkles, Star, X } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronRight, Search, Star, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -172,13 +172,6 @@ function CompanionList({ balanceId }: { balanceId: string }) {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <ContentSurface tone="dark" style={[styles.banner, singleColumn && styles.bannerStacked]}>
-              <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.bannerTitle}>找到志趣相投的青年伙伴</Text>
-              <Button action="surface" size="sm" onPress={recommendCompanion} style={styles.matchButton}>
-                <Sparkles size={16} color={featureColors.aiSparkle} strokeWidth={2} accessible={false} />
-                <ButtonText style={styles.matchLabel}>AI 选伙伴</ButtonText>
-              </Button>
-            </ContentSurface>
 
             <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
               {filters.map(item => (

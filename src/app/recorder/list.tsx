@@ -2,11 +2,10 @@ import { useRouter } from 'expo-router';
 import { FileText } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FLOATING_HEADER_MIN_HEIGHT, FloatingHeader } from '@/components/recorder/floating-header';
 import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { RecordingHistoryCard } from '@/components/recorder/recording-history-card';
+import { FloatingHeader, useFloatingListLayout } from '@/components/ui/common/floating-layout';
 import { GlassSurface } from '@/components/ui/common/glass-surface';
 import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Button, ButtonText } from '@/components/ui/gluestack/button';
@@ -35,10 +34,7 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
   const styles = useStyles();
   const palette = usePalette();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const tabBottom = Math.max(insets.bottom, 12);
-  const [headerHeight, setHeaderHeight] = useState(FLOATING_HEADER_MIN_HEIGHT);
-  const [tabHeight, setTabHeight] = useState(54);
+  const { setHeaderHeight, contentPadding, dockProps } = useFloatingListLayout();
   const [activeTab, setActiveTab] = useState<HistoryTab>('全部');
   const [floating, setFloating] = useState(false);
 
@@ -107,15 +103,7 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
         style={styles.fill}
         automaticallyAdjustContentInsets={false}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={[
-          styles.listContent,
-          {
-            paddingTop: insets.top + headerHeight + 4,
-            paddingBottom: tabBottom + tabHeight + 16,
-            paddingLeft: 16 + insets.left,
-            paddingRight: 16 + insets.right,
-          },
-        ]}
+        contentContainerStyle={[styles.listContent, contentPadding]}
         scrollEnabled={activeTab === '全部'}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -128,11 +116,7 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
         {activeTab === '全部' && renderContent()}
       </ScrollView>
 
-      <View
-        pointerEvents="box-none"
-        onLayout={event => setTabHeight(event.nativeEvent.layout.height)}
-        style={[styles.tabDock, { bottom: tabBottom, left: 16 + insets.left, right: 16 + insets.right }]}
-      >
+      <View {...dockProps}>
         <GlassSurface accessibilityRole="tablist" accessibilityLabel="录音时间范围" style={styles.tabs}>
           {HISTORY_TABS.map(tab => {
             const selected = activeTab === tab;
@@ -175,7 +159,6 @@ const useStyles = createStyles(palette => ({
   pressed: { opacity: DIMMED_OPACITY },
   recordingMeta: { ...Typography.footnote, marginTop: 6, color: palette.mutedForeground },
   footerEnd: { ...Typography.caption1, paddingVertical: 16, textAlign: 'center', color: palette.mutedForeground },
-  tabDock: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   tabs: { width: '100%', maxWidth: 280, flexDirection: 'row', padding: 4, borderRadius: 9999 },
   tab: { flex: 1, minHeight: 44, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 9999 },
   selectedTab: { backgroundColor: palette.primary },

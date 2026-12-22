@@ -4,12 +4,12 @@ import { useCallback, useState } from 'react';
 import { Alert, BackHandler, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FLOATING_HEADER_MIN_HEIGHT, FloatingHeader } from '@/components/recorder/floating-header';
 import { RecordingCard } from '@/components/recorder/recording-card';
 import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { RecordingPanel } from '@/components/recorder/recording-panel';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/common/action-menu';
 import { DarkButton } from '@/components/ui/common/dark-button';
+import { FLOATING_HEADER_MIN_HEIGHT, FloatingHeader } from '@/components/ui/common/floating-layout';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassPressable, GlassToolbar } from '@/components/ui/common/glass-surface';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';

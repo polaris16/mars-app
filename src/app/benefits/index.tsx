@@ -2,15 +2,14 @@ import { ChevronRight, Plus } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BenefitItemCard } from '@/components/benefits/benefit-item-card';
 import { BottomSheet, BottomSheetForm } from '@/components/ui/common/bottom-sheet';
-import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
-import { ScreenLoading } from '@/components/ui/common/screen-loading';
+import { FloatingHeader, useFloatingListLayout } from '@/components/ui/common/floating-layout';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Input, InputField } from '@/components/ui/gluestack/input';
-import { DIMMED_OPACITY } from '@/constants/interaction';
+import { DIMMED_OPACITY, DISABLED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import type { enterpriseBenefits } from '@/services/benefits';
@@ -30,8 +29,10 @@ export default function BenefitsScreen() {
   const [bindingDirty, setBindingDirty] = useState(false);
   const [notice, setNotice] = useState('');
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const contentWidth = Math.min(maxWidth, width - insets.left - insets.right) - gutter * 2;
+  // 横滑卡片和企业标题各自留边，列表只需避开左右安全区。
+  const { setHeaderHeight, contentPadding } = useFloatingListLayout({ contentGutter: 0, hasDock: false });
+  const sideInsets = contentPadding.paddingLeft + contentPadding.paddingRight;
+  const contentWidth = Math.min(maxWidth, width - sideInsets) - gutter * 2;
   // 留出下一张卡片的一角，提示可以横滑。
   const previewWidth = Math.min(360, contentWidth - 36);
 
@@ -50,34 +51,45 @@ export default function BenefitsScreen() {
 
   return (
     <GlassScreen>
-      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.fill}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <GlassBackToolbar title="" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
-            <GlassPressable disabled={!bindingLoaded} accessibilityLabel="添加" onPress={() => setShowBinding(true)} surfaceStyle={styles.addButton}>
-              <Plus size={24} color={bindingLoaded ? palette.foreground : palette.disabledForeground} strokeWidth={2} accessible={false} />
+      <View style={[styles.container, { maxWidth: maxWidth + sideInsets }]}>
+        <FloatingHeader
+          onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')}
+          onHeightChange={setHeaderHeight}
+          right={
+            <GlassPressable
+              disabled={!bindingLoaded}
+              accessibilityLabel="添加"
+              onPress={() => setShowBinding(true)}
+              style={!bindingLoaded && styles.disabled}
+              surfaceStyle={styles.addButton}
+            >
+              <Plus size={20} color={palette.foreground} aria-hidden />
+              <Text dynamicTypeRamp="headline" style={styles.addLabel}>添加</Text>
             </GlassPressable>
-          </View>
+          }
+        />
 
-          {loading ? (
-            <ScreenLoading label="正在加载权益" />
-          ) : (
-            <FlatList
-              data={groups}
-              keyExtractor={group => group.enterprise.code}
-              contentContainerStyle={styles.content}
-              showsVerticalScrollIndicator={false}
-              ListHeaderComponent={notice ? (
-                <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{notice}</Text>
-              ) : undefined}
-              ListEmptyComponent={(
-                <Text dynamicTypeRamp="footnote" style={styles.empty}>{authenticated ? '暂无会员权益' : '登录后查看您的会员权益'}</Text>
-              )}
-              renderItem={({ item }) => <EnterpriseRow group={item} previewWidth={previewWidth} />}
-            />
-          )}
-        </View>
-      </SafeAreaView>
+        {loading ? (
+          <ScreenLoading label="正在加载权益" />
+        ) : (
+          <FlatList
+            style={styles.fill}
+            data={groups}
+            keyExtractor={group => group.enterprise.code}
+            automaticallyAdjustContentInsets={false}
+            contentInsetAdjustmentBehavior="never"
+            contentContainerStyle={[styles.content, contentPadding]}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={notice ? (
+              <Text accessibilityLiveRegion="polite" dynamicTypeRamp="subheadline" style={styles.notice}>{notice}</Text>
+            ) : undefined}
+            ListEmptyComponent={(
+              <Text dynamicTypeRamp="footnote" style={styles.empty}>{authenticated ? '暂无会员权益' : '登录后查看您的会员权益'}</Text>
+            )}
+            renderItem={({ item }) => <EnterpriseRow group={item} previewWidth={previewWidth} />}
+          />
+        )}
+      </View>
 
       <BottomSheet
         visible={showBinding}
@@ -172,10 +184,11 @@ function BindingForm({ onBind, onDirtyChange }: { onBind: (code: string) => stri
 
 const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  container: { flex: 1, alignSelf: 'center', width: '100%', maxWidth },
-  header: { minHeight: 64, paddingHorizontal: gutter, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingTop: 8, paddingBottom: 32, gap: 20 },
+  container: { flex: 1, alignSelf: 'center', width: '100%' },
+  addButton: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 9999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  addLabel: { ...Typography.headline, color: palette.foreground, flexShrink: 1 },
+  disabled: { opacity: DISABLED_OPACITY },
+  content: { flexGrow: 1, gap: 20 },
   section: { gap: 8 },
   enterprise: { minHeight: 44, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { ...Typography.title2, color: palette.foreground, flexShrink: 1 },

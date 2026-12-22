@@ -78,7 +78,7 @@ export default function TryOnScreen() {
         {photo ? (
           <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
         ) : (
-          <Image source={{ uri: 'https://magic2025.oss-rg-china-mainland.aliyuncs.com/meike/tryon.webp' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+          <Image source={{ uri: 'https://magic2025.oss-rg-china-mainland.aliyuncs.com/meike/tryon.png' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
         )}
         <SafeAreaView edges={['top', 'left', 'right']}>
           <View style={styles.header}>

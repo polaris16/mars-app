@@ -15,9 +15,9 @@ import Animated, {
 
 import { ContentSurface } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
+import { Typography } from '@/constants/typography';
 import { useAccessibility } from '@/hooks/use-accessibility';
 import { createStyles } from '@/hooks/use-theme';
-import { Typography } from '@/constants/typography';
 
 const WAVE_HEIGHTS = [12, 23, 16, 32, 20, 42, 28, 18, 34, 48, 30, 20, 38, 26, 16, 30, 44, 24, 14, 26, 18, 10];
 
@@ -55,7 +55,7 @@ export function HomeHeroCard({ onRecord }: { onRecord: () => void }) {
       <Animated.View style={cardStyle}>
         <ContentSurface style={styles.card}>
           {!highContrast && <View pointerEvents="none" style={styles.sheen} />}
-          <Text dynamicTypeRamp="title1" style={styles.title}>用声音，{'\n'}收藏生活</Text>
+          <Text dynamicTypeRamp="title1" style={styles.title}>用声音，{'\n'}遇见美好</Text>
           <Text dynamicTypeRamp="subheadline" style={styles.description}>不必准备，让想说的话自然发生</Text>
           <View accessible={false} style={styles.wave}>
             {WAVE_HEIGHTS.map((height, index) => (

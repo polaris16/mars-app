@@ -44,7 +44,12 @@ function getBirthdayError(date: Date) {
   return undefined;
 }
 
-export default function BasicInfoScreen({ onSaved }: { onSaved: () => void }) {
+type BasicInfoScreenProps = {
+  submitLabel: string;
+  onSaved: () => void;
+};
+
+export default function BasicInfoScreen({ submitLabel, onSaved }: BasicInfoScreenProps) {
   const styles = useStyles();
   const palette = usePalette();
   const inputHeight = useInputHeight();
@@ -320,7 +325,7 @@ export default function BasicInfoScreen({ onSaved }: { onSaved: () => void }) {
             <OnboardingActionBar transparent>
               <DarkButton
                 size="large"
-                label="下一步"
+                label={submitLabel}
                 onPress={handleSave}
                 loading={submitting}
                 disabled={!formValid}
