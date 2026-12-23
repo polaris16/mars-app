@@ -1,4 +1,4 @@
-import type { BenefitPlan, BenefitPlansResponse, BenefitPackage } from '@/types/benefits';
+import type { BenefitPlan, BenefitPlansResponse, BenefitPackage, BenefitServiceOrdersResponse } from '@/types/benefits';
 import type { YouthPartnerDetail, YouthPartnersResponse } from '@/types/youth-partner';
 import type { YouthBookingOptions, YouthBookingOrder, YouthBookingRequest } from '@/types/youth-booking';
 import { File, Paths } from 'expo-file-system';
@@ -19,6 +19,16 @@ export function fetchBenefitPlans(page: number) {
   return get<BenefitPlansResponse>(
     `/api/users/me/benefit-plans?paginate=true&sort=default&group_by=enterprise&page=${page}&page_size=20`
   );
+}
+
+export function fetchMyBenefitServiceOrders(page = 1, pageSize = 20) {
+  const query = new URLSearchParams({
+    paginate: 'true',
+    sort: 'default',
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  return get<BenefitServiceOrdersResponse>(`/api/users/me/benefit-service-orders?${query}`);
 }
 
 export function fetchYouthPartners(balanceId: string, page = 1, pageSize = 20) {

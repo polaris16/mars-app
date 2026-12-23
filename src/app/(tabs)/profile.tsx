@@ -58,7 +58,7 @@ export default function ProfileScreen() {
             <ProfileMenuGroup items={[
               { label: '联系人', icon: Users, onPress: () => router.navigate('/contacts') },
               { label: '企业赠礼', icon: Gift, onPress: () => router.navigate('/benefits') },
-              { label: '预约', icon: Calendar },
+              { label: '预约', icon: Calendar,onPress: () => router.navigate('/companions/booking/my_bookings') },
             ]} />
             <ProfileMenuGroup items={settings} />
           </View>
