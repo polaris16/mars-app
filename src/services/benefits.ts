@@ -1,9 +1,10 @@
 import type { BenefitPlan, BenefitPlansResponse, BenefitPackage } from '@/types/benefits';
 import type { YouthPartnerDetail, YouthPartnersResponse } from '@/types/youth-partner';
+import type { YouthBookingOptions, YouthBookingOrder, YouthBookingRequest } from '@/types/youth-booking';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import { get } from '@/platform/http';
+import { get, post } from '@/platform/http';
 
 export function enterpriseBenefits({ enterprise, packages }: BenefitPlan) {
   const items = packages.flatMap(plan => plan.cards.map(benefit => ({
@@ -33,8 +34,23 @@ export function fetchYouthPartners(balanceId: string, page = 1, pageSize = 20) {
   );
 }
 
-export function fetchYouthPartnerDetail(id: string) {
-  return get<YouthPartnerDetail>(`/api/youth-partners/${encodeURIComponent(id)}`);
+export function fetchYouthPartnerDetail(id: string, balanceId: string) {
+  const query = new URLSearchParams({ balance_id: balanceId });
+  return get<YouthPartnerDetail>(`/api/youth-partners/${encodeURIComponent(id)}?${query}`);
+}
+
+export function fetchYouthBookingOptions(balanceId: string, partnerId: string) {
+  return get<YouthBookingOptions>(
+    `/api/users/me/benefit-balances/${encodeURIComponent(balanceId)}/youth-partners/${encodeURIComponent(partnerId)}/booking-options`
+  );
+}
+
+export function createYouthBooking(balanceId: string, body: YouthBookingRequest, idempotencyKey: string) {
+  return post<YouthBookingOrder>(
+    `/api/users/me/benefit-balances/${encodeURIComponent(balanceId)}/youth-partner-bookings`,
+    body,
+    { headers: { 'Idempotency-Key': idempotencyKey } }
+  );
 }
 
 export const demoServiceCode = 'MEIKE-DEMO';

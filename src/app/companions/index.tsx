@@ -122,7 +122,7 @@ function CompanionList({ balanceId }: { balanceId: string }) {
 
   const openCompanion = (id: string) => {
     Keyboard.dismiss();
-    router.push({ pathname: '/companions/[id]', params: { id } });
+    router.push({ pathname: '/companions/[id]', params: { id, balanceId } });
   };
 
   return (

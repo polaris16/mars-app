@@ -23,33 +23,33 @@ import { redirectToError } from '@/utils/redirect-to-error';
 export default function CompanionDetailsScreen() {
   const styles = useStyles();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, balanceId } = useLocalSearchParams<{ id: string; balanceId?: string }>();
   const [attempt, setAttempt] = useState(0);
-  const requestKey = JSON.stringify([id, attempt]);
+  const requestKey = JSON.stringify([id, balanceId, attempt]);
   const [result, setResult] = useState<{ key: string; data?: YouthPartnerDetail; error?: string } | null>(null);
   useEffect(() => {
     let active = true;
-    if (!id) return;
-    void fetchYouthPartnerDetail(id).then(data => {
+    if (!id || !balanceId) return;
+    void fetchYouthPartnerDetail(id, balanceId).then(data => {
       if (active) setResult({ key: requestKey, data });
     }).catch(error => {
       if (active) setResult({ key: requestKey, error: error instanceof Error ? error.message : '加载伙伴详情失败' });
     });
     return () => { active = false; };
-  }, [id, requestKey]);
+  }, [id, balanceId, requestKey]);
   const current = result?.key === requestKey ? result : null;
   const goBack = () => router.canGoBack() ? router.back() : router.replace('/benefits');
 
-  if (current?.data) return <CompanionDetails key={id} companion={current.data} onBack={goBack} />;
+  if (current?.data && balanceId) return <CompanionDetails key={requestKey} companion={current.data} balanceId={balanceId} onBack={goBack} />;
 
   return (
     <GlassScreen>
       <SafeAreaView style={styles.page}>
         <View style={styles.header}><GlassBackToolbar title="" onBack={goBack} /></View>
-        {id && !current ? <ScreenLoading label="正在加载伙伴详情" /> : (
+        {id && balanceId && !current ? <ScreenLoading label="正在加载伙伴详情" /> : (
           <ContentSurface style={styles.unavailable}>
-            <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{current?.error ?? '找不到这位青年伙伴。'}</Text>
-            {id && (
+            <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{!balanceId ? '缺少权益余额，请从权益页面进入。' : current?.error ?? '找不到这位青年伙伴。'}</Text>
+            {id && balanceId && (
               <Button action="muted" size="md" accessibilityLabel="重试" onPress={() => setAttempt(value => value + 1)} style={styles.retryButton}>
                 <RefreshCw size={20} color={styles.heading.color} strokeWidth={2} accessible={false} />
               </Button>
@@ -61,9 +61,10 @@ export default function CompanionDetailsScreen() {
   );
 }
 
-function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail; onBack: () => void }) {
+function CompanionDetails({ companion, balanceId, onBack }: { companion: YouthPartnerDetail; balanceId: string; onBack: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
+  const router = useRouter();
   const { display_name: name, education_label: role, major, bio, photo, message_to_users: message,
     average_rating: rating, rating_count: reviews, specialties: skills } = companion;
   const [panel, setPanel] = useState<'chat' | 'share' | 'favorite' | 'book' | null>(null);
@@ -172,7 +173,7 @@ function CompanionDetails({ companion, onBack }: { companion: YouthPartnerDetail
               accessibilityLabel={companion.can_book ? `立即预约${name}` : `${name}暂不可预约`}
               trailingIcon={Calendar}
               disabled={!companion.can_book}
-              onPress={() => setPanel('book')}
+              onPress={() => router.push({ pathname: '/companions/booking/[id]', params: { id: String(companion.partner_id), balanceId } })}
               style={styles.bookTarget}
             />
           </View>
