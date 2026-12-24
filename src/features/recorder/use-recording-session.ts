@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { RecordingQueue, RecordingSnapshot } from '@/services/recording-queue';
 import { getRecordingSessionDetail } from '@/services/recordingService';
@@ -13,6 +13,9 @@ import {
   sessionRecordings,
 } from './recording-model';
 import { resolveRecordingUri } from './recording-playback';
+import {
+  getSessionItems, openSessionItems, removeSessionItem, subscribeSessionItems, updateSessionItems,
+} from './recording-session-items';
 
 export interface RecordingSessionProps {
   queue: RecordingQueue;
@@ -34,7 +37,8 @@ export function useRecordingSession({ queue, snapshot, recordingId, localId, top
     return draft?.localSessionId ?? randomUUID();
   });
   const sessionId = recordingId ?? snapshot.sessionIds.get(localSessionId) ?? null;
-  const [serverItems, setServerItems] = useState<RecordingItem[]>([]);
+  const readItems = () => getSessionItems(sessionId);
+  const serverItems = useSyncExternalStore(subscribeSessionItems, readItems, readItems);
   const [noteCreatedAt, setNoteCreatedAt] = useState(() =>
     snapshot.entries.find(item => belongsToSession(item, sessionId, localSessionId))?.recordedAt ??
       (sessionId ? null : new Date().toISOString()),
@@ -42,7 +46,8 @@ export function useRecordingSession({ queue, snapshot, recordingId, localId, top
   const [loading, setLoading] = useState(Boolean(sessionId));
   const [loadFailed, setLoadFailed] = useState(false);
   const requestId = useRef(0);
-  const removed = useRef(new Set<number>());
+
+  useEffect(() => sessionId ? openSessionItems(sessionId) : undefined, [sessionId]);
 
   const refresh = useCallback(async () => {
     const id = ++requestId.current;
@@ -57,7 +62,7 @@ export function useRecordingSession({ queue, snapshot, recordingId, localId, top
       const items = mapSessionToRecordings(session);
       if (requestId.current === id) {
         setNoteCreatedAt(current => session.created_at ?? current);
-        setServerItems(current => mergeServerAndPendingRecordings(items, current, removed.current));
+        updateSessionItems(sessionId, (current, removed) => mergeServerAndPendingRecordings(items, current, removed));
         setLoadFailed(false);
       }
       return items;
@@ -76,7 +81,7 @@ export function useRecordingSession({ queue, snapshot, recordingId, localId, top
 
   useEffect(() => queue.onSaved(entry => {
     if (!belongsToSession(entry, sessionId, localSessionId)) return;
-    setServerItems(current => {
+    updateSessionItems(entry.sessionId, current => {
       const existing = current.find(item => item.fragment_id === entry.fragmentId);
       if (!existing) return [...current, mapSavedEntry(entry)];
       return current.map(item => item === existing ? { ...item, local_id: entry.id } : item);
@@ -94,8 +99,7 @@ export function useRecordingSession({ queue, snapshot, recordingId, localId, top
   }
 
   function markDeleted(fragmentId: number) {
-    removed.current.add(fragmentId);
-    setServerItems(current => current.filter(item => item.fragment_id !== fragmentId));
+    if (sessionId) removeSessionItem(sessionId, fragmentId);
   }
 
   return { recordings, localSessionId, sessionId, noteCreatedAt, loading, loadFailed, refresh, resolveUri, markDeleted };

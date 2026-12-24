@@ -17,15 +17,15 @@ type CaptureOptions = {
   localSessionId: string;
   topicId: number | null;
   topic: string;
-  stopPlayback: () => void;
 };
 
-export function useRecordingCapture({ queue, sessionId, localSessionId, topicId, topic, stopPlayback }: CaptureOptions) {
+export function useRecordingCapture({ queue, sessionId, localSessionId, topicId, topic }: CaptureOptions) {
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: 'document' });
   const { isRecording, durationMillis } = useAudioRecorderState(recorder, 250);
   const [phase, setPhase] = useState<RecordingPhase>('idle');
   const [stoppedSeconds, setStoppedSeconds] = useState(0);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const startedAt = useRef('');
   const unsaved = useRef<RecordingDraft | null>(null);
 
@@ -50,7 +50,6 @@ export function useRecordingCapture({ queue, sessionId, localSessionId, topicId,
       }
 
       transition('preparing');
-      stopPlayback();
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
@@ -86,6 +85,7 @@ export function useRecordingCapture({ queue, sessionId, localSessionId, topicId,
       }
       // 只等待本地保存，不等待网络上传。
       await queue.enqueue(unsaved.current);
+      setSavedId(unsaved.current.id);
       const reachedLimit = unsaved.current.durationMillis >= MAX_RECORDING_DURATION_MS;
       if (Platform.OS === 'web') URL.revokeObjectURL(unsaved.current.uri);
       unsaved.current = null;
@@ -156,6 +156,8 @@ export function useRecordingCapture({ queue, sessionId, localSessionId, topicId,
     isRecording: phase === 'active' && isRecording,
     seconds: phase === 'preparing' ? 0 : seconds,
     saveError: phase === 'saveFailed' ? saveError : null,
+    /** 本页最近保存的一段录音，与列表条目的 `local_id` 对应。 */
+    savedId,
     start,
     stop,
     close,

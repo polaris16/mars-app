@@ -114,5 +114,5 @@ export function useRecordingActions(queue: RecordingQueue, { sessionId, resolveU
     void queue.retry(item.local_id).catch(() => Alert.alert('暂时无法重试'));
   }
 
-  return { playingId, deletingIds, togglePlayback, stopPlayback, share, confirmRemove, retry };
+  return { playingId, deletingIds, togglePlayback, share, confirmRemove, retry };
 }

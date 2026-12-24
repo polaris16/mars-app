@@ -282,7 +282,7 @@ export function recordingHistory(
   return [...rows.values()].sort((a, b) => timestamp(b) - timestamp(a));
 }
 
-export function recordingHistoryParams(row: RecordingHistoryRow) {
+export function recordingHistoryParams(row: Pick<RecordingHistoryRow, 'title' | 'topicId' | 'sessionId' | 'localSessionId'>) {
   return {
     topic: row.title,
     ...(row.topicId != null && { topicId: String(row.topicId) }),

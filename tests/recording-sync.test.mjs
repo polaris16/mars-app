@@ -13,6 +13,9 @@ const {
   fragmentSyncStatus, homeRecordingParams, mapPendingEntry, mapSavedEntry, mapSessionToRecordings,
   mergeServerAndPendingRecordings, parseRecordingParams, recordingHistory, recordingHistoryParams, recordingSaveErrorMessage, sessionRecordings,
 } = await import('@/features/recorder/recording-model');
+const {
+  getSessionItems, openSessionItems, removeSessionItem, subscribeSessionItems, updateSessionItems,
+} = await import('@/features/recorder/recording-session-items');
 
 const root = Paths.document.uri;
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -239,6 +242,10 @@ test('录音入口解析首页和历史参数，区分已有项目与本地草�
   const local = { title: '说两句', topicId: null, sessionId: null, localSessionId: 'draft' };
   assert.deepEqual(parseRecordingParams(recordingHistoryParams(local)), {
     topic: '自由记录', topicId: null, recordingId: null, localId: 'draft',
+  });
+  // 录音页打开录音列表时两种编号都有，已有云端编号就只按它打开。
+  assert.deepEqual(parseRecordingParams(recordingHistoryParams({ ...local, sessionId: 42 })), {
+    topic: '自由记录', topicId: null, recordingId: 42, localId: undefined,
   });
   assert.deepEqual(parseRecordingParams({ topicId: ['5', '6'], recordingId: '42x' }), {
     topic: '语音记录', topicId: 5, recordingId: null, localId: undefined,
@@ -889,4 +896,42 @@ test('详情与本地按素材、片段去重，迟到的详情不能覆盖新�
   assert.deepEqual(merged.map(item => item.local_id), [saved.local_id, other.local_id]);
   assert.equal(merged[0].uri, 'remote-url');
   assert.deepEqual(mergeServerAndPendingRecordings([remote], merged, new Set([111])), [other]);
+});
+
+test('录音页和录音列表页共用云端片段：在列表里删除后数量立即减少，迟到的详情不能恢复，都离开后重新以云端为准', t => {
+  const detail = {
+    session_id: 77, title: '我的家乡',
+    fragments: [31, 32].map(id => ({
+      fragment_id: id, session_id: 77, recorded_at: '2026-01-01T00:00:00Z',
+      source_asset: { asset_id: id, upload_status: 'uploaded', duration_ms: 2000 },
+    })),
+  };
+  const receiveDetail = () => updateSessionItems(77, (current, removed) =>
+    mergeServerAndPendingRecordings(mapSessionToRecordings(detail), current, removed));
+  const fragments = () => getSessionItems(77).map(item => item.fragment_id);
+  let updates = 0;
+  t.after(subscribeSessionItems(() => { updates++; }));
+
+  const leaveRecorder = openSessionItems(77);
+  receiveDetail();
+  const leaveList = openSessionItems(77);
+  assert.deepEqual(fragments(), [31, 32]);
+  assert.equal(getSessionItems(77), getSessionItems(77));
+  assert.deepEqual(getSessionItems(88), []);
+
+  removeSessionItem(77, 32);
+  assert.deepEqual(fragments(), [31]);
+  assert.equal(updates, 2);
+  receiveDetail();
+  assert.deepEqual(fragments(), [31]);
+  leaveList();
+  assert.deepEqual(fragments(), [31]);
+
+  leaveRecorder();
+  receiveDetail();
+  removeSessionItem(77, 31);
+  assert.deepEqual(fragments(), []);
+  t.after(openSessionItems(77));
+  receiveDetail();
+  assert.deepEqual(fragments(), [31, 32]);
 });
