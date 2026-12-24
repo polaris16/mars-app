@@ -1,6 +1,6 @@
-import { Bookmark, Calendar, MessageCircle, MessageCircleMore, RefreshCw, Share as ShareIcon, Star, User } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Bookmark, Calendar, MessageCircle, MessageCircleMore, RefreshCw, Share as ShareIcon, Star, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,14 +10,14 @@ import { ContentSurface } from '@/components/ui/common/content-surface';
 import { DarkButton } from '@/components/ui/common/dark-button';
 import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
+import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Button, ButtonText } from '@/components/ui/gluestack/button';
 import { GlassContainer } from '@/components/ui/gluestack/liquid-glass';
-import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { companions, type CompanionFeedback } from '@/constants/companions';
 import { Typography } from '@/constants/typography';
+import { createStyles, useFeatureColors, usePalette } from '@/hooks/use-theme';
 import { fetchYouthPartnerDetail } from '@/services/benefits';
 import type { YouthPartnerDetail } from '@/types/youth-partner';
-import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { redirectToError } from '@/utils/redirect-to-error';
 
 export default function CompanionDetailsScreen() {
@@ -212,7 +212,7 @@ function formatEarliest(value: string) {
   if (Number.isNaN(date.getTime())) return '时间待确认';
   return new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(date) + '（北京时间）';
+  }).format(date) ;
 }
 
 function Stat({ label, value, ratingStar }: { label: string; value: string; ratingStar?: boolean }) {

@@ -275,7 +275,7 @@ function CompanionCard({ companion, width, onOpen }: { companion: YouthPartner; 
           {role && <Text dynamicTypeRamp="caption1" style={styles.caption}>{role}</Text>}
         </View>
         {[major, bio].filter(Boolean).join(' · ') ? <Text dynamicTypeRamp="footnote" style={styles.secondary}>{[major, bio].filter(Boolean).join(' · ')}</Text> : null}
-        {earliest && <Text dynamicTypeRamp="caption1" style={styles.caption}>最早可约 {earliest}（北京时间）</Text>}
+        {earliest && <Text dynamicTypeRamp="caption1" style={styles.caption}>最早可约 {earliest}</Text>}
         <View style={styles.tags}>
           {skills.map(skill => <Text key={skill} dynamicTypeRamp="caption1" style={[styles.caption, styles.tag]}>{skill}</Text>)}
         </View>
