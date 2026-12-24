@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { Check, Shirt } from 'lucide-react-native';
-import { Image, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet, BottomSheetScrollView, SHEET_MAX_WIDTH, SHEET_PADDING } from '@/components/ui/common/bottom-sheet';
@@ -12,6 +13,7 @@ import { createStyles, usePalette } from '@/hooks/use-theme';
 import type { Product, ProductCategory } from '@/types/product';
 
 const CARD_PADDING = 12;
+const CARD_RADIUS = 24;
 const SELECTED_BORDER = 2;
 
 type GarmentSheetProps = {
@@ -47,8 +49,6 @@ export function GarmentSheet({
   const sheetMargin = Math.max(insets.left, insets.right, (width - SHEET_MAX_WIDTH) / 2);
   const sheetContentWidth = Math.max(0, width - sheetMargin * 2 - SHEET_PADDING * 2);
   const cardWidth = useSingleColumn ? sheetContentWidth : (sheetContentWidth - gap) / 2;
-  // 服装多为竖向，图片区取 4:5；单列时卡片很宽，限制高度避免一张图占满一屏。
-  const garmentImageHeight = Math.min((cardWidth - CARD_PADDING * 2) * 1.25, 240);
 
   return (
     <BottomSheet visible={visible} title="单品试穿库" onClose={onClose} dismissOnBackdropPress expanded>
@@ -82,11 +82,11 @@ export function GarmentSheet({
                     accessibilityState={{ selected }}
                     accessibilityLabel={[item.name, category].filter(Boolean).join('，')}
                     style={{ width: cardWidth }}
-                    surfaceStyle={[styles.garmentCard, selected && styles.garmentCardSelected]}
+                    surfaceStyle={styles.garmentCard}
                   >
-                    <View style={[styles.garmentFrame, { height: garmentImageHeight }]}>
+                    <View style={[styles.garmentFrame, useSingleColumn && styles.garmentFrameCapped]}>
                       {item.cover?.image_url ? (
-                        <Image source={{ uri: item.cover.image_url }} resizeMode="contain" style={styles.garmentImage} accessible={false} />
+                        <Image source={item.cover.image_url} contentFit="cover" style={styles.garmentImage} accessible={false} />
                       ) : (
                         <Shirt size={32} color={palette.disabledForeground} strokeWidth={2} accessible={false} />
                       )}
@@ -101,6 +101,7 @@ export function GarmentSheet({
                       <Text dynamicTypeRamp="headline" style={styles.garmentName}>{item.name}</Text>
                       {category ? <Text dynamicTypeRamp="caption1" style={styles.garmentCategory}>{category}</Text> : null}
                     </View>
+                    {selected && <View pointerEvents="none" style={styles.selectedRing} />}
                   </ContentPressable>
                 );
               })}
@@ -151,14 +152,16 @@ const useStyles = createStyles(palette => ({
   listMessage: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   listMessageText: { ...Typography.footnote, color: palette.mutedForeground, textAlign: 'center' },
   retryText: { ...Typography.footnoteEmphasized, color: palette.primary },
-  // 卡片的内边距、圆角和图文间距与青年伙伴列表的卡片一致。
-  garmentCard: { flexGrow: 1, padding: CARD_PADDING, gap: 10 },
-  // 边框占用的宽度从内边距里扣除，选中时内容不会跳动。
-  garmentCardSelected: { borderWidth: SELECTED_BORDER, borderColor: palette.primary, padding: CARD_PADDING - SELECTED_BORDER },
-  garmentFrame: { alignItems: 'center', justifyContent: 'center', borderRadius: 16, overflow: 'hidden', backgroundColor: palette.surface },
+  // 图像贴齐卡片左右和顶部，并铺满 4:5 图框；文字区保留内边距。圆角裁切避免图片溢出卡片。
+  garmentCard: { flexGrow: 1, overflow: 'hidden', paddingBottom: CARD_PADDING, borderRadius: CARD_RADIUS },
+  garmentFrame: { width: '100%', aspectRatio: 4 / 5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: palette.fill },
+  // 单列时卡片很宽，限制高度避免一张图占满一屏。
+  garmentFrameCapped: { maxHeight: 240 },
   garmentImage: { width: '100%', height: '100%' },
   selectedBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.primary },
-  garmentDetails: { gap: 5 },
+  // 选中描边叠在卡片上，图像仍贴边。
+  selectedRing: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderWidth: SELECTED_BORDER, borderColor: palette.primary, borderRadius: CARD_RADIUS },
+  garmentDetails: { gap: 5, paddingHorizontal: CARD_PADDING, paddingTop: 10 },
   garmentName: { ...Typography.headline, color: palette.foreground },
   garmentCategory: { ...Typography.caption1, color: palette.mutedForeground },
 }));

@@ -208,6 +208,7 @@ function CompanionList({ balanceId }: { balanceId: string }) {
                   key={companion.partner_id}
                   companion={companion}
                   width={cardWidth}
+                  capped={singleColumn}
                   onOpen={() => openCompanion(String(companion.partner_id))}
                 />
               ))}
@@ -243,7 +244,7 @@ function CompanionList({ balanceId }: { balanceId: string }) {
   );
 }
 
-function CompanionCard({ companion, width, onOpen }: { companion: YouthPartner; width: number; onOpen: () => void }) {
+function CompanionCard({ companion, width, capped, onOpen }: { companion: YouthPartner; width: number; capped: boolean; onOpen: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
   const featureColors = useFeatureColors();
@@ -262,7 +263,7 @@ function CompanionCard({ companion, width, onOpen }: { companion: YouthPartner; 
       style={{ width }}
       surfaceStyle={styles.card}
     >
-      <View style={styles.portraitFrame}>
+      <View style={[styles.portraitFrame, capped && styles.portraitFrameCapped]}>
         {companion.photo && <Image source={companion.photo.image_url} style={styles.portrait} contentFit="cover" accessible={false} />}
         <View style={styles.availability}>
           <View style={[styles.dot, { backgroundColor: color }]} />
@@ -312,20 +313,23 @@ const useStyles = createStyles(palette => ({
   filterLabel: { color: palette.subtleForeground },
   inverse: { color: palette.primaryForeground },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: cardGap },
-  card: { flexGrow: 1, padding: 12, gap: 10 },
-  portraitFrame: { aspectRatio: 4 / 5, borderRadius: 16, backgroundColor: palette.fill, overflow: 'hidden' },
+  // 照片贴齐卡片左右和顶部；文字区保留内边距。圆角裁切避免图片溢出卡片。
+  card: { flexGrow: 1, overflow: 'hidden', paddingBottom: 12, borderRadius: 24 },
+  portraitFrame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: palette.fill, overflow: 'hidden' },
+  // 单列时卡片很宽，限制高度避免一张图占满一屏。
+  portraitFrameCapped: { maxHeight: 240 },
   portrait: { width: '100%', height: '100%' },
   availability: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, backgroundColor: palette.primary, maxWidth: '90%' },
   availabilityLabel: { ...Typography.caption1Emphasized, color: palette.primaryForeground, flexShrink: 1 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  cardDetails: { flexGrow: 1, gap: 5 },
+  cardDetails: { flexGrow: 1, gap: 5, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 },
   cardHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 },
   name: { ...Typography.headline, color: palette.foreground, flexShrink: 1 },
   secondary: { ...Typography.footnote, color: palette.mutedForeground },
   caption: { ...Typography.caption1, color: palette.mutedForeground, flexShrink: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   tag: { backgroundColor: palette.muted, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
-  cardFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
+  cardFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
   rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3 },
   ratingLabel: { ...Typography.footnoteEmphasized, color: palette.foreground },
   empty: { padding: 20, gap: 10, alignItems: 'center' },
