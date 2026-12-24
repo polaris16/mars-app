@@ -83,7 +83,7 @@ export function RecordingHistoryCard({ recording, topicTag, onPress }: Props) {
   );
 }
 
-const useStyles = createStyles((palette, _featureColors, dark) => ({
+const useStyles = createStyles((palette, { familyWave }, dark) => ({
   recordingItem: { marginBottom: 12 },
   pressed: { opacity: DIMMED_OPACITY },
   recordingCard: { padding: 18, borderRadius: 22, gap: 10 },
@@ -95,7 +95,7 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   footerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   miniWave: { flexDirection: 'row', alignItems: 'center', gap: 2.5, height: 16 },
   miniWaveBar: { width: 2.5, borderRadius: 2 },
-  familyWaveBar: { backgroundColor: `${palette.warm}${dark ? 'CC' : 'A8'}` },
+  familyWaveBar: { backgroundColor: familyWave },
   inspirationWaveBar: { backgroundColor: `${palette.accent}${dark ? 'CC' : 'B8'}` },
   freeWaveBar: { backgroundColor: `${palette.success}${dark ? 'CC' : 'A8'}` },
 }));

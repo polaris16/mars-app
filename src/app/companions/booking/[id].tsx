@@ -30,7 +30,7 @@ export default function YouthBookingScreen() {
   return (
     <GlassScreen>
       <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={styles.header}><GlassBackToolbar title="确认预约" onBack={goBack} /></View>
+        <View style={styles.header}><GlassBackToolbar title="" onBack={goBack} /></View>
         {id && balanceId ? <BookingContent key={id + ':' + balanceId} id={id} balanceId={balanceId} onDone={goBack} /> : (
           <Text style={styles.error}>缺少伙伴或权益余额，请从权益页面进入。</Text>
         )}
@@ -188,7 +188,7 @@ function BookingContent({ id, balanceId, onDone }: { id: string; balanceId: stri
         {submitError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{submitError}</Text> : null}
       </ScrollView>
       <View style={styles.footer}>
-        <DarkButton size="large" label="提交预约" loading={submitting} disabled={!selectedSlot || !location} onPress={() => void confirm()} />
+        <DarkButton size="large" label="确定" loading={submitting} disabled={!selectedSlot || !location} onPress={() => void confirm()} />
       </View>
     </KeyboardAvoidingView>
   );

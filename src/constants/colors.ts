@@ -36,8 +36,8 @@ const lightPalette = {
   successSurface: '#E6F7EE',
   selection: '#005CB8',
   selectionSurface: '#E6F1FF',
-  warm: '#BE1E56',
-  warmSurface: '#FFEAF1',
+  warm: '#6B4700',
+  warmSurface: '#FFE9A8',
   /** Below 4.5:1 on white: icons, tints and decoration only; text uses `selection`. */
   accent: '#0088FF',
   accentMuted: `#0088FF${ALPHA_32}`,
@@ -74,8 +74,8 @@ const darkPalette: PaletteColors = {
   successSurface: '#0E3323',
   selection: '#66B2FF',
   selectionSurface: '#0E2A47',
-  warm: '#FF85B0',
-  warmSurface: '#3F1426',
+  warm: '#FFD978',
+  warmSurface: '#3D2F0A',
   accent: '#1A94FF',
   accentMuted: `#1A94FF${ALPHA_45}`,
   accentSubtle: `#1A94FF${ALPHA_16}`,
@@ -101,7 +101,7 @@ const lightHighContrastPalette: PaletteColors = {
   warning: '#6E4000',
   success: '#0F5C3A',
   selection: '#00478F',
-  warm: '#8C123E',
+  warm: '#4D3300',
   accent: '#0066CC',
   accentMuted: `#0066CC${ALPHA_45}`,
   accentSubtle: `#0066CC${ALPHA_9}`,
@@ -124,7 +124,7 @@ const darkHighContrastPalette: PaletteColors = {
   warning: '#FFD280',
   success: '#6EE7A8',
   selection: '#99CCFF',
-  warm: '#FFB3CE',
+  warm: '#FFE7AD',
   accent: '#4DA6FF',
   accentMuted: `#4DA6FF${ALPHA_45}`,
   accentSubtle: `#4DA6FF${ALPHA_16}`,
@@ -134,6 +134,7 @@ const darkHighContrastPalette: PaletteColors = {
 /** Colors owned by a single illustration or status indicator; not for general UI. */
 const lightFeatureColors = {
   homeHeroWave: '#0066FF',
+  familyWave: '#E5A50A',
   ratingStar: '#FFC107',
   aiSparkle: '#8A5300',
   availability: { today: '#6EE7B7', tomorrow: '#FCD34D', thisWeek: '#7DD3FC' },
@@ -152,6 +153,7 @@ export type FeatureColorSet = typeof lightFeatureColors;
 
 const darkFeatureColors: FeatureColorSet = {
   homeHeroWave: darkPalette.accent,
+  familyWave: darkPalette.warm,
   ratingStar: '#FFC107',
   aiSparkle: '#FFC266',
   availability: { today: '#6EE7B7', tomorrow: '#FCD34D', thisWeek: '#7DD3FC' },
@@ -179,11 +181,19 @@ const lightTheme: Theme = { scheme: 'light', highContrast: false, palette: light
 const darkTheme: Theme = { scheme: 'dark', highContrast: false, palette: darkPalette, featureColors: darkFeatureColors };
 const lightHighContrastTheme: Theme = {
   scheme: 'light', highContrast: true, palette: lightHighContrastPalette,
-  featureColors: { ...lightFeatureColors, homeHeroWave: lightHighContrastPalette.accent },
+  featureColors: {
+    ...lightFeatureColors,
+    homeHeroWave: lightHighContrastPalette.accent,
+    familyWave: lightHighContrastPalette.warm,
+  },
 };
 const darkHighContrastTheme: Theme = {
   scheme: 'dark', highContrast: true, palette: darkHighContrastPalette,
-  featureColors: { ...darkFeatureColors, homeHeroWave: darkHighContrastPalette.accent },
+  featureColors: {
+    ...darkFeatureColors,
+    homeHeroWave: darkHighContrastPalette.accent,
+    familyWave: darkHighContrastPalette.warm,
+  },
 };
 
 export const DEFAULT_THEME = lightTheme;

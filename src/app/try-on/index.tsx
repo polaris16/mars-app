@@ -41,7 +41,7 @@ export default function TryOnScreen() {
   const { selectedProduct } = catalog;
   const {
     photo, originalPhoto, showOriginal, toggleOriginal,
-    isPickingPhoto, isUploadingPhoto, isCreatingPreview, canDressUp,
+    isUploadingPhoto, isCreatingPreview, canDressUp,
     pickPhoto, startTryOn,
   } = useTryOnPhoto({
     onPermissionDenied: () => Alert.alert('需要访问权限', '请允许访问照片图库后上传试装照片。'),
@@ -66,7 +66,7 @@ export default function TryOnScreen() {
     setCartProductIds(current => [...current, selectedProductId]);
   };
   const showingExample = !originalPhoto;
-  const photoBusy = isPickingPhoto || isUploadingPhoto || isCreatingPreview;
+  const photoBusy = isUploadingPhoto || isCreatingPreview;
   const photoActionLabel = '更换照片';
   // 已上传、尚未生成试穿效果时不显示状态标签。
   const canvasStatus = showOriginal || photo === originalPhoto ? null : '试穿预览';
@@ -79,6 +79,19 @@ export default function TryOnScreen() {
           <Image source={{ uri: showOriginal && originalPhoto ? originalPhoto : photo }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
         ) : (
           <Image source={{ uri: 'https://magic2025.oss-rg-china-mainland.aliyuncs.com/meike/tryon.png' }} resizeMode="cover" style={[styles.modelImage, flipped && styles.flipped, zoomed && styles.zoomed]} />
+        )}
+        {photoBusy && (
+          <View pointerEvents="none" style={styles.busyOverlay}>
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={isUploadingPhoto ? '正在上传照片' : '正在生成试穿效果'}
+              accessibilityLiveRegion="polite"
+              style={styles.busyIndicator}
+            >
+              <Spinner size="large" color={palette.mediaForeground} accessible={false} />
+            </View>
+          </View>
         )}
         <SafeAreaView edges={['top', 'left', 'right']}>
           <View style={styles.header}>
@@ -128,7 +141,6 @@ export default function TryOnScreen() {
               label="上传照片"
               leadingIcon={ImageIcon}
               accessibilityLabel="上传照片，开始试穿"
-              loading={isPickingPhoto}
               onPress={pickPhoto}
               style={styles.exampleUpload}
             />
@@ -138,15 +150,13 @@ export default function TryOnScreen() {
                 icon={ImageIcon}
                 label={photoActionLabel}
                 disabled={photoBusy}
-                busy={isPickingPhoto || isUploadingPhoto}
                 onPress={pickPhoto}
               />
               <BarAction
                 icon={Shirt}
                 label="打扮"
-                accessibilityLabel={isCreatingPreview ? '正在生成试穿效果' : '打扮，选择服装'}
+                accessibilityLabel="打扮，选择服装"
                 disabled={!canDressUp}
-                busy={isCreatingPreview}
                 onPress={() => setGarmentSheetVisible(true)}
               />
               <BarAction
@@ -191,7 +201,7 @@ function RoundControl({ label, icon, active, onPress }: { label: string; icon: L
 }
 
 /** 玻璃操作栏里的一项：图标在上、文字在下，和 TabBar 的项同样的排布。 */
-function BarAction({ label, accessibilityLabel, icon, active, disabled, busy, onPress }: { label: string; accessibilityLabel?: string; icon: LucideIcon; active?: boolean; disabled?: boolean; busy?: boolean; onPress: () => void }) {
+function BarAction({ label, accessibilityLabel, icon, active, disabled, onPress }: { label: string; accessibilityLabel?: string; icon: LucideIcon; active?: boolean; disabled?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const palette = usePalette();
   const Icon = icon;
@@ -199,15 +209,13 @@ function BarAction({ label, accessibilityLabel, icon, active, disabled, busy, on
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled || busy}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: disabled || busy, busy, selected: active }}
-      style={({ pressed }) => [styles.barAction, (pressed || busy) && styles.barActionPressed, disabled && !busy && styles.disabled]}
+      accessibilityState={{ disabled, selected: active }}
+      style={({ pressed }) => [styles.barAction, pressed && styles.barActionPressed, disabled && styles.disabled]}
     >
-      {busy
-        ? <Spinner size="small" color={tint} accessible={false} />
-        : <Icon size={22} color={tint} strokeWidth={active ? 2.25 : 2} accessible={false} />}
+      <Icon size={22} color={tint} strokeWidth={active ? 2.25 : 2} accessible={false} />
       <Text dynamicTypeRamp="caption1" style={[styles.barActionLabel, active && styles.barActionLabelActive]}>{label}</Text>
     </Pressable>
   );
@@ -224,12 +232,14 @@ const useStyles = createStyles((palette, _featureColors, dark) => ({
   exampleUpload: { alignSelf: 'stretch' },
   // 高度、内边距和项圆角沿用首页 TabBar：最小高度 58、内边距 4、项圆角 25。
   footerBar: { minHeight: 58, alignItems: 'stretch', columnGap: 4, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 30 },
-  // 图标换成转圈时预留宽度，避免胶囊宽度跳动。
   barAction: { minWidth: 84, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 25 },
   barActionPressed: { backgroundColor: palette.pressedOverlay },
   barActionLabel: { ...Typography.caption1Emphasized, color: palette.foreground, textAlign: 'center' },
   barActionLabelActive: { color: palette.accent },
   modelImage: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  busyOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  // 深色半透明底让转圈在任何照片上都看得清。
+  busyIndicator: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(23,23,23,0.6)' },
   flipped: { transform: [{ scaleX: -1 }] },
   zoomed: { transform: [{ scale: 1.18 }] },
   readyBadge: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: palette.border, backgroundColor: dark ? 'rgba(28,28,30,0.94)' : 'rgba(255,255,255,0.94)' },

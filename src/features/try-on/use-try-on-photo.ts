@@ -61,7 +61,6 @@ type PhotoActions = {
 export function useTryOnPhoto({ onPermissionDenied, onError }: PhotoActions) {
   const [uploaded, setUploaded] = useState<{ uri: string; id: number } | null>(null);
   const [uploadingUri, setUploadingUri] = useState<string | null>(null);
-  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const { previewUrl, isCreatingPreview, startPreview, clearPreview } = useTryOnPreview(onError);
   const picker = useRef<symbol | null>(null);
@@ -72,7 +71,6 @@ export function useTryOnPhoto({ onPermissionDenied, onError }: PhotoActions) {
     if (picker.current || isCreatingPreview) return;
     const request = Symbol();
     picker.current = request;
-    setIsPickingPhoto(true);
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (picker.current !== request) return;
@@ -90,7 +88,6 @@ export function useTryOnPhoto({ onPermissionDenied, onError }: PhotoActions) {
       if (!asset?.uri) return;
 
       // 上传中只临时显示新照片，成功后再替换原图、ID 和预览，失败时自动回退。
-      setIsPickingPhoto(false);
       setUploadingUri(asset.uri);
       setShowOriginal(false);
       const photo = await uploadTryOnPhoto(asset.uri, asset.fileName, asset.mimeType);
@@ -102,7 +99,6 @@ export function useTryOnPhoto({ onPermissionDenied, onError }: PhotoActions) {
     } finally {
       if (picker.current === request) {
         picker.current = null;
-        setIsPickingPhoto(false);
         setUploadingUri(null);
       }
     }
@@ -123,7 +119,6 @@ export function useTryOnPhoto({ onPermissionDenied, onError }: PhotoActions) {
     originalPhoto,
     showOriginal,
     toggleOriginal: () => setShowOriginal(value => !value),
-    isPickingPhoto,
     isUploadingPhoto,
     isCreatingPreview,
     canDressUp,

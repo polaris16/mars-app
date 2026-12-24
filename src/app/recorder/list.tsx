@@ -79,7 +79,7 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
         ))}
         {loadingMore && canLoad ? <ListLoadingFooter /> : null}
         {history && history.rows.length > 0 && !history.hasMore && canLoad && !loadFailed && (
-          <Text dynamicTypeRamp="caption1" style={styles.footerEnd}>没有更多数据了</Text>
+          <Text dynamicTypeRamp="caption1" style={styles.footerEnd}>没有更多</Text>
         )}
       </>
     );

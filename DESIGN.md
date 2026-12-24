@@ -46,7 +46,7 @@
 
 - 启动页：产品名“美刻”是唯一主标题，使用 `largeTitle`（34 / 41 / 700）；“此刻，即美好”为副标题，使用 `title3` 的字号和行高（20 / 25），字重 Regular / 400；“M · 陪伴 · 温暖 · 喜悦”为解释说明，使用 `subhead`（15 / 20 / 400）及次要文字色。Logo 和产品名归为一组，副标题与说明归为一组，组间距 32pt、说明间距 12pt；Logo 图片自带透明边，按显示效果让图形与产品名相距约 20pt，组内距离要明显小于组间距；小屏和大字体下允许换行、增高和滚动。启动页约 1.2 秒后进入下一页（入场动画 0.65 秒，再停留约半秒），不为展示品牌延长停留；登录状态还没读完时才继续等待。这是基于 iOS 语义字体建立的品牌层级映射，不是 Apple 规定的固定启动页模板。[Apple Launching](https://developer.apple.com/design/human-interface-guidelines/launching)
 - 首页、发现、消息、我的是同一级 Tab 入口：顶部标题统一使用 `largeTitle`（34 / 41 / 700），有副标题时使用 `subhead`（15 / 20 / 400），标题与副标题间距为 6。首页的标题是“首页”，与 Tab 名称一致；页面标题说明当前内容，不用产品名“美刻”，副标题仍是“此刻，即美好”。
-- 首页：宣传标题 `title1`，推荐话题标题 `title2`，话题名称 `headline`，摘要与区块说明 `subhead`，人数与今日精选 `caption1`，主录音操作 `headline`。颜色只用于突出焦点和区分类别：宣传卡片从左上角起叠加 `accent` 蓝调渐变（最高不透明度浅色 25%、深色 20%）与 Liquid Glass 风格高光边框，增强对比度时去掉这两层。声波使用 `homeHeroWave`，两端不透明度为浅色 60%、深色 45%。话题卡片保持 `surface` 底色，「亲友点题」标签用 `warm` 文字配 `warm-surface` 底，「灵感话题」标签用 `selection-blue` 文字配 `selection-surface` 底，标签文字本身说明类别。两种标签仅在边缘叠加 Liquid Glass 风格高光，左上亮、右下弱，文字下方保持实色；开启「增强对比度」或「降低透明度」时去掉高光。推荐话题筛选默认选中「全部」，选中项用 `primary` 底配 `primary-foreground` 文字，未选中项用 `surface` 底配 `subtle-foreground` 文字。筛选标签只显示名称，不带括号数量。
+- 首页：宣传标题 `title1`，推荐话题标题 `title2`，话题名称 `headline`，摘要与区块说明 `subhead`，人数与今日精选 `caption1`，主录音操作 `headline`。颜色只用于突出焦点和区分类别：宣传卡片是首页主入口，作为内容卡片的例外使用 `GlassSurface`，边缘和阴影与右上角录音列表按钮一致；玻璃色调用不透明的 `surface`，不加渐变，也不另画高光或阴影。声波使用 `homeHeroWave`，两端不透明度为浅色 60%、深色 45%。话题卡片保持 `surface` 底色，「亲友点题」标签用 `warm` 文字配 `warm-surface` 底，「灵感话题」标签用 `selection-blue` 文字配 `selection-surface` 底，标签文字本身说明类别。两种标签仅在边缘叠加 Liquid Glass 风格高光，左上亮、右下弱，文字下方保持实色；开启「增强对比度」或「降低透明度」时去掉高光。推荐话题筛选默认选中「全部」，选中项用 `primary` 底配 `primary-foreground` 文字，未选中项用 `surface` 底配 `subtle-foreground` 文字。筛选标签只显示名称，不带括号数量。
 - 发现、消息：顶层标题 `largeTitle`；副标题与描述 `subhead`；列表入口 `headline`。
 - 我的：大标题下直接放横向个人资料卡，昵称用 `title3`，编辑提示用 `subhead`。联系人、礼遇、预约为一组，设置与仅开发环境可见的调试入口为另一组。列表标题和右侧说明用 `body`，分隔线从文字处开始；只有可进入的行显示箭头。
 - 登录、注册身份、个人资料、兴趣、角色选择：页面标题 `title1`，表单标签 `subhead`，输入文字 `body`，主按钮 `headline`，错误与协议 `footnote`。登录页从上到下依次是品牌区（108pt 标志，下方间距 24pt）、表单卡片和协议，不按屏幕高度拉开间距。
@@ -165,8 +165,8 @@ App 跟随系统的浅色和深色外观，并在系统开启「增强对比度�
 | success-surface | `#E6F7EE` | `#0E3323` | 同浅色 | 同深色 | 「说两句」等翠绿标签的底；`success` 在其上浅色约 4.9:1，深色约 7.4:1 |
 | selection-blue | `#005CB8` | `#66B2FF` | `#00478F` | `#99CCFF` | 选中状态和需要蓝色的可读文字 |
 | selection-surface | `#E6F1FF` | `#0E2A47` | 同浅色 | 同深色 | 「灵感话题」和录音页「同步中」标签的底色；`selection-blue` 在其上浅色约 5.7:1，深色约 6.5:1 |
-| warm | `#BE1E56` | `#FF85B0` | `#8C123E` | `#FFB3CE` | 「亲友点题」等暖色分类标签的文字；与 `surface` 浅色约 6.0:1，深色约 7.5:1 |
-| warm-surface | `#FFEAF1` | `#3F1426` | 同浅色 | 同深色 | 暖色分类标签的底；`warm` 在其上浅色约 5.2:1，深色约 6.9:1 |
+| warm | `#6B4700` | `#FFD978` | `#4D3300` | `#FFE7AD` | 「亲友点题」等蜜黄分类标签的文字；与 `surface` 浅色约 8.3:1，深色约 12.5:1 |
+| warm-surface | `#FFE9A8` | `#3D2F0A` | 同浅色 | 同深色 | 蜜黄分类标签的底；`warm` 在其上浅色约 6.9:1，深色约 9.6:1 |
 | accent | `#0088FF` | `#1A94FF` | `#0066CC` | `#4DA6FF` | TabBar 选中色、图标、波形等装饰；浅色下与白色约 3.5:1，不用于普通文字 |
 | accent-muted | `accent` 32% | `accent` 45% | `accent` 45% | `accent` 45% | 未激活的波形条 |
 | accent-subtle | `accent` 9% | `accent` 16% | `accent` 9% | `accent` 16% | 强调图标的底 |
@@ -176,11 +176,11 @@ App 跟随系统的浅色和深色外观，并在系统开启「增强对比度�
 
 `primary` 与 `primary-foreground` 在深色外观下互换明暗：浅色里的黑底白字按钮在深色里是白底黑字。`DarkButton`、`ContentSurface` 和 `GlassSurface` 的 `tone="dark"` 指的是“用 `primary` 的醒目表面”，不是固定的黑色。放在照片或深色遮罩上的文字不用 `primary-foreground`，用 `media-foreground`。
 
-只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中（代码里通过 `useFeatureColors()` 读取），不用于通用界面：首页宣传卡片声波 `homeHeroWave`（浅色 `#0066FF`，深色和两套增强对比度外观沿用各自的 `accent`）、评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、发现页换装插画 `tryOnArtwork`。`aiSparkle` 和 `tryOnArtwork` 有深色取值，`ratingStar` 和 `availability` 不随外观变化。新增此类颜色同样先在这里登记。
+只属于某个插画或状态指示的颜色放在同一文件的 `FeatureColors` 中（代码里通过 `useFeatureColors()` 读取），不用于通用界面：首页宣传卡片声波 `homeHeroWave`（浅色 `#0066FF`，深色和两套增强对比度外观沿用各自的 `accent`）、录音历史「亲友点题」小声波 `familyWave`（浅色 `#E5A50A`，其余外观沿用各自的 `warm`）、评分星 `ratingStar`、「AI 选伙伴」图标 `aiSparkle`、伙伴可约状态点 `availability`、发现页换装插画 `tryOnArtwork`。`aiSparkle` 和 `tryOnArtwork` 有深色取值，`ratingStar` 和 `availability` 不随外观变化。新增此类颜色同样先在这里登记。
 
 「我的」分组图标统一使用 `accent` 线条和 `accentSubtle` 底色。图标默认 22pt，居中放在 40 × 40pt、圆角 12pt 的底板上；右侧箭头使用 `mutedForeground`。
 
-带透明度的材质参数（玻璃色调与描边高光）和照片上的深色遮罩属于材质，可以写在对应组件里，不登记为角色。材质在两种外观下取值不同时，用 `createStyles` 的第三个参数 `dark` 分别给出，例如首页宣传卡片的边缘高光、换装页画面上的半透明标签。
+带透明度的材质参数（玻璃色调与描边高光）和照片上的深色遮罩属于材质，可以写在对应组件里，不登记为角色。材质在两种外观下取值不同时，用 `createStyles` 的第三个参数 `dark` 分别给出，例如分类标签 `PillLabel` 的边缘高光、换装页画面上的半透明标签。
 
 `src/global.css` 是 gluestack 表单控件使用的 CSS 色板，浅色和深色两组值与上表对应：`--input` 对应 `control-border`，`--accent` 对应 `fill`，`--background` 对应 `surface`。修改色值时同步修改该文件。其中 `--accent` 是按下和悬停用的中性灰，与蓝色的 `accent` 角色同名不同义；`--background` 是控件表面，不是页面画布。CSS 色板没有增强对比度的取值。原生 TabBar 优先让系统处理颜色适配；黑白主操作、蓝色选中状态属于本 App 配色选择，Apple 并不要求全部主要操作使用蓝色。
 

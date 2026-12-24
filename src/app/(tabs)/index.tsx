@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Building2, List, Users } from 'lucide-react-native';
 import { useCallback, type ReactElement } from 'react';
-import { FlatList, RefreshControl, Text, View, useWindowDimensions, type ListRenderItemInfo } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, Text, View, useWindowDimensions, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HomeHeroCard } from '@/components/home/home-hero-card';
@@ -134,26 +134,29 @@ function HomeHeader({ filter, onSelect }: {
 
       <HomeHeroCard onRecord={() => openRecorder()} />
 
-      <View style={styles.sectionHeader}>
-        <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
-        <View style={styles.filters}>
-          {filters.map(id => {
-            const selected = filter === id;
-            return (
-              <Button
-                key={id}
-                action={selected ? 'primary' : 'surface'}
-                size="sm"
-                accessibilityState={{ selected }}
-                onPress={() => onSelect(id)}
-                style={styles.filter}
-              >
-                <ButtonText style={selected ? undefined : styles.filterLabel}>{topicLabels[id]}</ButtonText>
-              </Button>
-            );
-          })}
-        </View>
-      </View>
+      <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.sectionTitle}>推荐话题</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filters}
+      >
+        {filters.map(id => {
+          const selected = filter === id;
+          return (
+            <Button
+              key={id}
+              action={selected ? 'primary' : 'surface'}
+              size="sm"
+              accessibilityState={{ selected }}
+              onPress={() => onSelect(id)}
+              style={styles.filter}
+            >
+              <ButtonText style={selected ? undefined : styles.filterLabel}>{topicLabels[id]}</ButtonText>
+            </Button>
+          );
+        })}
+      </ScrollView>
     </>
   );
 }
@@ -171,9 +174,10 @@ const useStyles = createStyles(palette => ({
   recordingsButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { ...Typography.largeTitle, color: palette.foreground },
   caption: { ...Typography.subhead, color: palette.mutedForeground },
-  sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
-  sectionTitle: { ...Typography.title2, color: palette.foreground },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', gap: 8 },
+  sectionTitle: { ...Typography.title2, color: palette.foreground, marginBottom: 12 },
+  // Cancels the 20pt list padding so chips scroll to the content edge.
+  filterScroll: { marginHorizontal: -20, marginBottom: 12 },
+  filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20 },
   filter: { paddingVertical: 8 },
   filterLabel: { color: palette.subtleForeground },
   topicSeparator: { height: 12 },

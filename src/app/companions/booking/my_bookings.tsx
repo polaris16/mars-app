@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, Text, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ContentSurface } from '@/components/ui/common/content-surface';
-import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { FloatingHeader, useFloatingListLayout } from '@/components/ui/common/floating-layout';
 import { GlassScreen } from '@/components/ui/common/glass-surface';
 import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Button, ButtonText } from '@/components/ui/gluestack/button';
@@ -14,23 +14,30 @@ import { fetchMyBenefitServiceOrders } from '@/services/benefits';
 import { useAuth } from '@/store/AuthContext';
 import type { BenefitServiceOrder, BenefitServiceOrdersResponse } from '@/types/benefits';
 
+const contentMaxWidth = 680;
+
 export default function MyBookingsScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { user, token } = useAuth();
+  const insets = useSafeAreaInsets();
+  const { setHeaderHeight, contentPadding } = useFloatingListLayout({ hasDock: false });
   return (
     <GlassScreen>
-      <SafeAreaView style={styles.page} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={styles.header}>
-          <GlassBackToolbar title="我的预约" onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')} />
-        </View>
-        {token ? <BookingList key={user?.id ?? 'session'} /> : <Text style={styles.message}>登录后查看我的预约。</Text>}
-      </SafeAreaView>
+      <View style={[styles.page, { maxWidth: contentMaxWidth + insets.left + insets.right }]}>
+        <FloatingHeader
+          onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profile')}
+          onHeightChange={setHeaderHeight}
+        />
+        {token ? <BookingList key={user?.id ?? 'session'} contentPadding={contentPadding} /> : (
+          <View style={contentPadding}><Text style={styles.message}>登录后查看我的预约。</Text></View>
+        )}
+      </View>
     </GlassScreen>
   );
 }
 
-function BookingList() {
+function BookingList({ contentPadding }: { contentPadding: ViewStyle }) {
   const styles = useStyles();
   const [data, setData] = useState<BenefitServiceOrdersResponse | null>(null);
   const [error, setError] = useState('');
@@ -80,20 +87,25 @@ function BookingList() {
 
   if (!data && !error) return <ScreenLoading label="正在加载预约" />;
   if (!data) return (
-    <View style={styles.message}>
-      <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>
-      <Button variant="link" onPress={() => { setError(''); setAttempt(value => value + 1); }}>
-        <ButtonText>重新加载</ButtonText>
-      </Button>
+    <View style={contentPadding}>
+      <View style={styles.message}>
+        <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>
+        <Button variant="link" onPress={() => { setError(''); setAttempt(value => value + 1); }}>
+          <ButtonText>重新加载</ButtonText>
+        </Button>
+      </View>
     </View>
   );
 
   return (
     <FlatList
+      style={styles.fill}
       data={data.items}
       keyExtractor={item => String(item.order_id)}
       renderItem={({ item }) => <OrderCard order={item} />}
-      contentContainerStyle={styles.content}
+      automaticallyAdjustContentInsets={false}
+      contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={[styles.content, contentPadding]}
       showsVerticalScrollIndicator={false}
       onEndReached={hasMore && !moreError ? () => void loadMore() : undefined}
       onEndReachedThreshold={0.3}
@@ -106,7 +118,7 @@ function BookingList() {
               <ButtonText>{moreError ? '重试加载更多' : '加载更多'}</ButtonText>
             </Button>
           </View>
-        ) : <Text style={styles.end}>没有更多预约了</Text>
+        ) : <Text style={styles.end}>没有更多</Text>
       ) : undefined}
     />
   );
@@ -147,9 +159,9 @@ function formatOrderTime(value: string | null) {
 }
 
 const useStyles = createStyles(palette => ({
-  page: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  header: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 8, justifyContent: 'center', alignItems: 'flex-start' },
-  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 12 },
+  page: { flex: 1, width: '100%', alignSelf: 'center' },
+  fill: { flex: 1 },
+  content: { gap: 12 },
   card: { padding: 16, borderRadius: 22, gap: 8 },
   cardHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   heading: { ...Typography.headline, color: palette.foreground, flexShrink: 1 },

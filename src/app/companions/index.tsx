@@ -3,10 +3,10 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, Search, Star, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ContentPressable, ContentSurface } from '@/components/ui/common/content-surface';
-import { GlassBackToolbar } from '@/components/ui/common/glass-back-toolbar';
+import { FloatingHeader, useFloatingListLayout } from '@/components/ui/common/floating-layout';
 import { GlassPressable, GlassScreen } from '@/components/ui/common/glass-surface';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
 import { Button, ButtonText } from '@/components/ui/gluestack/button';
@@ -59,6 +59,7 @@ function CompanionList({ balanceId }: { balanceId: string }) {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
+  const { setHeaderHeight, contentPadding } = useFloatingListLayout({ contentGutter: pagePadding, hasDock: false });
   const [reload, setReload] = useState(0);
   const requestKey = JSON.stringify([balanceId, reload]);
   const [result, setResult] = useState<{ key: string; partners: YouthPartner[]; error: string } | null>(null);
@@ -127,109 +128,117 @@ function CompanionList({ balanceId }: { balanceId: string }) {
 
   return (
     <GlassScreen>
-      <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={styles.page}>
-          <View style={styles.header}>
-            <GlassBackToolbar title="" onBack={() => router.canGoBack() ? router.back() : router.replace('/benefits')} />
-            <GlassPressable
-              accessibilityLabel={searchOpen ? '关闭搜索' : '搜索伙伴'}
-              onPress={() => {
-                if (searchOpen) {
-                  Keyboard.dismiss();
-                  setQuery('');
-                }
-                setSearchOpen(!searchOpen);
-              }}
-              surfaceStyle={styles.searchButton}
-            >
-              {searchOpen
-                ? <X size={22} color={palette.foreground} strokeWidth={2} accessible={false} />
-                : <Search size={22} color={palette.foreground} strokeWidth={2} accessible={false} />}
-            </GlassPressable>
-          </View>
-
-          {searchOpen && (
-            <View style={styles.searchArea}>
-              <Input variant="surface" style={styles.searchField}>
-                <Search size={19} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
-                <InputField
-                  autoFocus
-                  accessibilityLabel="搜索伙伴姓名、专业或技能"
-                  placeholder="搜索姓名、专业或技能"
-                  autoCorrect={false}
-                  returnKeyType="search"
-                  value={query}
-                  onChangeText={setQuery}
-                />
-              </Input>
+      <View style={[styles.page, { maxWidth: contentMaxWidth + insets.left + insets.right }]}>
+        <FloatingHeader
+          onBack={() => router.canGoBack() ? router.back() : router.replace('/benefits')}
+          onHeightChange={setHeaderHeight}
+          right={
+            <View pointerEvents="box-none" style={styles.headerRight}>
+              {searchOpen && (
+                <View style={styles.searchArea}>
+                  <Input variant="surface" style={styles.searchField}>
+                    <Search size={19} color={palette.mutedForeground} strokeWidth={2} accessible={false} />
+                    <InputField
+                      autoFocus
+                      accessibilityLabel="搜索伙伴姓名、专业或技能"
+                      placeholder="搜索姓名、专业或技能"
+                      autoCorrect={false}
+                      returnKeyType="search"
+                      value={query}
+                      onChangeText={setQuery}
+                    />
+                  </Input>
+                </View>
+              )}
+              <GlassPressable
+                accessibilityLabel={searchOpen ? '关闭搜索' : '搜索伙伴'}
+                onPress={() => {
+                  if (searchOpen) {
+                    Keyboard.dismiss();
+                    setQuery('');
+                  }
+                  setSearchOpen(!searchOpen);
+                }}
+                surfaceStyle={styles.searchButton}
+              >
+                {searchOpen
+                  ? <X size={22} color={palette.foreground} strokeWidth={2} accessible={false} />
+                  : <Search size={22} color={palette.foreground} strokeWidth={2} accessible={false} />}
+              </GlassPressable>
             </View>
-          )}
+          }
+        />
 
-          <ScrollView
-            style={styles.fill}
-            contentContainerStyle={styles.content}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-
-            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-              {filters.map(item => (
-                <Button
-                  key={item}
-                  action={item === filter ? 'primary' : 'surface'}
-                  size="sm"
-                  accessibilityState={{ selected: item === filter }}
-                  onPress={() => setFilter(item)}
-                  style={styles.filter}
-                >
-                  <ButtonText style={item !== filter ? styles.filterLabel : undefined}>{item}</ButtonText>
-                </Button>
-              ))}
-            </ScrollView>
-
-            {loading ? <ScreenLoading label="正在加载伙伴" /> : error ? (
-              <ContentSurface style={styles.empty}>
-                <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{error}</Text>
-                <Button action="muted" size="sm" onPress={() => setReload(value => value + 1)} style={styles.filter}>
-                  <ButtonText style={styles.filterLabel}>重试</ButtonText>
-                </Button>
-              </ContentSurface>
-            ) : orderedCompanions.length ? (
-              <View style={styles.grid}>
-                {orderedCompanions.map(companion => (
-                  <CompanionCard
-                    key={companion.partner_id}
-                    companion={companion}
-                    width={cardWidth}
-                    onOpen={() => openCompanion(String(companion.partner_id))}
-                  />
-                ))}
-              </View>
-            ) : (
-              <ContentSurface style={styles.empty}>
-                <Text dynamicTypeRamp="headline" style={styles.name}>没有符合条件的伙伴</Text>
-                <Button
-                  action="muted"
-                  size="sm"
-                  onPress={() => { setQuery(''); setFilter('全部'); }}
-                  style={styles.filter}
-                >
-                  <ButtonText style={styles.filterLabel}>查看全部伙伴</ButtonText>
-                </Button>
-              </ContentSurface>
-            )}
+        <ScrollView
+          style={styles.fill}
+          automaticallyAdjustContentInsets={false}
+          contentInsetAdjustmentBehavior="never"
+          contentContainerStyle={[styles.content, contentPadding]}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Text accessibilityRole="header" dynamicTypeRamp="title2" style={styles.intro}>找到志趣相投的青年伙伴</Text>
+          <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            {filters.map(item => (
+              <Button
+                key={item}
+                action={item === filter ? 'primary' : 'surface'}
+                size="sm"
+                accessibilityState={{ selected: item === filter }}
+                onPress={() => setFilter(item)}
+                style={styles.filter}
+              >
+                <ButtonText style={item !== filter ? styles.filterLabel : undefined}>{item}</ButtonText>
+              </Button>
+            ))}
           </ScrollView>
 
-          <View pointerEvents="none" accessibilityLiveRegion="polite" style={styles.noticeDock}>
-            {notice ? (
-              <ContentSurface tone="dark" style={styles.notice}>
-                <Text dynamicTypeRamp="footnote" style={[styles.secondary, styles.inverse]}>{notice}</Text>
-              </ContentSurface>
-            ) : null}
-          </View>
+          {loading ? <ScreenLoading label="正在加载伙伴" /> : error ? (
+            <ContentSurface style={styles.empty}>
+              <Text dynamicTypeRamp="subheadline" style={styles.secondary}>{error}</Text>
+              <Button action="muted" size="sm" onPress={() => setReload(value => value + 1)} style={styles.filter}>
+                <ButtonText style={styles.filterLabel}>重试</ButtonText>
+              </Button>
+            </ContentSurface>
+          ) : orderedCompanions.length ? (
+            <View style={styles.grid}>
+              {orderedCompanions.map(companion => (
+                <CompanionCard
+                  key={companion.partner_id}
+                  companion={companion}
+                  width={cardWidth}
+                  onOpen={() => openCompanion(String(companion.partner_id))}
+                />
+              ))}
+            </View>
+          ) : (
+            <ContentSurface style={styles.empty}>
+              <Text dynamicTypeRamp="headline" style={styles.name}>没有符合条件的伙伴</Text>
+              <Button
+                action="muted"
+                size="sm"
+                onPress={() => { setQuery(''); setFilter('全部'); }}
+                style={styles.filter}
+              >
+                <ButtonText style={styles.filterLabel}>查看全部伙伴</ButtonText>
+              </Button>
+            </ContentSurface>
+          )}
+        </ScrollView>
+
+        <View
+          pointerEvents="none"
+          accessibilityLiveRegion="polite"
+          style={[styles.noticeDock, { bottom: insets.bottom + 12, left: insets.left + pagePadding, right: insets.right + pagePadding }]}
+        >
+          {notice ? (
+            <ContentSurface tone="dark" style={styles.notice}>
+              <Text dynamicTypeRamp="footnote" style={[styles.secondary, styles.inverse]}>{notice}</Text>
+            </ContentSurface>
+          ) : null}
         </View>
-      </SafeAreaView>
+      </View>
     </GlassScreen>
   );
 }
@@ -285,12 +294,14 @@ function CompanionCard({ companion, width, onOpen }: { companion: YouthPartner; 
 
 const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
-  page: { flex: 1, width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center' },
-  header: { minHeight: 64, paddingHorizontal: pagePadding, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  page: { flex: 1, width: '100%', alignSelf: 'center' },
+  headerRight: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
   searchButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  searchArea: { paddingHorizontal: pagePadding },
+  // The shadow keeps the field distinct when white cards scroll under it.
+  searchArea: { flex: 1, minWidth: 0, borderRadius: 16, boxShadow: '0 2px 12px rgba(23, 23, 23, 0.1)' },
   searchField: { paddingInline: 14 },
-  content: { paddingHorizontal: pagePadding, paddingTop: 8, paddingBottom: 32, gap: 12 },
+  content: { gap: 12 },
+  intro: { ...Typography.title2, color: palette.foreground },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderRadius: 20 },
   bannerStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   bannerTitle: { ...Typography.headline, color: palette.primaryForeground, flexShrink: 1 },
@@ -318,6 +329,6 @@ const useStyles = createStyles(palette => ({
   rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 3 },
   ratingLabel: { ...Typography.footnoteEmphasized, color: palette.foreground },
   empty: { padding: 20, gap: 10, alignItems: 'center' },
-  noticeDock: { position: 'absolute', bottom: 12, left: pagePadding, right: pagePadding, alignItems: 'center' },
+  noticeDock: { position: 'absolute', alignItems: 'center' },
   notice: { maxWidth: '100%', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 10 },
 }));
