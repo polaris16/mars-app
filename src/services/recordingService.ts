@@ -10,6 +10,9 @@ import type {
   MaterialUploadAuthorizationResponse,
   MaterialUploadBatchCompleteRequest,
   RecordingAttachment,
+  RecordingGroupBy,
+  RecordingPeriod,
+  RecordingPeriodGroupsResponse,
   RecordingSession,
   RecordingSessionDetail,
   RecordingSessionsResponse,
@@ -231,5 +234,31 @@ export function getRecordingSessions(
     order: 'desc',
   });
 
+  return get<RecordingSessionsResponse>(`/api/recording-sessions?${params.toString()}`);
+}
+
+export const RECORDING_HISTORY_TIME_ZONE = 'Asia/Shanghai';
+
+function recordingHistoryQuery(page: number, pageSize: number) {
+  return new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+    sort: 'default',
+    order: 'desc',
+    paginate: 'true',
+    time_zone: RECORDING_HISTORY_TIME_ZONE,
+  });
+}
+
+export function getRecordingPeriodGroups(groupBy: RecordingGroupBy, page = 1, pageSize = 20) {
+  const params = recordingHistoryQuery(page, pageSize);
+  params.set('group_by', groupBy);
+  return get<RecordingPeriodGroupsResponse>(`/api/recording-sessions?${params.toString()}`);
+}
+
+export function getRecordingPeriodSessions(period: RecordingPeriod, page = 1, pageSize = 20) {
+  const params = recordingHistoryQuery(page, pageSize);
+  params.set('year', String(period.year));
+  if (period.month != null) params.set('month', String(period.month));
   return get<RecordingSessionsResponse>(`/api/recording-sessions?${params.toString()}`);
 }

@@ -3,14 +3,16 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { RecordingQueue } from '@/services/recording-queue';
 import type { SavedRecording } from '@/services/recording-task';
-import { getRecordingSessions } from '@/services/recordingService';
+import { getRecordingPeriodSessions, getRecordingSessions } from '@/services/recordingService';
+import type { RecordingPeriod } from '@/types/recording';
 import { getCachedTopicTag, getCachedTopicTags, resolveTopicTags } from '@/services/topicService';
 import { groupHistoryRows, historyView, resolveHistorySessions, type HistoryPage } from './recording-history';
 import { useRecordingSnapshot } from './recording-sync';
+import { recordingInPeriod } from './recording-period';
 
 const PAGE_SIZE = 10;
 
-export function useRecordingHistory(queue: RecordingQueue) {
+export function useRecordingHistory(queue: RecordingQueue, period?: RecordingPeriod) {
   const snapshot = useRecordingSnapshot(queue);
   const { offline, needsLogin, ready, loadError } = snapshot;
   const [cloud, setCloud] = useState<HistoryPage | null>(null);
@@ -21,7 +23,15 @@ export function useRecordingHistory(queue: RecordingQueue) {
   const loadingRef = useRef(false);
   const requestIdRef = useRef(0);
   const canLoad = !offline && !needsLogin && (ready || loadError);
-  const history = useMemo(() => historyView(snapshot, cloud, saved, loadFailed), [snapshot, cloud, saved, loadFailed]);
+  const { year, month } = period ?? {};
+  const filteredSnapshot = useMemo(() => year == null ? snapshot : {
+    ...snapshot,
+    entries: snapshot.entries.filter(entry => recordingInPeriod(entry.recordedAt, { year, month })),
+  }, [snapshot, year, month]);
+  const filteredSaved = useMemo(() => year == null ? saved :
+    saved.filter(entry => recordingInPeriod(entry.recordedAt, { year, month })), [saved, year, month]);
+  const history = useMemo(() => historyView(filteredSnapshot, cloud, filteredSaved, loadFailed),
+    [filteredSnapshot, cloud, filteredSaved, loadFailed]);
   const sections = useMemo(() => (history ? groupHistoryRows(history.rows) : []), [history]);
 
   const loadPage = useCallback(async (page = 1, keepPages = false) => {
@@ -31,9 +41,12 @@ export function useRecordingHistory(queue: RecordingQueue) {
     setLoadingMore(page > 1);
     setLoadFailed(false);
     try {
-      const response = await getRecordingSessions(page, PAGE_SIZE);
+      const response = year == null
+        ? await getRecordingSessions(page, PAGE_SIZE)
+        : await getRecordingPeriodSessions({ year, month }, page, PAGE_SIZE);
       if (requestId !== requestIdRef.current) return;
-      const pendingEntries = queue.getSnapshot().entries;
+      const pendingEntries = queue.getSnapshot().entries.filter(entry =>
+        year == null || recordingInPeriod(entry.recordedAt, { year, month }));
       const [items, resolvedTags] = await Promise.all([
         resolveHistorySessions(response, pendingEntries),
         resolveTopicTags(
@@ -64,7 +77,7 @@ export function useRecordingHistory(queue: RecordingQueue) {
         setLoadingMore(false);
       }
     }
-  }, [canLoad, queue]);
+  }, [canLoad, queue, year, month]);
 
   useFocusEffect(useCallback(() => {
     setTopicTags(getCachedTopicTags());

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Calendar, ChevronRight, Gift, Server, Settings, Users } from 'lucide-react-native';
+import { AudioLines, Calendar, ChevronRight, Gift, Server, Settings, Users } from 'lucide-react-native';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -56,9 +56,10 @@ export default function ProfileScreen() {
             </ContentPressable>
 
             <ProfileMenuGroup items={[
-              { label: '联系人', icon: Users, onPress: () => router.navigate('/contacts') },
-              { label: '企业赠礼', icon: Gift, onPress: () => router.navigate('/benefits') },
-              { label: '预约', icon: Calendar,onPress: () => router.navigate('/companions/booking/my_bookings') },
+              { label: '联系人',    icon: Users, onPress: () => router.navigate('/contacts') },
+              { label: '企业赠礼',  icon: Gift, onPress: () => router.navigate('/benefits') },
+              { label: '预约',      icon: Calendar,onPress: () => router.navigate('/companions/booking/my_bookings') },
+              { label: '录音',      icon: AudioLines,onPress:()=>router.navigate('/recorder/list') },
             ]} />
             <ProfileMenuGroup items={settings} />
           </View>

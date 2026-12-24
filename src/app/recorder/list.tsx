@@ -1,10 +1,11 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FileText } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { RecordingHistoryCard } from '@/components/recorder/recording-history-card';
+import { RecordingPeriodList } from '@/components/recorder/recording-period-list';
 import { FloatingHeader, useFloatingListLayout } from '@/components/ui/common/floating-layout';
 import { GlassSurface } from '@/components/ui/common/glass-surface';
 import { ListLoadingFooter, ScreenLoading } from '@/components/ui/common/screen-loading';
@@ -12,29 +13,33 @@ import { Button, ButtonText } from '@/components/ui/gluestack/button';
 import { DIMMED_OPACITY } from '@/constants/interaction';
 import { Typography } from '@/constants/typography';
 import { recordingHistoryParams } from '@/features/recorder/recording-model';
+import { parseRecordingPeriod } from '@/features/recorder/recording-period';
 import { useRecordingQueue } from '@/features/recorder/recording-sync';
 import { useRecordingHistory } from '@/features/recorder/use-recording-history';
 import { createStyles, usePalette } from '@/hooks/use-theme';
 import type { RecordingQueue } from '@/services/recording-queue';
+import type { RecordingPeriod } from '@/types/recording';
 
 const HISTORY_TABS = ['年', '月', '全部'] as const;
 type HistoryTab = (typeof HISTORY_TABS)[number];
 
 export default function RecordingListPage() {
   const queue = useRecordingQueue();
+  const params = useLocalSearchParams<{ year?: string; month?: string }>();
+  const period = parseRecordingPeriod(params.year, params.month);
   if (!queue) return <ScreenLoading />;
-  return <RecordingHistory key={queue.ownerId} queue={queue} />;
+  return <RecordingHistory key={`${queue.ownerId}-${period?.year ?? 'all'}-${period?.month ?? ''}`} queue={queue} period={period} />;
 }
 
-function RecordingHistory({ queue }: { queue: RecordingQueue }) {
+function RecordingHistory({ queue, period }: { queue: RecordingQueue; period?: RecordingPeriod }) {
   const {
     history, sections, offline, needsLogin, loadError, loadFailed, canLoad, loadingMore,
     reload, loadMore, topicTagFor,
-  } = useRecordingHistory(queue);
+  } = useRecordingHistory(queue, period);
   const styles = useStyles();
   const palette = usePalette();
   const router = useRouter();
-  const { setHeaderHeight, contentPadding, dockProps } = useFloatingListLayout();
+  const { setHeaderHeight, contentPadding, dockProps } = useFloatingListLayout({ hasDock: !period });
   const [activeTab, setActiveTab] = useState<HistoryTab>('全部');
   const [floating, setFloating] = useState(false);
 
@@ -98,13 +103,12 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
         ) : null}
       />
 
-      <ScrollView
+      {activeTab === '全部' ? <ScrollView
         key={activeTab}
         style={styles.fill}
         automaticallyAdjustContentInsets={false}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[styles.listContent, contentPadding]}
-        scrollEnabled={activeTab === '全部'}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
@@ -113,10 +117,27 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
           if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 80) loadMore();
         }}
       >
-        {activeTab === '全部' && renderContent()}
-      </ScrollView>
+        {period && (
+          <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.periodTitle}>
+            {period.month == null ? `${period.year} 年录音` : `${period.year} 年 ${period.month} 月录音`}
+          </Text>
+        )}
+        {renderContent()}
+      </ScrollView> : (
+        <RecordingPeriodList
+          key={activeTab}
+          queue={queue}
+          groupBy={activeTab === '年' ? 'year' : 'month'}
+          contentPadding={contentPadding}
+          onScroll={setFloating}
+          onSelect={selected => router.push({
+            pathname: '/recorder/list',
+            params: { year: String(selected.year), ...(selected.month != null && { month: String(selected.month) }) },
+          })}
+        />
+      )}
 
-      <View {...dockProps}>
+      {!period && <View {...dockProps}>
         <GlassSurface accessibilityRole="tablist" accessibilityLabel="录音时间范围" style={styles.tabs}>
           {HISTORY_TABS.map(tab => {
             const selected = activeTab === tab;
@@ -139,7 +160,7 @@ function RecordingHistory({ queue }: { queue: RecordingQueue }) {
             );
           })}
         </GlassSurface>
-      </View>
+      </View>}
     </View>
   );
 }
@@ -150,6 +171,7 @@ const useStyles = createStyles(palette => ({
   headerGlass: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
   emptyContent: { flexGrow: 1 },
   listContent: { flexGrow: 1 },
+  periodTitle: { ...Typography.headline, color: palette.foreground, marginBottom: 16 },
   action: { alignSelf: 'flex-start', justifyContent: 'flex-start' },
   actionLabel: { color: palette.selection, textAlign: 'left' },
   listHeader: { flexShrink: 1, minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },

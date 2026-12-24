@@ -200,6 +200,23 @@ export interface RecordingSessionsResponse {
   items: RecordingSession[];
 }
 
+export type RecordingGroupBy = 'month' | 'year';
+
+export type RecordingPeriod = { year: number; month?: number };
+
+export interface RecordingPeriodGroup extends RecordingPeriod {
+  session_count: number;
+}
+
+export interface RecordingPeriodGroupsResponse {
+  page: number;
+  page_size: number;
+  total: number;
+  group_by: RecordingGroupBy;
+  items: RecordingPeriodGroup[];
+  session_total: number;
+}
+
 export interface RecordingItem {
   local_id: string;
   fragment_id: number | null;
