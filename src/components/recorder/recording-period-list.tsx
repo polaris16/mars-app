@@ -39,9 +39,6 @@ export function RecordingPeriodList({ queue, groupBy, contentPadding, onScroll, 
         if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 80) loadMore();
       }}
     >
-      <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.heading}>
-        {groupBy === 'year' ? '按年查看' : '按月查看'}
-      </Text>
       {needsLogin || offline ? (
         <Text dynamicTypeRamp="footnote" style={styles.meta}>
           {needsLogin ? '请重新登录后查看云端录音。' : '当前离线，连接网络后可查看云端分组。'}
@@ -82,7 +79,6 @@ export function RecordingPeriodList({ queue, groupBy, contentPadding, onScroll, 
 const useStyles = createStyles(palette => ({
   fill: { flex: 1 },
   content: { flexGrow: 1 },
-  heading: { ...Typography.headline, color: palette.foreground, marginBottom: 16 },
   card: { padding: 18, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   labels: { flex: 1, gap: 4 },
   title: { ...Typography.headline, color: palette.foreground },

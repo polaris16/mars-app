@@ -11,7 +11,7 @@ type RecordingSyncNoticeProps = {
   onRetry: () => void;
 };
 
-/** 录音页和录音列表页标题下方的同步提示，一次只显示一条，正常时不占位。 */
+/** 录音页标题下方和录音列表页顶部的同步提示，一次只显示一条，正常时不占位。 */
 export function RecordingSyncNotice({ snapshot, loadFailed, onRetry }: RecordingSyncNoticeProps) {
   const styles = useStyles();
   if (snapshot.needsLogin) {

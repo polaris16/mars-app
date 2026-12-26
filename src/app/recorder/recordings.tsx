@@ -1,14 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Mic } from 'lucide-react-native';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { RecordingCard } from '@/components/recorder/recording-card';
-import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { RecordingSessionRoute } from '@/components/recorder/recording-session-route';
 import { RecordingSyncNotice } from '@/components/recorder/recording-sync-notice';
 import { FloatingHeader, useFloatingListLayout } from '@/components/ui/common/floating-layout';
 import { ScreenLoading } from '@/components/ui/common/screen-loading';
-import { Typography } from '@/constants/typography';
 import { useRecordingActions } from '@/features/recorder/use-recording-actions';
 import { useRecordingSession, type RecordingSessionProps } from '@/features/recorder/use-recording-session';
 import { createStyles } from '@/hooks/use-theme';
@@ -19,15 +16,13 @@ export default function SessionRecordingsPage() {
 }
 
 function SessionRecordings(props: RecordingSessionProps) {
-  const { queue, snapshot, topic } = props;
+  const { queue, snapshot } = props;
   const session = useRecordingSession(props);
-  const { recordings, sessionId, loading, loadFailed, refresh } = session;
+  const { recordings, loading, loadFailed, refresh } = session;
   const actions = useRecordingActions(queue, session);
   const styles = useStyles();
   const router = useRouter();
   const { setHeaderHeight, contentPadding } = useFloatingListLayout({ contentGutter: 20, hasDock: false });
-  // 没能读到云端录音时只显示上方的提示，不能说「暂无录音」。
-  const cloudUnavailable = loadFailed || (sessionId != null && (snapshot.offline || snapshot.needsLogin));
 
   return (
     <View style={styles.screen}>
@@ -39,10 +34,7 @@ function SessionRecordings(props: RecordingSessionProps) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, contentPadding]}
       >
-        <View style={styles.heading}>
-          <Text accessibilityRole="header" dynamicTypeRamp="headline" style={styles.title}>{topic}</Text>
-          <RecordingSyncNotice snapshot={snapshot} loadFailed={loadFailed} onRetry={() => void refresh()} />
-        </View>
+        <RecordingSyncNotice snapshot={snapshot} loadFailed={loadFailed} onRetry={() => void refresh()} />
         {recordings.length > 0 ? (
           <View style={styles.cardList}>
             {recordings.map((item, index) => {
@@ -62,10 +54,8 @@ function SessionRecordings(props: RecordingSessionProps) {
               );
             })}
           </View>
-        ) : loading ? (
+        ) : loading && (
           <ScreenLoading label="正在加载录音记录" />
-        ) : !cloudUnavailable && (
-          <RecordingEmptyState icon={Mic} />
         )}
       </ScrollView>
     </View>
@@ -75,8 +65,7 @@ function SessionRecordings(props: RecordingSessionProps) {
 const useStyles = createStyles(palette => ({
   screen: { flex: 1, backgroundColor: palette.screen },
   fill: { flex: 1 },
-  content: { flexGrow: 1 },
-  heading: { gap: 6, marginBottom: 16 },
-  title: { ...Typography.headline, color: palette.foreground },
+  // 同步提示不显示时不占位，间距也随之消失。
+  content: { flexGrow: 1, gap: 16 },
   cardList: { gap: 12 },
 }));

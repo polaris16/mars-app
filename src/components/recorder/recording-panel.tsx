@@ -14,6 +14,9 @@ import { createStyles } from '@/hooks/use-theme';
 const LIMIT_SECONDS = MAX_RECORDING_DURATION_MS / 1000;
 const LIMIT_MINUTES = LIMIT_SECONDS / 60;
 const LIMIT_REACHED_LABEL = `已录满 ${LIMIT_MINUTES} 分钟`;
+/** 波形区域高度。录音时最高的波形条接近占满，上下不留多余空白。 */
+const WAVE_HEIGHT = 96;
+const WAVE_SCALE = 2;
 
 type RecordingPanelProps = {
   visible: boolean;
@@ -58,6 +61,7 @@ export function RecordingPanel({
       onRequestClose={onClose}
       dismissOnBackdropPress={false}
       allowPanDownToClose={false}
+      heightRatio={2 / 3}
     >
       <BottomSheetScrollView
         key={limitReached ? 'saved' : 'recording'}
@@ -132,33 +136,32 @@ function RecordingWaveform({ isRecording }: { isRecording: boolean }) {
   return (
     <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.sheetWaveform}>
       {(animate ? heights : REST_WAVE).map((height, index) => (
-        <View key={index} style={[styles.sheetWaveBar, !isRecording && styles.sheetWaveBarIdle, { height }]} />
+        <View key={index} style={[styles.sheetWaveBar, !isRecording && styles.sheetWaveBarIdle, { height: height * WAVE_SCALE }]} />
       ))}
     </View>
   );
 }
 
 const useStyles = createStyles(palette => ({
-  panelBody: { gap: 12 },
-  meter: { minHeight: 64, justifyContent: 'center' },
+  // 计时和波形作为一组，在关闭按钮与底部按钮之间垂直居中；放不下时照常滚动。
+  panelBody: { flexGrow: 1, justifyContent: 'center', gap: 20 },
+  meter: { minHeight: WAVE_HEIGHT, justifyContent: 'center' },
   panelError: { ...Typography.footnote, color: palette.destructive, textAlign: 'center' },
   elapsed: { ...Typography.largeTitle, fontVariant: ['tabular-nums'], color: palette.foreground, textAlign: 'center' },
   elapsedNearLimit: { color: palette.destructive },
   elapsedLimit: { ...Typography.title3, color: palette.mutedForeground },
-  limitNotice: { paddingBottom: 24 },
+  limitNotice: { flexGrow: 1, justifyContent: 'center' },
   limitTitle: { ...Typography.title2, color: palette.foreground, textAlign: 'center' },
   panelSecondary: { paddingVertical: 0 },
   panelSecondaryLabel: { color: palette.foreground },
   sheetWaveform: {
-    flexGrow: 1,
+    height: WAVE_HEIGHT,
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    overflow: 'hidden',
-    borderRadius: 16,
-    backgroundColor: palette.muted,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
   },
-  sheetWaveBar: { width: 3, borderRadius: 4, backgroundColor: palette.accent },
+  sheetWaveBar: { width: 4, borderRadius: 4, backgroundColor: palette.accent },
   sheetWaveBarIdle: { backgroundColor: palette.accentMuted },
 }));

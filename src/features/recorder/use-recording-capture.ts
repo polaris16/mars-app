@@ -39,6 +39,7 @@ export function useRecordingCapture({ queue, sessionId, localSessionId, topicId,
   async function start() {
     const current = currentPhase.current;
     if (current !== 'idle' && current !== 'limitReached') return;
+    setSavedId(null);
     // 续录时保持面板打开；首次录音拿到权限后再显示面板。
     transition(current === 'limitReached' ? 'preparing' : 'starting');
     try {
@@ -156,7 +157,7 @@ export function useRecordingCapture({ queue, sessionId, localSessionId, topicId,
     isRecording: phase === 'active' && isRecording,
     seconds: phase === 'preparing' ? 0 : seconds,
     saveError: phase === 'saveFailed' ? saveError : null,
-    /** 本页最近保存的一段录音，与列表条目的 `local_id` 对应。 */
+    /** 本页刚录完并保存的一段录音，与列表条目的 `local_id` 对应。再次点录音时清空，放弃那次录音也不恢复。 */
     savedId,
     start,
     stop,

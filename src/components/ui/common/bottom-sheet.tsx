@@ -42,6 +42,8 @@ type BottomSheetProps = PropsWithChildren<{
   allowPanDownToClose?: boolean;
   avoidKeyboard?: boolean;
   expanded?: boolean;
+  /** Fraction of the screen height, such as `2 / 3`. The sheet stays at least this tall and content fills the extra space. */
+  heightRatio?: number;
   sheetStyle?: StyleProp<ViewStyle>;
   /** The sheet holds input that closing would lose, so the user is asked before it is dismissed. */
   hasUnsavedChanges?: boolean;
@@ -56,6 +58,7 @@ type SheetControls = Pick<
   canPanConfirm: boolean;
   requestClose: () => void;
   setHeaderHeight: (height: number) => void;
+  fill: boolean;
 };
 
 const SheetContext = createContext<SheetControls | null>(null);
@@ -144,6 +147,7 @@ export function BottomSheet({
   allowPanDownToClose,
   avoidKeyboard = false,
   expanded = false,
+  heightRatio,
   sheetStyle,
   hasUnsavedChanges = false,
   children,
@@ -157,7 +161,11 @@ export function BottomSheet({
   const [headerHeight, setHeaderHeight] = useState(headerControlSize + headerPadding * 2);
   const available = Math.max(0, containerHeight - insets.top);
   const maxHeight = Math.max(0, available * 0.92 - headerHeight);
-  const minHeight = expanded ? Math.max(0, available * 0.48 - headerHeight) : 0;
+  const ratioHeight = heightRatio != null
+    ? Math.min(maxHeight, Math.max(0, containerHeight * heightRatio - headerHeight))
+    : 0;
+  const minHeight = Math.max(ratioHeight, expanded ? Math.max(0, available * 0.48 - headerHeight) : 0);
+  const fill = heightRatio != null;
   const marginHorizontal = Math.max(insets.left, insets.right, (width - SHEET_MAX_WIDTH) / 2);
 
   useEffect(() => {
@@ -195,6 +203,7 @@ export function BottomSheet({
         canPanConfirm,
         requestClose,
         setHeaderHeight,
+        fill,
       }}
     >
       <GluestackSheet ref={ref} onClose={visible ? onClose : undefined}>
@@ -218,7 +227,12 @@ export function BottomSheet({
           <BottomSheetContent
             focusScope={false}
             onAccessibilityEscape={hasCloseAction && !closeDisabled ? requestClose : undefined}
-            style={[styles.content, { maxHeight, minHeight, paddingBottom: insets.bottom + 20 }]}
+            style={[
+              styles.content,
+              fill && styles.contentFill,
+              { maxHeight, minHeight, paddingBottom: insets.bottom + 20 },
+              fill && { height: minHeight },
+            ]}
           >
             {children}
           </BottomSheetContent>
@@ -230,7 +244,8 @@ export function BottomSheet({
 
 export function BottomSheetScrollView({ style, ...props }: ScrollViewProps) {
   const styles = useStyles();
-  return <ScrollView keyboardShouldPersistTaps="handled" {...props} style={[styles.scroll, style]} />;
+  const fill = useContext(SheetContext)?.fill;
+  return <ScrollView keyboardShouldPersistTaps="handled" {...props} style={[styles.scroll, fill && styles.scrollFill, style]} />;
 }
 
 type BottomSheetFormProps = PropsWithChildren<{
@@ -261,11 +276,13 @@ const useStyles = createStyles(palette => ({
   sheet: { backgroundColor: palette.surface, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden' },
   highContrast: { borderWidth: 1, borderColor: palette.primary },
   content: { paddingInline: SHEET_PADDING, gap: 12 },
+  contentFill: { flexGrow: 1 },
   header: { paddingHorizontal: SHEET_PADDING, paddingVertical: headerPadding, flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleSlot: { minWidth: 0, minHeight: headerControlSize, flex: 1, justifyContent: 'center' },
   title: { ...Typography.headline, color: palette.foreground, textAlign: 'center' },
   headerRight: { minWidth: headerControlSize, alignItems: 'flex-end', justifyContent: 'center' },
   scroll: { flexGrow: 0, flexShrink: 1 },
+  scrollFill: { flexGrow: 1, flexShrink: 1 },
   fields: { gap: 12 },
   submit: { flexShrink: 0 },
 }));

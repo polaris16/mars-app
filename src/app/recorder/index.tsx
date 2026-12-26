@@ -1,12 +1,14 @@
 import { useFocusEffect, usePreventRemove, useRouter, type Href } from 'expo-router';
 import { Ellipsis, Images, ListMusic, Mic } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, BackHandler, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { RecordingEchoText } from '@/components/recorder/recording-echo-text';
 import { RecordingEmptyState } from '@/components/recorder/recording-empty-state';
 import { RecordingPanel } from '@/components/recorder/recording-panel';
 import { RecordingSessionRoute } from '@/components/recorder/recording-session-route';
+import { RecordingSyncDot } from '@/components/recorder/recording-sync-dot';
 import { RecordingSyncNotice } from '@/components/recorder/recording-sync-notice';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/common/action-menu';
 import { FLOATING_HEADER_MIN_HEIGHT, FloatingHeader } from '@/components/ui/common/floating-layout';
@@ -21,8 +23,10 @@ const SESSION_ACTIONS: ActionMenuItem[] = [
   { id: 'under-construction', title: '建设中', systemImage: 'hammer' },
 ];
 
-/** 录音完成后显示在页面中间的回显文字，接入真实内容前先用占位文字。 */
+/** 录音按时同步完成后显示在页面中间的回显文字，接入真实内容前先用占位文字。 */
 const MOCK_ECHO_TEXT = 'AI Reply: xxxxxxxxxxxxxxxx';
+/** 录音完成后超过这个时间还没同步完，就不再等，改为显示「继续」。 */
+const SYNC_WAIT_MS = 5000;
 
 export default function RecordingPage() {
   return <RecordingSessionRoute screen={RecordingSession} />;
@@ -32,7 +36,7 @@ function RecordingSession(props: RecordingSessionProps) {
   const { queue, snapshot, topic, topicId } = props;
   const { recordings, sessionId, localSessionId, noteCreatedAt, loading, loadFailed, refresh } = useRecordingSession(props);
   const capture = useRecordingCapture({ queue, sessionId, localSessionId, topicId, topic });
-  const { visible, close } = capture;
+  const { visible, close, savedId } = capture;
   const styles = useStyles();
   const palette = usePalette();
   const router = useRouter();
@@ -41,8 +45,22 @@ function RecordingSession(props: RecordingSessionProps) {
   const [recordingControlsHeight, setRecordingControlsHeight] = useState(160);
   const noteDate = noteCreatedAt ? formatNoteDate(noteCreatedAt) : null;
   const recordingCount = recordings.length;
-  // 录下一段时先隐藏，录完再显示；这段录音被删除后，回显也随之消失。
-  const showEcho = !capture.inProgress && recordings.some(item => item.local_id === capture.savedId);
+
+  // 只看刚录完的这一段：待同步的条目都带 uploadStatus，同步完成后才没有。这段录音被删除后什么都不显示。
+  const saved = recordings.find(item => item.local_id === savedId);
+  const syncing = Boolean(saved?.uploadStatus);
+  // paused 是登录过期，重新登录前不会再同步，也算失败。
+  const failed = saved?.uploadStatus === 'failed' || saved?.uploadStatus === 'paused';
+  const [gaveUpId, setGaveUpId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!syncing) return;
+    const timeout = setTimeout(() => setGaveUpId(savedId), failed ? 0 : SYNC_WAIT_MS);
+    return () => clearTimeout(timeout);
+  }, [savedId, syncing, failed]);
+  // 按时同步完就显示回显；失败或超时后一直显示「继续」，之后同步完成也不替换。
+  const echoText = saved && (gaveUpId === savedId ? '继续' : syncing ? null : MOCK_ECHO_TEXT);
+  // 从点「停止」到出结果之前，一直闪圆点。
+  const waiting = capture.phase === 'stopping' || Boolean(saved && !echoText);
 
   // 返回先处理面板，不重放离开录音页的导航操作。
   usePreventRemove(capture.phase !== 'idle', close);
@@ -137,12 +155,18 @@ function RecordingSession(props: RecordingSessionProps) {
             {noteDate && <Text dynamicTypeRamp="footnote" style={styles.noteDate}>{noteDate}</Text>}
             <RecordingSyncNotice snapshot={snapshot} loadFailed={loadFailed} onRetry={() => void refresh()} />
           </View>
-          {recordingCount === 0 && !loading && (
+          {recordingCount === 0 && !loading && !waiting && (
             <RecordingEmptyState icon={Mic} description="点按下方麦克风开始录音" />
           )}
-          {showEcho && (
+          {waiting && (
             <View style={styles.echo}>
-              <Text accessibilityLiveRegion="polite" dynamicTypeRamp="body" style={styles.echoText}>{MOCK_ECHO_TEXT}</Text>
+              <RecordingSyncDot />
+            </View>
+          )}
+          {/* 录满上限时面板还开着，等它收起再开始打字。 */}
+          {echoText && !visible && (
+            <View style={styles.echo}>
+              <RecordingEchoText text={echoText} />
             </View>
           )}
         </ScrollView>
@@ -205,6 +229,8 @@ const useStyles = createStyles(palette => ({
   noteTitle: { ...Typography.largeTitle, color: palette.foreground },
   noteDate: { ...Typography.footnote, color: palette.mutedForeground },
   content: { flexGrow: 1 },
+  // 短文字居中；长文字占满宽度后左对齐。
+  echo: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   controls: {
     position: 'absolute',
     alignItems: 'center',
